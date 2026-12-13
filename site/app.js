@@ -566,6 +566,7 @@ function resize() {
   bg.width = canvas.width; bg.height = canvas.height;
   bgKey = '';
   if (cssW > w) scrollEl.scrollLeft = (cssW - w) / 2;
+  $('scrollHint').classList.toggle('show', cssW > w + 4);
 }
 new ResizeObserver(() => resize()).observe(scrollEl);
 
