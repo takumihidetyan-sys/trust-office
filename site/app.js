@@ -919,7 +919,7 @@ function deskDrawable(c, t) {
   const [cx, cy] = c.desk, w = 1.8, d = 1.25, h = 18;
   const gx = cx - w / 2, gy = cy - d / 2;
   return { depth: cx + cy, draw: () => {
-    box(ctx, gx, gy, w, d, h, '#cf9c62', '#a8733f', '#8f5f31');
+    box(ctx, gx, gy, w, d, h, '#fbfcfd', '#d9dee6', '#c4cad4', 'rgba(70,80,100,.45)'); // 白いデスク（天板・左側面・右側面）
     // 天板のマット（役割の色）
     const mat = [up(iso(gx + 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + d - 0.12), h), up(iso(gx + 0.1, gy + d - 0.12), h)];
     poly(ctx, mat, hexA(c.color, 0.22), hexA(c.color, 0.45), 1);
@@ -936,9 +936,11 @@ function deskDrawable(c, t) {
     if (c.id === 'chibishiba') {
       const p = iso(cx + 0.45, cy + 0.2);
       ctx.save(); ctx.translate(p.x, p.y - h - 3);
-      ctx.fillStyle = '#d4a52c'; roundRect(ctx, -15, -9, 30, 13, 3); ctx.fill();
-      ctx.strokeStyle = '#8a6a12'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 1.5);
+      ctx.fillStyle = '#6b4f10'; ctx.fillRect(-2, 2, 4, 4);                       // 台
+      ctx.fillStyle = '#d4a52c'; roundRect(ctx, -24, -15, 48, 19, 4); ctx.fill();  // 大きめのプレート
+      ctx.strokeStyle = '#8a6a12'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,180,.8)'; ctx.lineWidth = 1; roundRect(ctx, -21, -12, 42, 13, 3); ctx.stroke();
+      ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 0);
       ctx.restore(); ctx.textAlign = 'left';
     }
     // Claudeのランプ
