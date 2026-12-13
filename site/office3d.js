@@ -285,9 +285,29 @@ export function mount(kit, host) {
   const desks = {};
   W.CAST.forEach(c => {
     const g = new THREE.Group(); g.position.set(c.desk[0], 0, c.desk[1]); scene.add(g);
-    const top = box(DESK_W, 0.06, DESK_D, '#fbfcfd'); top.position.y = DESK_H - 0.03; g.add(top);
-    const body = box(DESK_W - 0.1, DESK_H - 0.06, DESK_D - 0.25, '#d9dee6'); body.position.set(0, (DESK_H - 0.06) / 2, 0.08); g.add(body); // 前に板、後ろは足が入る
-    const matTop = box(DESK_W - 0.2, 0.01, DESK_D - 0.24, hexMix('#fbfcfd', c.color, 0.25), { cast: false }); matTop.position.y = DESK_H + 0.005; g.add(matTop);
+    const boss = c.id === 'chibishiba';
+    const DW = boss ? 2.2 : DESK_W, DD = boss ? 1.4 : DESK_D;
+    const top = box(DW, 0.06, DD, boss ? '#6b4429' : '#fbfcfd'); top.position.y = DESK_H - 0.03; g.add(top);
+    const body = box(DW - 0.1, DESK_H - 0.06, DD - 0.25, boss ? '#4e301c' : '#d9dee6'); body.position.set(0, (DESK_H - 0.06) / 2, 0.08); g.add(body); // 前に板、後ろは足が入る
+    const matTop = box(DW - 0.2, 0.01, DD - 0.24, boss ? '#1f4a3e' : hexMix('#fbfcfd', c.color, 0.25), { cast: false }); matTop.position.y = DESK_H + 0.005; g.add(matTop);
+    if (boss) { // 代表の机：金の縁取り・引き出しの取っ手・緑のランプ・盆栽・えんじの敷物
+      const gold = '#e2b443';
+      [[0, DD / 2], [0, -DD / 2]].forEach(([x, z]) => { const e = box(DW + 0.02, 0.03, 0.03, gold, { cast: false }); e.position.set(x, DESK_H + 0.005, z); g.add(e); });
+      [[DW / 2, 0], [-DW / 2, 0]].forEach(([x, z]) => { const e = box(0.03, 0.03, DD + 0.02, gold, { cast: false }); e.position.set(x, DESK_H + 0.005, z); g.add(e); });
+      const fz = 0.08 + (DD - 0.25) / 2 + 0.005;
+      const line = box(DW - 0.2, 0.02, 0.01, gold, { cast: false }); line.position.set(0, DESK_H * 0.3, fz); g.add(line);
+      [-0.5, 0.5].forEach(x => { const h = box(0.16, 0.03, 0.03, gold, { cast: false }); h.position.set(x, DESK_H * 0.62, fz + 0.01); g.add(h); });
+      const lp = box(0.04, 0.36, 0.04, gold); lp.position.set(-DW / 2 + 0.25, DESK_H + 0.18, -DD / 2 + 0.3); g.add(lp);
+      const lb = box(0.2, 0.03, 0.14, gold); lb.position.set(-DW / 2 + 0.25, DESK_H + 0.015, -DD / 2 + 0.3); g.add(lb);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 0.11, 14, 1, true), mat('#1f6b4e', { side: THREE.DoubleSide }));
+      shade.position.set(-DW / 2 + 0.25, DESK_H + 0.38, -DD / 2 + 0.3); g.add(shade);
+      const pot = box(0.2, 0.08, 0.14, '#3a2a20'); pot.position.set(-DW / 2 + 0.3, DESK_H + 0.04, DD / 2 - 0.3); g.add(pot);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat('#2f7a4a')); leaf.scale.y = 0.6; leaf.position.set(-DW / 2 + 0.3, DESK_H + 0.17, DD / 2 - 0.3); g.add(leaf);
+      const rug = box(3.15, 0.012, 2.9, '#5a1f2b', { cast: false }); rug.receiveShadow = true; rug.position.set(-0.12, 0.006, -0.3); g.add(rug);
+      const rugIn = box(2.75, 0.014, 2.5, '#5a1f2b', { cast: false }); rugIn.position.set(-0.12, 0.007, -0.3); g.add(rugIn);
+      [[0, 1.45], [0, -1.45]].forEach(([x, z]) => { const e = box(3.15, 0.016, 0.05, gold, { cast: false }); e.position.set(-0.12 + x, 0.008, -0.3 + z); g.add(e); });
+      [[1.575, 0], [-1.575, 0]].forEach(([x, z]) => { const e = box(0.05, 0.016, 2.9, gold, { cast: false }); e.position.set(-0.12 + x, 0.008, -0.3 + z); g.add(e); });
+    }
     const screenMat = new THREE.MeshStandardMaterial({ color: '#3b4a6b', emissive: '#000000', roughness: 0.5 });
     if (c.id === 'claude') { // ノートパソコン
       const base = box(0.56, 0.03, 0.38, '#c7ccd4'); base.position.set(-0.35, DESK_H + 0.015, -0.12); g.add(base);
@@ -318,11 +338,17 @@ export function mount(kit, host) {
     }
     // 椅子（背もたれは座る人の後ろ）
     const [sx, sz] = W.seatOf(c);
-    const ch = new THREE.Group(); ch.position.set(sx, 0, sz - SEAT_BACK); scene.add(ch);
+    // 3Dでは机の真後ろ（左右の真ん中）に置く。2Dの席は斜め後ろなので、横のずれを消す
+    const ch = new THREE.Group(); ch.position.set(c.desk[0], 0, sz - SEAT_BACK); scene.add(ch);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, SEAT_H - 0.05, 8), mat('#2d3542')); leg.position.y = (SEAT_H - 0.05) / 2; ch.add(leg);
     const foot = box(0.6, 0.04, 0.6, '#2d3542'); foot.position.y = 0.03; foot.rotation.y = Math.PI / 4; ch.add(foot);
     const seat = box(0.95, 0.09, 0.75, c.color); seat.position.y = SEAT_H - 0.045; ch.add(seat);
-    const back = box(1.0, 0.7, 0.1, c.color); back.position.set(0, SEAT_H + 0.38, -0.42); ch.add(back);
+    const back = box(boss ? 1.1 : 1.0, boss ? 1.05 : 0.7, 0.12, c.color); back.position.set(0, SEAT_H + (boss ? 0.56 : 0.38), -0.42); ch.add(back);
+    if (boss) { // 背の高い革の椅子に金の縁
+      const gold = '#e2b443';
+      const tp = box(1.12, 0.04, 0.14, gold); tp.position.set(0, SEAT_H + 1.09, -0.42); ch.add(tp);
+      [-1, 1].forEach(s2 => { const sd2 = box(0.04, 1.05, 0.14, gold); sd2.position.set(s2 * 0.56, SEAT_H + 0.56, -0.42); ch.add(sd2); });
+    }
     [-1, 1].forEach(s => { const arm = box(0.07, 0.06, 0.5, '#2d3542'); arm.position.set(s * 0.6, SEAT_H + 0.24, -0.05); ch.add(arm); const st = box(0.04, 0.22, 0.04, '#2d3542'); st.position.set(s * 0.6, SEAT_H + 0.11, -0.2); ch.add(st); });
   });
 
@@ -422,6 +448,12 @@ export function mount(kit, host) {
       A.lastX = a.x; A.lastY = a.y;
       // 位置
       let x = a.x, y = 0, z = a.y;
+      { // 席の近くでは、机の左右の真ん中へ寄せる（椅子と同じ位置に座るように）
+        const [sx, sz] = W.seatOf(a.c), d = Math.hypot(a.x - sx, a.y - sz);
+        const k = seated ? 1 : Math.max(0, 1 - d / 1.2);
+        x += (a.c.desk[0] - sx) * k;
+        if (!seated) z -= SEAT_BACK * k;
+      }
       m.root.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0);
       const ht = (now - a.hopStart) / 1000;
       const hop = ht >= 0 && ht < 1.35 && !W.reduceMotion ? Math.abs(Math.sin(ht / 0.45 * Math.PI)) * 0.42 : 0;

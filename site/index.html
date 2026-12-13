@@ -28,10 +28,10 @@
 
 <main class="layout">
   <section class="office" aria-label="オフィスの様子">
-    <button class="paper" id="paper" type="button" aria-expanded="false">
-      <span class="paper-head"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-toggle" aria-hidden="true">▾</span></span>
-      <ol class="paper-list" id="paperList"></ol>
-    </button>
+    <section class="paper" id="paper" aria-label="朝刊">
+      <button class="paper-head" id="paperToggle" type="button" aria-expanded="false" aria-controls="paperList"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-toggle" aria-hidden="true">▾</span></button>
+      <div class="paper-list" id="paperList"></div>
+    </section>
     <div class="view-wrap">
       <div class="viewswitch" role="group" aria-label="表示の切り替え">
         <button type="button" data-view="2d" aria-pressed="true">2D</button>

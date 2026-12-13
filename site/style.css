@@ -55,12 +55,12 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .paper-title{background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}
 .paper-date{color:var(--ink-soft);font-weight:400;font-size:12px}
 .paper-first{flex:1;min-width:0;font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.paper[aria-expanded="true"] .paper-first{visibility:hidden}
+.paper.open .paper-first{visibility:hidden}
 .paper-toggle{margin-left:auto;transition:transform .2s}
-.paper[aria-expanded="true"] .paper-toggle{transform:rotate(180deg)}
+.paper.open .paper-toggle{transform:rotate(180deg)}
 .paper-list{margin:4px 0 0;padding-left:1.6em;font-size:14px;line-height:1.6;display:none;columns:2 260px;column-gap:28px}
 .paper-list li{margin:1px 0}
-.paper[aria-expanded="true"] .paper-list{display:block}
+.paper.open .paper-list{display:block}
 .paper.flash{animation:flash 1.2s ease 2}
 .card.flash{animation:flash 1.2s ease 2}
 @keyframes flash{50%{box-shadow:0 0 0 6px rgba(232,135,58,.45)}}
@@ -324,3 +324,21 @@ button.task-title:hover{background:rgba(255,255,255,.06)}
 @media (max-width:700px){.cal-d{min-height:46px}}
 /* 広い画面では、右パネルを下へ読んでいる間もオフィスが見えるようにする */
 @media (min-width:901px){.office{position:sticky;top:76px}}
+
+/* 朝刊：欄ごとに段組み（2026-12-13 増設） */
+.paper{padding:8px 12px}
+.paper-head{width:100%;background:none;border:0;padding:2px 0;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+.paper-head:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:6px}
+.paper-list{padding:0;columns:auto;display:none;margin:6px 0 2px;max-height:230px;overflow-y:auto}
+.paper.open .paper-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 14px}
+.paper-sec{min-width:0;border-top:2px solid rgba(44,201,181,.55);padding-top:4px}
+.paper-sec.lead{border-top-color:var(--accent)}
+.paper-sec-name{margin:0 0 2px;font-size:12px;font-weight:800;color:var(--teal-ink);letter-spacing:.08em}
+.paper-sec.lead .paper-sec-name{color:#ffd39a}
+.paper-items{margin:0;padding-left:1.5em;font-size:14px;line-height:1.6}
+.paper-items li{margin:1px 0;overflow-wrap:anywhere}
+.paper-sec.lead .paper-items li:first-child{font-weight:800}
+.paper-empty{margin:0;font-size:14px;color:var(--ink-soft)}
+@media (max-width:700px){.paper-list{max-height:none}.paper-items{font-size:14px}}
+.paper{cursor:default}
+.paper-list[data-n="1"]{grid-template-columns:1fr}.paper-list[data-n="1"] .paper-items{columns:2 260px;column-gap:28px}

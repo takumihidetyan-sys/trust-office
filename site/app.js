@@ -537,7 +537,12 @@ function sanitize(s) {
   const arr = v => Array.isArray(v) ? v : [];
   return {
     updated_at: o.updated_at || '',
-    newspaper: { date: (o.newspaper && o.newspaper.date) || '', headlines: arr(o.newspaper && o.newspaper.headlines).filter(h => typeof h === 'string').slice(0, 8) },
+    newspaper: {
+      date: (o.newspaper && o.newspaper.date) || '',
+      headlines: arr(o.newspaper && o.newspaper.headlines).filter(h => typeof h === 'string').slice(0, 36),
+      sections: arr(o.newspaper && o.newspaper.sections).filter(x => x && typeof x.name === 'string').slice(0, 6)
+        .map(x => ({ name: x.name.slice(0, 12), items: arr(x.items).filter(h => typeof h === 'string').slice(0, 6) })).filter(x => x.items.length),
+    },
     events: arr(o.events).filter(e => e && e.id).slice(-200),
     chat: arr(o.chat).filter(m => m && m.text).slice(-100),
     status: (o.status && typeof o.status === 'object') ? o.status : {},
@@ -610,23 +615,32 @@ let paperOpen = null;
 function renderPaper() {
   const t = jst(nowMs());
   const np = state.newspaper || {};
-  const list = $('paperList'); list.textContent = '';
+  const box = $('paperList'); box.textContent = '';
   const hs = np.headlines || [];
-  hs.forEach(h => list.appendChild(el('li', null, h)));
-  if (!hs.length) list.appendChild(el('li', null, '朝刊は毎朝8:00に届きます'));
+  // 欄ごとに分けて並べる（欄がない古い形は「トップ」の1欄にする）
+  const secs = np.sections && np.sections.length ? np.sections : (hs.length ? [{ name: 'トップ', items: hs }] : []);
+  secs.forEach((sec, i) => {
+    const col = el('section', 'paper-sec' + (i === 0 ? ' lead' : ''));
+    col.appendChild(el('h3', 'paper-sec-name', sec.name));
+    const ol = el('ol', 'paper-items');
+    sec.items.forEach(h => ol.appendChild(el('li', null, h)));
+    col.appendChild(ol); box.appendChild(col);
+  });
+  if (!secs.length) box.appendChild(el('p', 'paper-empty', '朝刊は毎朝8:00に届きます'));
+  box.dataset.n = String(secs.length);
   let label = '';
   if (np.date) { const [, m, d] = np.date.split('-').map(Number); label = np.date === t.ymd ? '今日' : `${m}/${d}`; }
   $('paperDate').textContent = label;
   $('paperFirst').textContent = hs[0] || '';
   if (paperOpen === null) setPaper(window.innerWidth > 900);
 }
-function setPaper(open) { paperOpen = open; $('paper').setAttribute('aria-expanded', String(open)); }
+function setPaper(open) { paperOpen = open; $('paper').classList.toggle('open', open); $('paperToggle').setAttribute('aria-expanded', String(open)); }
 function flashPaper(open) {
   const p = $('paper');
   if (open) setPaper(true);
   p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
 }
-$('paper').addEventListener('click', () => setPaper(!paperOpen));
+$('paperToggle').addEventListener('click', () => setPaper(!paperOpen));
 
 function avatar(id) {
   const c = castOf(id); const box = el('span', 'ava');
@@ -1101,13 +1115,16 @@ function drawWeatherFx(now) {
 
 /* 家具・キャラ（奥から順に描く） */
 function deskDrawable(c, t) {
-  const [cx, cy] = c.desk, w = 1.8, d = 1.25, h = 18;
+  const boss = c.id === 'chibishiba';
+  const [cx, cy] = c.desk, w = boss ? 2.2 : 1.8, d = boss ? 1.4 : 1.25, h = boss ? 20 : 18;
   const gx = cx - w / 2, gy = cy - d / 2;
   return { depth: cx + cy, draw: () => {
-    box(ctx, gx, gy, w, d, h, '#fbfcfd', '#d9dee6', '#c4cad4', 'rgba(70,80,100,.45)'); // 白いデスク（天板・左側面・右側面）
-    // 天板のマット（役割の色）
+    if (boss) drawBossDesk(gx, gy, w, d, h);
+    else box(ctx, gx, gy, w, d, h, '#fbfcfd', '#d9dee6', '#c4cad4', 'rgba(70,80,100,.45)'); // 白いデスク（天板・左側面・右側面）
+    // 天板のマット（役割の色。代表は深い緑の革に金の線）
     const mat = [up(iso(gx + 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + d - 0.12), h), up(iso(gx + 0.1, gy + d - 0.12), h)];
-    poly(ctx, mat, hexA(c.color, 0.22), hexA(c.color, 0.45), 1);
+    if (boss) poly(ctx, mat, '#1f4a3e', '#d4a52c', 1.5);
+    else poly(ctx, mat, hexA(c.color, 0.22), hexA(c.color, 0.45), 1);
     const on = A[c.id] && A[c.id].visible && !isNightEmpty(t);
     if (c.id === 'claude') drawLaptop(gx, gy, h, on);
     else {
@@ -1119,7 +1136,7 @@ function deskDrawable(c, t) {
     drawDeskProp(c, gx, gy, w, d, h);
     // ちびしばの「代表」プレート
     if (c.id === 'chibishiba') {
-      const p = iso(cx + 0.45, cy + 0.2);
+      const p = iso(cx + 0.55, cy + 0.32);
       ctx.save(); ctx.translate(p.x, p.y - h - 3);
       ctx.fillStyle = '#6b4f10'; ctx.fillRect(-2, 2, 4, 4);                       // 台
       ctx.fillStyle = '#d4a52c'; roundRect(ctx, -24, -15, 48, 19, 4); ctx.fill();  // 大きめのプレート
@@ -1168,12 +1185,49 @@ function drawLaptop(gx, gy, h, on) {
     }
   }
 }
+// 代表の机：ウォールナットの天板と側面、金の縁取り、前面に金の飾り線
+function drawBossDesk(gx, gy, w, d, h) {
+  box(ctx, gx, gy, w, d, h, '#6b4429', '#4e301c', '#3f2616', 'rgba(20,10,0,.6)');
+  const t = (x, y) => up(iso(gx + x, gy + y), h);
+  ctx.strokeStyle = '#e2b443'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';                 // 天板のふち
+  ctx.beginPath(); [t(0, 0), t(w, 0), t(w, d), t(0, d)].forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke();
+  const fl = (x, y, z) => up(iso(gx + x, gy + y), z);
+  ctx.strokeStyle = 'rgba(226,180,67,.85)'; ctx.lineWidth = 1.2;                             // 側面の飾り（引き出しの線と取っ手）
+  ctx.beginPath(); const a = fl(0, d, h * 0.25), b = fl(w, d, h * 0.25); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  const e = fl(w, 0, h * 0.25), f = fl(w, d, h * 0.25); ctx.moveTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.stroke();
+  [0.3, 0.7].forEach(k => { const q = fl(w * k, d, h * 0.6); ctx.fillStyle = '#e2b443'; ctx.fillRect(q.x - 3, q.y - 1, 6, 2); });
+  [0.35, 0.75].forEach(k => { const q = fl(w, d * k, h * 0.6); ctx.fillStyle = '#e2b443'; ctx.fillRect(q.x - 3, q.y - 1, 6, 2); });
+}
+// 代表の席の下の敷物（えんじ色に金の縁）
+function bossRugDrawable() {
+  const c = BY.chibishiba, [cx, cy] = c.desk;
+  return { depth: -50, draw: () => {
+    const P = [iso(cx - 1.7, cy - 1.75), iso(cx + 1.45, cy - 1.75), iso(cx + 1.45, cy + 1.15), iso(cx - 1.7, cy + 1.15)];
+    poly(ctx, P, '#5a1f2b', 'rgba(226,180,67,.9)', 2);
+    const Q = [iso(cx - 1.5, cy - 1.55), iso(cx + 1.25, cy - 1.55), iso(cx + 1.25, cy + 0.95), iso(cx - 1.5, cy + 0.95)];
+    poly(ctx, Q, null, 'rgba(226,180,67,.45)', 1);
+  } };
+}
 // 机の上の小物（役割ごと）。机の右手前に、少し大きめに置く
 function drawDeskProp(c, gx, gy, w, d, h) {
   const at = (x, y) => up(iso(gx + x, gy + y), h);
   const flat = (x, y, fw, fd, fill, stroke) => poly(ctx, [at(x, y), at(x + fw, y), at(x + fw, y + fd), at(x, y + fd)], fill, stroke, 1);
   const px = (p, f) => { ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.scale(1.3, 1.3); const r = (col, x, y, ww, hh) => { ctx.fillStyle = col; ctx.fillRect(x, y, ww, hh); }; f(r); ctx.restore(); };
   switch (c.id) {
+    case 'chibishiba': { // 金のスタンドの緑ランプ、万年筆、小さな盆栽
+      px(at(1.95, 0.3), r => {
+        r('#b8902a', -5, -1, 10, 2); r('#e2b443', -1, -16, 2, 16);
+        ctx.fillStyle = '#1f6b4e'; ctx.beginPath(); ctx.ellipse(0, -17, 8, 3.5, 0, Math.PI, 0); ctx.fill(); r('#1f6b4e', -8, -17, 16, 2);
+        r('#e2b443', -8, -15, 16, 1);
+      });
+      px(at(0.55, 1.05), r => { r('#e2b443', -6, -1, 12, 2); r('#1b1b1b', -5, -4, 9, 2); r('#e2b443', 3, -4, 2, 2); });
+      px(at(0.35, 0.4), r => {
+        r('#3a2a20', -5, -4, 10, 4); r('#6b4429', -5, -4, 10, 1);
+        ctx.fillStyle = '#2f7a4a'; ctx.beginPath(); ctx.ellipse(-2, -9, 5, 3, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(3, -11, 4, 2.6, 0, 0, 7); ctx.fill();
+        r('#5b3a1e', -1, -8, 2, 4);
+      });
+      break;
+    }
     case 'rascalulu': { // 新聞と封筒
       flat(0.85, 0.35, 0.55, 0.42, '#f7f3ea', 'rgba(90,70,50,.55)');
       px(at(1.12, 0.56), r => { r('#24304f', -6, -3, 7, 2); r('#9aa3b5', -6, 0, 10, 1); r('#9aa3b5', -5, 2, 8, 1); });
@@ -1232,10 +1286,15 @@ function chairDrawable(c) {
     [-10, 10].forEach(dx => ctx.fillRect(p.x + dx - 2, p.y - 2, 4, 3));
     const seat = [iso(sx - 0.38, sy - 0.38), iso(sx + 0.38, sy - 0.38), iso(sx + 0.38, sy + 0.38), iso(sx - 0.38, sy + 0.38)];
     poly(ctx, seat.map(q => up(q, 15)), col, '#2d3542', 1);                                                // 座面
-    const b = iso(sx - 0.34, sy - 0.34), bw = 50, bh = 44;
-    ctx.fillStyle = '#2d3542'; roundRect(ctx, b.x - bw / 2 - 2, b.y - 62, bw + 4, bh + 4, 9); ctx.fill();  // 背もたれ
-    ctx.fillStyle = col; roundRect(ctx, b.x - bw / 2, b.y - 60, bw, bh, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(ctx, b.x - bw / 2 + 5, b.y - 56, bw - 10, 8, 4); ctx.fill();
+    const boss = c.id === 'chibishiba';
+    const b = iso(sx - 0.34, sy - 0.34), bw = boss ? 56 : 50, bh = boss ? 60 : 44, top = boss ? 78 : 60;
+    ctx.fillStyle = '#2d3542'; roundRect(ctx, b.x - bw / 2 - 2, b.y - top - 2, bw + 4, bh + 4, 9); ctx.fill();  // 背もたれ
+    ctx.fillStyle = col; roundRect(ctx, b.x - bw / 2, b.y - top, bw, bh, boss ? 12 : 8); ctx.fill();
+    if (boss) { // 革のふくらみと金の鋲
+      ctx.strokeStyle = '#e2b443'; ctx.lineWidth = 1.5; roundRect(ctx, b.x - bw / 2 + 2, b.y - top + 2, bw - 4, bh - 4, 10); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; [0, 1, 2].forEach(i => { roundRect(ctx, b.x - bw / 2 + 7, b.y - top + 8 + i * 15, bw - 14, 11, 5); ctx.fill(); });
+      ctx.fillStyle = '#e2b443'; [-1, 0, 1].forEach(i => [0, 1].forEach(j => { ctx.beginPath(); ctx.arc(b.x + i * 14, b.y - top + 19 + j * 15, 1.4, 0, 7); ctx.fill(); }));
+    } else { ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(ctx, b.x - bw / 2 + 5, b.y - 56, bw - 10, 8, 4); ctx.fill(); }
     ctx.fillStyle = '#2d3542'; ctx.fillRect(b.x - 2, b.y - 16, 4, 6);
   } };
 }
@@ -1637,6 +1696,7 @@ function frame(now) {
   drawWeatherFx(now);
   base(ctx);
   const list = staticDrawables(t);
+  list.push(bossRugDrawable());
   CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); list.push(chairArmsDrawable(c)); });
   actors.forEach(a => list.push(actorDrawable(a, now)));
   list.sort((p, q2) => p.depth - q2.depth).forEach(d => { base(ctx); d.draw(); });

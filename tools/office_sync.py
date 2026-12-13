@@ -133,13 +133,38 @@ def read_newspaper(warn):
     if text is None:
         return None, None
     meta, body = frontmatter(text)
-    heads = []
-    for line, _ in bullet_rows(body):
+    # 「## 欄の名前」で欄を分けられる（なければ「トップ」の1欄）。欄は6つ・1欄6本まで
+    heads, sections, cur = [], [], None
+    body = re.sub(r'<!--.*?-->', '', body or '', flags=re.S)
+    for raw in body.splitlines():
+        line = raw.strip()
+        if line.startswith('## '):
+            name = clean(line[3:], 12)
+            cur = None
+            if name and len(sections) < 6:
+                cur = {'name': name, 'items': []}
+                sections.append(cur)
+            continue
+        if not (line.startswith('- ') or line.startswith('* ')):
+            continue
         h = clean(line[2:], 50)
         if h is None:
             warn(f'朝刊：連絡先やURLらしきものがあるので出さない行 → {line[:30]}')
-        elif h:
+            continue
+        if not h:
+            continue
+        if cur is None:
+            if sections and sections[0]['name'] == 'トップ':
+                cur = sections[0]
+            elif len(sections) < 6:
+                cur = {'name': 'トップ', 'items': []}
+                sections.insert(0, cur)
+            else:
+                continue
+        if len(cur['items']) < 6:
+            cur['items'].append(h)
             heads.append(h)
+    sections = [x for x in sections if x['items']]
     date = meta.get('日付', '')
     if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
         warn(f'朝刊：日付の形がちがう（YYYY-MM-DD）→ {date}')
@@ -148,7 +173,7 @@ def read_newspaper(warn):
     weather = WEATHER.get(w, '') if w else ''
     if w and not weather:
         warn(f'朝刊：天気は 晴れ・くもり・雨・雪 のどれか → {w}')
-    return {'date': date, 'headlines': heads[:8]}, weather
+    return {'date': date, 'headlines': heads[:36], 'sections': sections}, weather
 
 
 def read_posts(warn):
