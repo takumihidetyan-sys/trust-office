@@ -30,6 +30,7 @@
           const mod = await loading;
           view3d = mod.mount(kit, host);
           $('o3home').onclick = () => view3d.home();
+          kit.view3d = view3d; // 説明カードの「追いかける」から使う
         }
         host.classList.remove('loading');
         kit.setView3d(true); view3d.show(); cur = '3d';

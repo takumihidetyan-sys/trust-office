@@ -589,3 +589,13 @@ html.is-night .char-card,html:not(.is-day) .char-card{background:rgba(14,24,44,.
 .cc-love{font-size:12px;font-weight:700;color:#e85d8a;white-space:nowrap}
 .daily-item.wide{grid-column:1 / -1}
 .daily-text{font-size:14px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+
+/* ================= 3D：さわる・ハート・追いかける ================= */
+.view-wrap:not([data-view="3d"]) .cc-follow{display:none}
+.cc-play button.cc-follow{background:rgba(44,201,181,.18);color:var(--teal-ink);border:1px solid var(--teal)}
+.o3-heart{position:absolute;left:0;top:0;font-size:22px;color:#ff5c8a;text-shadow:0 1px 0 #fff,0 0 6px rgba(255,255,255,.8);pointer-events:none;will-change:transform,opacity}
+.o3-follow{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;background:rgba(9,16,31,.88);color:#fff;border:1px solid var(--teal);border-radius:999px;padding:4px 6px 4px 14px;font-size:14px;font-weight:800;white-space:nowrap}
+.o3-follow[hidden]{display:none}
+.o3-follow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:999px;min-height:30px;padding:2px 12px;cursor:pointer}
+.o3-follow button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media (max-width:640px){.o3-follow{top:auto;bottom:8px;font-size:13px}}

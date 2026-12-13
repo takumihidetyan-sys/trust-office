@@ -391,6 +391,7 @@ export function mount(kit, host) {
     const tag = document.createElement('div'); tag.className = 'o3-tag'; labels.appendChild(tag);
     tag.addEventListener('click', () => window.__officeKit && window.__officeKit.openCard && window.__officeKit.openCard(a.c.id)); // 名札を押すと説明カード
     const bubble = document.createElement('div'); bubble.className = 'o3-bubble'; labels.appendChild(bubble);
+    holder.userData.actorId = a.c.id; // 体を押したとき、だれかを見分ける
     return { a, m, holder, own, head, hipY, minZ: bb.min.z, carry, blob, tag, bubble, face: Math.PI / 4, ph: a.c.desk[0] * 1.7 + a.c.desk[1] };
   });
 
@@ -583,6 +584,83 @@ export function mount(kit, host) {
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - rise).toFixed(1)}px) translate(-50%, -100%)`;
     }
     for (const [s, el] of signEls) if (!live.has(s)) { el.remove(); signEls.delete(s); }
+    // なでたときのハート：頭の上から、ゆらゆら浮かんで消える（3Dの空間の中を上がる）
+    const hl = new Set();
+    for (const hz of (W.effects.hearts || [])) {
+      const age = (now - hz.t0) / 1000; if (age < 0 || age > 1.8) continue;
+      const A = actors.find(x => x.a.c.id === hz.id); if (!A || !A.holder.visible) continue;
+      hl.add(hz);
+      let el = heartEls.get(hz);
+      if (!el) { el = document.createElement('div'); el.className = 'o3-heart'; el.textContent = hz.icon || '♥'; labels.appendChild(el); heartEls.set(hz, el); }
+      A.head.getWorldPosition(tmp);
+      tmp.x += hz.dx + Math.sin(age * 4 + hz.ph) * 0.18; tmp.z += hz.dz; tmp.y += 0.3 + age * 0.9;
+      const p = toScreen(tmp, w, h);
+      el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${0.7 + Math.min(1, age * 3) * 0.5})`;
+      el.style.opacity = String(Math.max(0, 1 - Math.max(0, age - 1) / 0.8));
+    }
+    for (const [hz, el] of heartEls) if (!hl.has(hz)) { el.remove(); heartEls.delete(hz); }
+  }
+  const heartEls = new Map();
+
+  /* ---------- さわる：体を押すと説明カード、ダブルクリック（ダブルタップ）でなでる ---------- */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function actorAt(ev) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(actors.filter(A => A.holder.visible).map(A => A.holder), true);
+    for (const hit of hits) { let o = hit.object; while (o && !o.userData.actorId) o = o.parent; if (o) return o.userData.actorId; }
+    return null;
+  }
+  let downAt = null, lastTap = { id: null, t: 0 }, hoverRaf = 0;
+  canvas.addEventListener('pointerdown', ev => { downAt = { x: ev.clientX, y: ev.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', ev => {
+    if (!downAt) return;
+    const moved = Math.hypot(ev.clientX - downAt.x, ev.clientY - downAt.y), quick = performance.now() - downAt.t < 500;
+    downAt = null;
+    if (moved > 6 || !quick) return; // ドラッグ（回す・動かす）のときは何もしない
+    const id = actorAt(ev); if (!id) return;
+    const now = performance.now();
+    if (lastTap.id === id && now - lastTap.t < 380) { kit.pet && kit.pet(id); lastTap = { id: null, t: 0 }; return; }
+    lastTap = { id, t: now };
+    kit.openCard && kit.openCard(id);
+  });
+  canvas.addEventListener('pointermove', ev => {
+    if (ev.pointerType === 'touch' || ev.buttons || hoverRaf) return;
+    hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; canvas.style.cursor = actorAt(ev) ? 'pointer' : ''; });
+  });
+
+  /* ---------- 追いかける：カメラがキャラのあとをついて回る（回す・拡大はそのままできる） ---------- */
+  const chip = document.createElement('div'); chip.className = 'o3-follow'; chip.hidden = true;
+  const chipText = document.createElement('span'); const chipStop = document.createElement('button');
+  chipStop.type = 'button'; chipStop.textContent = 'やめる'; chipStop.setAttribute('aria-label', '追いかけるのをやめる');
+  chip.append(chipText, chipStop); host.appendChild(chip);
+  let follow = null; // { id, since, goneSince }
+  function startFollow(id) {
+    const A = actors.find(x => x.a.c.id === id); if (!A) return;
+    follow = { id, since: performance.now(), goneSince: 0 };
+    chipText.textContent = `👀 ${A.a.c.name}を追いかけ中`; chip.hidden = false;
+  }
+  function stopFollow() { follow = null; chip.hidden = true; }
+  chipStop.addEventListener('click', stopFollow);
+  const fv = new THREE.Vector3(), fd = new THREE.Vector3();
+  function followStep(now, dt) {
+    if (!follow) return;
+    const A = actors.find(x => x.a.c.id === follow.id);
+    if (!A) { stopFollow(); return; }
+    if (!A.holder.visible) { // 退社して見えなくなったら、少し待ってやめる
+      follow.goneSince = follow.goneSince || now;
+      if (now - follow.goneSince > 2500) { stopFollow(); kit.toast && kit.toast(`${A.a.c.name}は退社しました。追いかけを終えます`); }
+      return;
+    }
+    follow.goneSince = 0;
+    fv.copy(A.holder.position); fv.y = 0.9;
+    fd.copy(fv).sub(controls.target).multiplyScalar(Math.min(1, dt * 4));
+    controls.target.add(fd); camera.position.add(fd);
+    if (now - follow.since < 1400) { // 始めの少しだけ、近くへ寄る
+      const dist = camera.position.distanceTo(controls.target), want = 14;
+      if (dist > want) { fd.copy(camera.position).sub(controls.target).setLength(dist + (want - dist) * Math.min(1, dt * 3)); camera.position.copy(controls.target).add(fd); }
+    }
   }
 
   /* ---------- 大きさ ---------- */
@@ -604,6 +682,7 @@ export function mount(kit, host) {
     const t = W.time();
     updateWorld(t, now);
     poseActors(now, dt);
+    followStep(now, dt);
     controls.update();
     renderer.render(scene, camera);
     updateLabels(now, t);
@@ -612,7 +691,8 @@ export function mount(kit, host) {
   return {
     show() { if (running) return; running = true; resize(); last = performance.now(); raf = requestAnimationFrame(loop); },
     hide() { running = false; cancelAnimationFrame(raf); },
-    home,
+    home() { stopFollow(); home(); },
+    follow: startFollow, unfollow: stopFollow, following: () => (follow ? follow.id : null),
     debug: { scene, camera, controls, actors },
   };
 }

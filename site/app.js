@@ -144,7 +144,7 @@ const actors = CAST.map(c => ({
   hopStart: -1e9, bubble: null, busy: false, key: null, pose: 'sit', leaving: false,
 }));
 const A = Object.fromEntries(actors.map(a => [a.c.id, a]));
-const effects = { confetti: [], signs: [], cakeUntil: 0 };
+const effects = { confetti: [], signs: [], hearts: [], cakeUntil: 0 };
 
 /* ---------- Muse（るる）の作業 → ラスカるるの動き ---------- */
 // ラスカるる＝Muse（るる）。ルーティン欄の「るるの定期作業」の時刻になると、ラスカるるがその作業をしに行く
@@ -2088,6 +2088,8 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
   openCard: id => openCard(id),
+  pet: id => petChar(id),
+  toast: text => toast(text),
   world: { GX, GY, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
@@ -2142,6 +2144,9 @@ function refreshCard() {
   const a = A[cardId], c = a.c, info = CHAR_INFO[c.id] || {};
   const here = present(c.id);
   $('ccPet').disabled = !here; $('ccGift').disabled = !here;
+  const v3 = window.__officeKit && window.__officeKit.view3d;
+  $('ccFollow').disabled = !here;
+  $('ccFollow').textContent = v3 && v3.following() === c.id ? '👀 追いかけをやめる' : '👀 追いかける';
   const lv = love[c.id] || 0;
   $('ccLove').textContent = here ? `なかよし度 ♥${lv}（${loveRank(lv)}）` : '不在のときは遊べません';
   const st = presenceOf(a), now = nowDoing(a);
@@ -2189,6 +2194,12 @@ function addLove(id, k) {
   if (hit) setTimeout(() => { if (present(id)) { say(A[id], LOVE_UP[hit], 3600); hop(A[id]); popSign([A[id].x, A[id].y], `♥ ${loveRank(love[id])}`, '#e85d8a', 3600); } }, 1500);
   cardKey = ''; refreshCard();
 }
+// 3D で頭の上に浮かぶハート（2D は札の ♥ だけ）
+function floatHearts(id, icon, n) {
+  const now = performance.now();
+  effects.hearts = effects.hearts.filter(h => now - h.t0 < 2500);
+  for (let i = 0; i < n; i++) effects.hearts.push({ id, icon, t0: now + i * 180, dx: (Math.random() - 0.5) * 0.5, dz: (Math.random() - 0.5) * 0.3, ph: Math.random() * 6 });
+}
 function petChar(id) {
   const a = A[id]; if (!a || !present(id)) return;
   const now = performance.now();
@@ -2196,6 +2207,7 @@ function petChar(id) {
   hop(a);
   say(a, list.length > 5 ? pick(TOO_MUCH) : pick(PET_LINES[id] || ['ありがとう！']), 2600);
   popSign([a.x, a.y], '♥', '#e85d8a', 1600);
+  floatHearts(id, '♥', 3);
   addLove(id, 1);
 }
 function giftChar(id) {
@@ -2203,11 +2215,17 @@ function giftChar(id) {
   const g = pick(GIFTS);
   hop(a); say(a, pick(GIFT_LINES).replace('{g}', g.name), 3200);
   popSign([a.x, a.y], `${g.icon} ${g.name}`, '#e8873a', 2800);
+  floatHearts(id, g.icon, 1); floatHearts(id, '♥', 2);
   addLove(id, 2);
   addLocalChat(id, `代表から${g.name}の差し入れ！ありがとう ${g.icon}`);
 }
 $('ccPet').addEventListener('click', () => cardId && petChar(cardId));
 $('ccGift').addEventListener('click', () => cardId && giftChar(cardId));
+$('ccFollow').addEventListener('click', () => {
+  const v = window.__officeKit && window.__officeKit.view3d; if (!v || !cardId) return;
+  if (v.following() === cardId) v.unfollow(); else { v.follow(cardId); closeCard(); }
+  cardKey = ''; refreshCard();
+});
 
 /* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
 const FLOW = [
