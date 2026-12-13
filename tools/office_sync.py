@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""みんなのオフィスの自動更新。
+
+Obsidian の MOC フォルダ（依頼書・完了書）と、るるが書く MOC/オフィス/ のファイルを読み、
+site/state.json を組み立て直す。中身が変わったときだけコミットして GitHub へ push する。
+ページは GitHub の state.json を60秒ごとに読むので、Netlify の再デプロイはいらない。
+
+使い方:
+  python3 tools/office_sync.py            # 組み立てて、変わっていれば push
+  python3 tools/office_sync.py --dry-run  # 組み立てた結果を表示するだけ（書き込まない）
+  python3 tools/office_sync.py --no-push  # state.json を書き換えるが、コミット・push はしない
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+JST = timezone(timedelta(hours=9))
+REPO = Path(__file__).resolve().parent.parent
+STATE = REPO / 'site' / 'state.json'
+MOC = Path.home() / 'Desktop' / 'Obsidian' / 'Knowledge' / 'MOC'
+INBOX = MOC / 'オフィス'
+SEEN = REPO / '.office_sync' / 'seen.json'   # 一度反映した依頼書・完了書（Gitには入れない）
+
+MAX_EVENTS = 80
+MAX_CHAT = 60
+MAX_MOC_TASKS = 6
+
+NAMES = {
+    'ラスカるる': 'rascalulu', 'るる': 'rascalulu', 'ミニたく': 'minitaku', 'ちびしば': 'chibishiba',
+    'ミニしば': 'chibishiba', 'claude': 'claude', 'クロード': 'claude', 'obsidianくん': 'obsidian',
+    'obsidian': 'obsidian', 'オブシディアンくん': 'obsidian', 'チャッピー': 'chappy', 'chatgpt': 'chappy',
+    'ジェミたん': 'gemini', 'gemini': 'gemini', 'ジェミニ': 'gemini',
+}
+KINDS = {
+    '朝刊': 'newspaper', '投稿': 'post', '依頼書': 'moc', 'お手紙': 'dm', 'dm': 'dm', '完了': 'done',
+    '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
+}
+WEATHER = {'晴れ': 'sunny', 'はれ': 'sunny', 'くもり': 'cloudy', '曇り': 'cloudy', '雨': 'rain', 'あめ': 'rain', '雪': 'snow', 'ゆき': 'snow'}
+STATUS_OK = {'予定', '予約済み', '投稿済み'}
+
+# 公開ページに出してはいけないもの（念のための機械チェック）
+PRIVATE = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+|\b0\d{1,4}-\d{1,4}-\d{3,4}\b|\b\d{10,11}\b|https?://\S+')
+
+
+def now():
+    return datetime.now(JST)
+
+
+def iso(dt):
+    return dt.replace(microsecond=0).isoformat()
+
+
+def hid(*parts):
+    return hashlib.sha1('|'.join(parts).encode()).hexdigest()[:10]
+
+
+def clean(text, limit=60):
+    text = re.sub(r'\s+', ' ', str(text or '')).strip()
+    if PRIVATE.search(text):
+        return None   # 連絡先やURLらしきものが入った行は出さない
+    return text[:limit]
+
+
+def read(path):
+    try:
+        return path.read_text(encoding='utf-8')
+    except (FileNotFoundError, IsADirectoryError):
+        return None
+
+
+def frontmatter(text):
+    """先頭の --- から次の --- までを「キー: 値」の辞書にする"""
+    if not text or not text.startswith('---\n'):
+        return {}, text or ''
+    end = text.find('\n---', 4)
+    if end < 0:
+        return {}, text
+    meta = {}
+    for line in text[4:end].splitlines():
+        if ':' in line:
+            k, v = line.split(':', 1)
+            meta[k.strip()] = v.strip()
+    return meta, text[end + 4:]
+
+
+def title_of(body, fallback):
+    m = re.search(r'^# (.+)$', body, re.M)
+    return (m.group(1).strip() if m else fallback)
+
+
+def parse_when(s):
+    """'2026-12-14 10:00' / '12-14 10:00' / '10:00'（今日）を日時にする"""
+    s = s.strip()
+    t = now()
+    for fmt in ('%Y-%m-%d %H:%M', '%Y/%m/%d %H:%M'):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=JST)
+        except ValueError:
+            pass
+    m = re.fullmatch(r'(\d{1,2})[-/](\d{1,2}) (\d{1,2}):(\d{2})', s)
+    if m:
+        return datetime(t.year, int(m[1]), int(m[2]), int(m[3]), int(m[4]), tzinfo=JST)
+    m = re.fullmatch(r'(\d{1,2}):(\d{2})', s)
+    if m:
+        return t.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+    return None
+
+
+def bullet_rows(text):
+    """「- a | b | c」の行を [a, b, c] にする（コメント行は飛ばす）"""
+    text = re.sub(r'<!--.*?-->', '', text or '', flags=re.S)
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith('- ') or line.startswith('* '):
+            yield line, [c.strip() for c in line[2:].split('|')]
+
+
+def who_id(name):
+    name = (name or '').strip()
+    return NAMES.get(name) or NAMES.get(name.lower())
+
+
+# ---------- るるのファイル ----------
+
+def read_newspaper(warn):
+    text = read(INBOX / '朝刊.md')
+    if text is None:
+        return None, None
+    meta, body = frontmatter(text)
+    heads = []
+    for line, _ in bullet_rows(body):
+        h = clean(line[2:], 50)
+        if h is None:
+            warn(f'朝刊：連絡先やURLらしきものがあるので出さない行 → {line[:30]}')
+        elif h:
+            heads.append(h)
+    date = meta.get('日付', '')
+    if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
+        warn(f'朝刊：日付の形がちがう（YYYY-MM-DD）→ {date}')
+        date = ''
+    w = meta.get('天気', '').strip()
+    weather = WEATHER.get(w, '') if w else ''
+    if w and not weather:
+        warn(f'朝刊：天気は 晴れ・くもり・雨・雪 のどれか → {w}')
+    return {'date': date, 'headlines': heads[:8]}, weather
+
+
+def read_posts(warn):
+    text = read(INBOX / '投稿予定.md')
+    if text is None:
+        return None
+    posts = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith('|') or re.fullmatch(r'\|[\s\-|:]+\|', line):
+            continue
+        cells = [c.strip() for c in line.strip('|').split('|')]
+        if len(cells) < 6 or cells[0] in ('いつ', '曜日', '日付'):
+            continue
+        when, time, account, platform, fmt, status = cells[:6]
+        if not re.fullmatch(r'\d{1,2}:\d{2}', time):
+            warn(f'投稿予定：時刻の形がちがう（例 21:00）→ {line[:40]}')
+            continue
+        p = {'time': time, 'account': clean(account, 20) or '', 'platform': clean(platform, 20) or '',
+             'format': clean(fmt, 20) or '', 'status': status if status in STATUS_OK else '予定'}
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', when):
+            p['date'] = when
+        elif when[:1] in '月火水木金土日':
+            p['weekday'] = when[:1]
+        else:
+            warn(f'投稿予定：「いつ」は 月〜日 か YYYY-MM-DD → {line[:40]}')
+            continue
+        posts.append(p)
+    return posts[:30]
+
+
+def read_events(warn):
+    text = read(INBOX / 'できごと.md')
+    out = []
+    for line, cells in bullet_rows(text):
+        if len(cells) < 2:
+            warn(f'できごと：「- 日時 | 種類 | 名前」の形にする → {line[:40]}')
+            continue
+        at = parse_when(cells[0])
+        kind = KINDS.get(cells[1]) or KINDS.get(cells[1].lower())
+        if not at or not kind:
+            warn(f'できごと：日時か種類が読めない → {line[:40]}')
+            continue
+        label = clean(cells[2], 30) if len(cells) > 2 else ''
+        if label is None:
+            warn(f'できごと：連絡先やURLらしきものがあるので出さない → {line[:30]}')
+            continue
+        out.append({'id': 'ev-' + hid(line), 'type': kind, 'at': iso(at), 'label': label})
+    return out
+
+
+def read_chat(warn):
+    text = read(INBOX / '会話.md')
+    out = []
+    for line, cells in bullet_rows(text):
+        if len(cells) < 3:
+            warn(f'会話：「- 日時 | 話す人 → 相手 | 文」の形にする → {line[:40]}')
+            continue
+        at = parse_when(cells[0])
+        pair = re.split(r'\s*(?:→|->)\s*', cells[1])
+        who, to = who_id(pair[0]), (who_id(pair[1]) if len(pair) > 1 else None)
+        body = clean(cells[2], 140)
+        if not at or not who or body is None or not body:
+            warn(f'会話：日時・話す人・文のどれかが読めない（または連絡先・URL入り）→ {line[:40]}')
+            continue
+        m = {'at': iso(at), 'who': who, 'text': body, 'src': 'file'}
+        if to:
+            m['to'] = to
+        out.append(m)
+    return out
+
+
+# ---------- MOC（依頼書・完了書） ----------
+
+def moc_docs(folder, want_status):
+    docs = []
+    if not folder.is_dir():
+        return docs
+    for p in sorted(folder.glob('*.md')):
+        meta, body = frontmatter(read(p))
+        if meta.get('状態') != want_status:
+            continue
+        public = meta.get('オフィス', '') == '公開'
+        kind = meta.get('種類', '') or '依頼'
+        label = clean(title_of(body, p.stem), 30) if public else f'{kind}の依頼書'
+        docs.append({'key': p.name, 'label': label or f'{kind}の依頼書', 'public': public, 'mtime': p.stat().st_mtime})
+    return docs
+
+
+def load_seen():
+    try:
+        return json.loads(SEEN.read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+# ---------- 組み立て ----------
+
+def build(state, warn):
+    t = now()
+    s = json.loads(json.dumps(state))   # 写し
+    s.setdefault('events', [])
+    s.setdefault('chat', [])
+    s.setdefault('status', {})
+    s.setdefault('tasks', [])
+    ids = {e.get('id') for e in s['events']}
+    added = []
+
+    def add_event(e):
+        if e['id'] not in ids:
+            s['events'].append(e)
+            ids.add(e['id'])
+            added.append(e)
+
+    # 朝刊・天気
+    news, weather = read_newspaper(warn)
+    if news is not None:
+        if news['date'] and news['date'] != s.get('newspaper', {}).get('date') and t.hour * 60 + t.minute >= 8 * 60 + 5:
+            # 8:05 以降に届いた朝刊は、ラスカるるが取りに行く動きを1回再生する（8:00 はページ側の時計で動く）
+            add_event({'id': 'news-' + news['date'], 'type': 'newspaper', 'at': iso(t), 'label': ''})
+        s['newspaper'] = news
+        s['weather'] = {'area': '福岡', 'condition': weather}
+
+    # 投稿予定
+    posts = read_posts(warn)
+    if posts is not None:
+        s['posts'] = posts
+
+    # できごと・会話
+    for e in read_events(warn):
+        add_event(e)
+    file_chat = read_chat(warn)
+    s['chat'] = [m for m in s['chat'] if m.get('src') != 'file'] + file_chat
+
+    # MOC：新しい依頼書・完了書
+    pending = moc_docs(MOC / '依頼書', '未着手')
+    done = moc_docs(MOC / '完了書', '完了')
+    seen = load_seen()
+    first = seen is None
+    seen = seen or {'moc': [], 'done': []}
+    for d in pending:
+        if d['key'] not in seen['moc']:
+            seen['moc'].append(d['key'])
+            if not first:
+                add_event({'id': 'moc-' + hid(d['key']), 'type': 'moc', 'at': iso(t), 'label': d['label']})
+    for d in done:
+        if d['key'] not in seen['done']:
+            seen['done'].append(d['key'])
+            if not first:
+                add_event({'id': 'done-' + hid(d['key']), 'type': 'done', 'at': iso(t), 'label': d['label']})
+                s['trophies'] = int(s.get('trophies') or 0) + 1
+                s['status']['claude_working'] = False
+    s['status']['moc_pending'] = len(pending)
+    # タスク欄：手で書いたタスクはそのまま、MOCの未着手は入れ替える
+    manual = [x for x in s['tasks'] if x.get('src') != 'moc']
+    # 公開の依頼書は1件ずつ、それ以外は「未着手の依頼書 N件」の1行にまとめる
+    pub = [d for d in sorted(pending, key=lambda d: -d['mtime']) if d['public']][:MAX_MOC_TASKS]
+    rest = len(pending) - len(pub)
+    moc_tasks = [{'title': d['label'], 'who': 'claude', 'status': 'todo', 'src': 'moc'} for d in pub]
+    if rest:
+        moc_tasks.append({'title': f'未着手の依頼書 {rest}件' if not pub else f'ほかの依頼書 {rest}件',
+                          'who': 'claude', 'status': 'todo', 'src': 'moc'})
+    s['tasks'] = manual + moc_tasks
+
+    s['events'] = sorted(s['events'], key=lambda e: e.get('at', ''))[-MAX_EVENTS:]
+    s['chat'] = sorted(s['chat'], key=lambda m: m.get('at', ''))[-MAX_CHAT:]
+    return s, seen, added, first
+
+
+def comparable(s):
+    x = dict(s)
+    x.pop('updated_at', None)
+    return json.dumps(x, ensure_ascii=False, sort_keys=True)
+
+
+def git(*args):
+    return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
+
+
+def main():
+    dry = '--dry-run' in sys.argv
+    no_push = '--no-push' in sys.argv
+    warnings = []
+    warn = warnings.append
+    if not dry and not no_push:
+        r = git('pull', '--rebase', '--autostash', '-q')
+        if r.returncode:
+            print('pull に失敗:', r.stderr.strip())
+    state = json.loads(STATE.read_text(encoding='utf-8'))
+    new, seen, added, first = build(state, warn)
+    for w in warnings:
+        print('注意:', w)
+    if first:
+        print('初回：いまある依頼書・完了書を「反映済み」として覚えた（出来事は出さない）')
+    changed = comparable(new) != comparable(state)
+    if dry:
+        print(json.dumps(new, ensure_ascii=False, indent=2))
+        print('変更あり' if changed else '変更なし', '／ 新しい出来事:', [e['type'] + ':' + e.get('label', '') for e in added])
+        return 0
+    SEEN.parent.mkdir(exist_ok=True)
+    SEEN.write_text(json.dumps(seen, ensure_ascii=False, indent=1))
+    if not changed:
+        print(now().strftime('%H:%M'), '変更なし')
+        return 0
+    new['updated_at'] = iso(now())
+    STATE.write_text(json.dumps(new, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(now().strftime('%H:%M'), '更新した ／ 新しい出来事:', [e['type'] + ':' + e.get('label', '') for e in added])
+    if no_push:
+        return 0
+    git('add', 'site/state.json')
+    r = git('commit', '-q', '-m', 'state.json: 自動更新', '--', 'site/state.json')
+    if r.returncode:
+        print('コミットに失敗:', r.stderr.strip() or r.stdout.strip())
+        return 1
+    r = git('push', '-q')
+    if r.returncode:
+        print('push に失敗:', r.stderr.strip())
+        return 1
+    print('push した')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

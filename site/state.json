@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-13T09:12:00+09:00",
+  "updated_at": "2026-12-13T10:09:39+09:00",
   "newspaper": {
     "date": "2026-12-13",
     "headlines": [
@@ -60,24 +60,30 @@
       "title": "次に直すところを1つ決める",
       "who": "minitaku",
       "status": "todo"
+    },
+    {
+      "title": "未着手の依頼書 4件",
+      "who": "claude",
+      "status": "todo",
+      "src": "moc"
     }
   ],
   "posts": [
     {
-      "weekday": "木",
       "time": "21:00",
       "account": "meguru",
       "platform": "Instagram",
       "format": "カルーセル",
-      "status": "予定"
+      "status": "予定",
+      "weekday": "木"
     },
     {
-      "weekday": "木",
       "time": "20:00",
       "account": "ちびたく",
       "platform": "Instagram",
       "format": "リール",
-      "status": "予定"
+      "status": "予定",
+      "weekday": "木"
     }
   ],
   "lines": {
