@@ -91,7 +91,31 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .check{width:18px;height:18px;border:2px solid var(--ink-soft);border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
 .task.done .check{background:var(--teal);border-color:var(--teal)}
 .task.done .task-title{color:var(--ink-soft);text-decoration:line-through}
-.task-title{flex:1;min-width:0}
+.task-title{flex:1;min-width:0;overflow-wrap:anywhere}
+button.check{cursor:pointer;background:#fff;padding:0}
+button.check:hover{border-color:var(--teal)}
+.task.done button.check{background:var(--teal)}
+.check.auto{border:none;color:var(--ink-soft);font-size:14px}
+.task.auto .task-title{color:var(--ink-soft)}
+.due{font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.due.late{color:#c23a3a}
+.tdel{border:none;background:none;color:var(--ink-soft);font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;border-radius:6px}
+.tdel:hover{background:#fbe3e3;color:#c23a3a}
+.card h2 .ttools{margin-left:auto}
+.card h2:has(.ttools){display:flex;align-items:center;gap:6px}
+.tbtn{font:inherit;font-size:13px;font-weight:700;border:1.5px solid #cdd3e0;background:#fff;color:#1f2a44;border-radius:999px;padding:3px 12px;cursor:pointer}
+.tbtn:hover{border-color:#1f2a44}
+.tbtn.primary{background:#1f2a44;border-color:#1f2a44;color:#fff}
+.tbtn:disabled{opacity:.5;cursor:default}
+.tform-row{list-style:none;padding:4px 0 8px}
+.tform{display:flex;flex-wrap:wrap;gap:6px}
+.tform input,.tform select{font:inherit;font-size:14px;border:1.5px solid #cdd3e0;border-radius:8px;padding:5px 8px;background:#fff;color:#1f2a44;min-width:0}
+.tform input:focus,.tform select:focus{outline:2px solid var(--teal);outline-offset:0;border-color:var(--teal)}
+.tform input[type=email],.tform input[type=password]{flex:1 1 140px}
+.tform.add input:not([type]){flex:1 1 100%;order:-1}
+.tform.add select{flex:1 1 auto}
+.tform.add input[type=date]{flex:0 1 150px}
+.tmsg{list-style:none;font-size:13px;font-weight:700;color:#7a4208;padding:2px 0 6px}
 .chip{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#e2e7f2;color:#1f2a44;white-space:nowrap}
 .chip.doing{background:#ffe2b8;color:#7a4208}
 

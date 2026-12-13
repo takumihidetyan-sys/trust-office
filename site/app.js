@@ -616,6 +616,7 @@ function addLocalChat(who, text, to) { localChat.push({ at: new Date(nowMs()).to
 
 const TASK_STATUS = { todo: '未着手', doing: '作業中', done: '完了', '未着手': '未着手', '作業中': '作業中', '完了': '完了' };
 function renderTasks() {
+  if (window.officeTasks && window.officeTasks.enabled) return window.officeTasks.render(); // Supabase のタスク（tasks.js）
   const ul = $('tasks'); ul.textContent = '';
   if (!state.tasks.length) { ul.appendChild(el('li', 'empty', 'いまはタスクがありません')); return; }
   state.tasks.forEach(tk => {
@@ -1467,5 +1468,7 @@ function start() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
 }
 if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)) };
+// タスク欄（tasks.js）に渡すもの
+window.__officeKit = { $, el, CAST, nameOf, getState: () => state, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); } };
 preload().then(start);
 })();
