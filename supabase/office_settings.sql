@@ -58,3 +58,7 @@ create policy "office-icons: 名簿の人だけ置ける" on storage.objects for
   with check (bucket_id = 'office-icons' and (select office_private.is_editor()));
 create policy "office-icons: 名簿の人だけ消せる" on storage.objects for delete to authenticated
   using (bucket_id = 'office-icons' and (select office_private.is_editor()));
+
+-- 追加（migration: office_icons_select）：画像を消すには「探せる」許可も要る。名簿の人だけ探せる（画像は公開URLでだれでも見られる）
+create policy "office-icons: 名簿の人だけ探せる" on storage.objects for select to authenticated
+  using (bucket_id = 'office-icons' and (select office_private.is_editor()));
