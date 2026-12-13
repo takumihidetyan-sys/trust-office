@@ -408,16 +408,6 @@ details[open] > .rt-head::before{transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){.np-modal[open]{animation:none}}
 
 /* ================= v7：朝モード／夜モード ================= */
-.mode-btn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.18);border-radius:999px;padding:3px 12px;min-height:34px;cursor:pointer}
-.mode-btn:hover{background:rgba(44,201,181,.14);border-color:rgba(44,201,181,.5)}
-.mode-btn.manual{border-color:var(--accent);color:#ffd39a}
-.mode-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.mode-btn + .gear{margin-left:0}
-@media (max-width:700px){.mode-label{display:none}.mode-btn{padding:3px 9px}}
-html.is-day{--bg:#17355f;--card:rgba(30,56,96,.70);--line:rgba(160,220,240,.22);--ink-soft:#bccbe3}
-html.is-day body{background:radial-gradient(1100px 520px at 15% -10%,rgba(255,196,120,.22),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(120,190,255,.28),transparent 60%),linear-gradient(180deg,#1f4a80 0,#17355f 420px,#132a4c 100%);background-attachment:fixed}
-html.is-day .top{background:rgba(22,48,86,.82)}
-html.is-day .stage-scroll,html.is-day .stage3d{background:#1a3358}
 html{transition:background-color .6s}
 
 .rt-legend{display:flex;flex-direction:column;gap:0}
@@ -431,3 +421,78 @@ html{transition:background-color .6s}
 .np-meta span + span{border-left:1px solid #8a8170}
 .np-foot{word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:640px){.np-meta{flex-direction:column;align-items:center}.np-meta span + span{border-left:0}}
+
+/* ================= v8：朝モード／夜モードの切り替え（3つのボタン＋いまの状態） ================= */
+.mode-sw{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mode-btns{display:inline-flex;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.18);border-radius:999px;padding:3px;gap:2px}
+.mode-btns button{font:inherit;font-size:14px;font-weight:800;color:var(--ink-soft);background:transparent;border:0;border-radius:999px;padding:4px 14px;min-height:34px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mode-btns button:hover{color:var(--ink);background:rgba(44,201,181,.14)}
+.mode-btns button[aria-pressed="true"]{background:var(--teal);color:#062320}
+.mode-btns button[data-m="day"][aria-pressed="true"]{background:#ffb84d;color:#3a2200}
+.mode-btns button[data-m="night"][aria-pressed="true"]{background:#3f4f8f;color:#fff}
+.mode-btns button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mode-now{font-size:12px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.mode-sw + .gear{margin-left:0}
+@media (max-width:700px){.mode-btns button{padding:3px 9px;font-size:13px;min-height:32px}.mode-now{font-size:11px}.top{flex-wrap:wrap}.mode-sw{order:3;width:100%;flex-direction:row;justify-content:center;gap:8px}}
+
+/* ================= v8：朝モード（明るい・白地のパネル。ティールと濃紺は文字とチップに残す） ================= */
+html.is-day{--bg:#eef2f7;--ink:#17233d;--ink-soft:#56637c;--line:rgba(23,35,61,.12);--card:#ffffff;--teal:#14a79a;--teal-ink:#0b7468;--accent:#e8873a;color-scheme:light}
+html.is-day body{background:radial-gradient(1100px 520px at 12% -10%,rgba(255,206,120,.30),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(140,200,255,.30),transparent 60%),var(--bg);background-attachment:fixed}
+html.is-day .top{background:rgba(255,255,255,.88);border-bottom-color:var(--line)}
+html.is-day .top h1{color:#0f2a4a}
+html.is-day .clock{color:#0f2a4a}
+html.is-day .gear{color:var(--ink);border-color:rgba(23,35,61,.2);background:#fff}
+html.is-day .gear:hover{color:#0f2a4a;background:rgba(20,167,154,.12)}
+html.is-day .mode-btns{background:#f1f4f8;border-color:rgba(23,35,61,.15)}
+html.is-day .mode-btns button{color:#56637c}
+html.is-day .mode-btns button:hover{color:#0f2a4a}
+html.is-day .stage-scroll,html.is-day .stage3d{background:#dfe6ef;border-color:var(--line);box-shadow:0 8px 24px rgba(23,35,61,.12)}
+html.is-day .paper,html.is-day .card{background:#fff;border-color:var(--line);box-shadow:0 4px 16px rgba(23,35,61,.08)}
+html.is-day .card h2{color:#0f2a4a}
+html.is-day .card h2 small{background:#eef2f7;color:#56637c}
+html.is-day .paper-title{background:#0f2a4a;color:#fff}
+html.is-day .toast{background:rgba(15,42,74,.94);color:#fff}
+html.is-day .msg + .msg,html.is-day .task + .task,html.is-day .post + .post,html.is-day .rt + .rt{border-top-color:rgba(23,35,61,.08)}
+html.is-day .ava{background:#eef2f7}
+html.is-day .msg-who{color:#0f2a4a}
+html.is-day .msg-text{background:#f3f6fa;border-color:rgba(23,35,61,.06)}
+html.is-day .chip{background:rgba(20,167,154,.12);color:#0b7468}
+html.is-day .chip.doing{background:rgba(232,135,58,.16);color:#9a4a0c}
+html.is-day .tbtn{background:#fff;border-color:rgba(23,35,61,.2);color:var(--ink)}
+html.is-day .tbtn.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+html.is-day .tform input,html.is-day .tform select{background:#f6f8fb;border-color:rgba(23,35,61,.18);color:var(--ink)}
+html.is-day .tform select option{background:#fff;color:var(--ink)}
+html.is-day .tmsg{color:#9a4a0c}
+html.is-day .tedit,html.is-day button.task-title:hover{background:#f1f4f8}
+html.is-day .rt-when{color:#0f2a4a}
+html.is-day .rt.next{background:#fff1dc}
+html.is-day .badge{background:#eef2f7;color:var(--ink)}
+html.is-day .badge.next{background:var(--accent);color:#fff}
+html.is-day .badge.now{color:#fff}
+html.is-day .badge.today{background:rgba(20,167,154,.14);color:#0b7468}
+html.is-day .rt-summary{background:#f6f8fb;border-color:rgba(23,35,61,.08)}
+html.is-day .rt-next{color:#b25a12}
+html.is-day .rt-now{color:#0b7468}
+html.is-day .rt-head{color:#0f2a4a}
+html.is-day .rt-head small{background:#eef2f7}
+html.is-day .rt-sec details{border-top-color:rgba(23,35,61,.08)}
+html.is-day .rt.today{background:rgba(20,167,154,.07)}
+html.is-day .rt.now{background:rgba(20,167,154,.12)}
+html.is-day .rt-check{color:#159a5a}
+html.is-day .cal-d.sat{color:#2f63c9}html.is-day .cal-d.sun{color:#d23c4f}
+html.is-day .cal-wd.sat{color:#2f63c9}html.is-day .cal-wd.sun{color:#d23c4f}
+html.is-day .cal-d:hover{background:#f1f4f8}
+html.is-day .cal-d.today .cal-n{color:#fff}
+html.is-day .cal-d.sel{background:rgba(20,167,154,.08)}
+html.is-day .viewswitch,html.is-day .o3-home{background:rgba(255,255,255,.92);box-shadow:0 2px 10px rgba(23,35,61,.15)}
+html.is-day .viewswitch button{color:#56637c}
+html.is-day .viewswitch button[aria-pressed="true"]{color:#fff}
+html.is-day .paper-go{color:#fff}
+html.is-day .task-legend{border-top-color:rgba(23,35,61,.12)}
+html.is-day .np-modal::backdrop{background:rgba(23,35,61,.45)}
+body,.card,.paper,.top{transition:background-color .5s ease,color .5s ease}
+
+/* ================= v8：夜モード（静か。でも文字とキャラは沈ませない） ================= */
+html.is-night{--ink:#eef3fb;--ink-soft:#b6c3da}
+html.is-night body{background:radial-gradient(900px 480px at 10% 100%,rgba(255,170,90,.08),transparent 60%),radial-gradient(1200px 600px at 20% -10%,rgba(44,201,181,.08),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(80,110,220,.12),transparent 60%),var(--bg);background-attachment:fixed}
+html.is-night .stage-scroll,html.is-night .stage3d{box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,180,110,.08)}

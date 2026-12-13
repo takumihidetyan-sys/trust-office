@@ -19,7 +19,14 @@
     <h1>みんなのオフィス</h1>
     <p class="greet" id="greet">ようこそ</p>
   </div>
-  <button class="mode-btn" id="modeBtn" type="button"><span class="mode-ic" aria-hidden="true">☀️</span><span class="mode-label">自動</span></button>
+  <div class="mode-sw" id="modeSw" role="group" aria-label="朝モード・夜モードの切り替え">
+    <div class="mode-btns">
+      <button type="button" data-m="auto" aria-pressed="true">自動</button>
+      <button type="button" data-m="day" aria-pressed="false"><span aria-hidden="true">☀️</span>朝</button>
+      <button type="button" data-m="night" aria-pressed="false"><span aria-hidden="true">🌙</span>夜</button>
+    </div>
+    <div class="mode-now" id="modeNow" aria-live="polite">自動</div>
+  </div>
   <a class="gear" href="settings.html" aria-label="設定" title="設定">⚙<span>設定</span></a>
   <div class="now">
     <div class="clock" id="clock">--:--</div>

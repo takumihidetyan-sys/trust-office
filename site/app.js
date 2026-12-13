@@ -200,7 +200,7 @@ const short16 = s => (s.length > 16 ? s.slice(0, 16) + '…' : s);
 
 /* ---------- 1日のタイムテーブル ---------- */
 function forgotDay(t) { return t.d % 3 === 0; }
-function desired(c, t) {
+function desired(c, t, real = t) {
   const m = t.min;
   const away = { key: 'away', pos: DOOR_OUT, visible: false, pose: 'stand' };
   const home = { key: 'seat', pos: seatOf(c), visible: true, pose: 'sit' };
@@ -210,7 +210,7 @@ function desired(c, t) {
     case 'chibishiba': present = m >= c.arrive && m < hm(22, 2); break;
     case 'claude': present = m >= c.arrive || m < hm(1, 0); break;
     case 'rascalulu': present = m >= c.arrive || m < hm(1, 0) || (forgotDay(t) && m >= hm(2, 30) && m < hm(2, 33)); break;
-    case 'obsidian': present = m >= c.arrive && m < hm(22, 30); break;
+    case 'obsidian': present = true; break; // 資料室・保管室に常駐（v8）
     case 'chappy': present = m >= c.arrive && m < hm(22, 5); break;
     case 'gemini': present = m >= c.arrive && m < hm(22, 8); break;
     default: present = true;
@@ -218,7 +218,7 @@ function desired(c, t) {
   if (!present) return away;
   if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
   // Muse（るる）の作業中は、ラスカるるがその作業をする（会議・昼寝より先）
-  if (c.id === 'rascalulu') { const w = museWorkNow(t); if (w) return museTarget(c, w, m); }
+  if (c.id === 'rascalulu') { const w = museWorkNow(real); if (w) return museTarget(c, w, real.min); }
   // 10:00 会議
   if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
@@ -238,11 +238,10 @@ function desired(c, t) {
     const order = ['minitaku', 'chibishiba', 'claude', 'rascalulu', 'obsidian', 'gemini', 'chappy'];
     const i = Math.floor(m - hm(15, 0));
     const who = BY[order[i]];
-    return { key: 'snack' + i, pos: who.id === 'chappy' ? seatOf(c) : exitOf(who), visible: true, pose: 'stand' };
+    return { key: 'snack' + i, pos: who.id === 'chappy' ? seatOf(c) : who.id === 'obsidian' ? [ARCHIVE_SPOT[0] - 0.9, ARCHIVE_SPOT[1] + 0.4] : exitOf(who), visible: true, pose: 'stand' };
   }
-  // Obsidianくんの資料室（整理・保管）
-  if (c.id === 'obsidian' && ((m >= hm(9, 0) && m < hm(9, 8)) || (m >= hm(18, 0) && m < hm(18, 10)) || m >= hm(22, 0)))
-    return { key: 'archive', pos: ARCHIVE_SPOT, visible: true, pose: 'stand' };
+  // Obsidianくんは資料室・保管室が居場所（用事のときだけ出てきて、終わったら戻る）
+  if (c.id === 'obsidian') return { key: 'archive', pos: ARCHIVE_SPOT, visible: true, pose: 'stand' };
   // 22:00 夜：ラスカるるは休憩室で寝る
   if (c.id === 'rascalulu' && (m >= hm(22, 0) || m < hm(1, 0))) return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
   return home;
@@ -271,6 +270,17 @@ const isNight = t => lightMode === 'night' || (lightMode === 'auto' && rawNight(
 const isDusk = t => lightMode === 'auto' && rawDusk(t);
 // 窓の外が暗いか（夕方以降と夜明け前）
 const isDark = t => lightMode === 'night' || (lightMode === 'auto' && (rawNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0)));
+// 場面の時刻：手動で朝にしたら、みんなが出社している時間（9:30）として動く。夜にしたら、退社後（23:00）として動く
+// 時計・ルーティン・朝刊など「本当の時刻」で決まるものは、そのまま本当の時刻を使う
+const withMin = (t, m) => Object.assign({}, t, { min: m, h: Math.floor(m / 60), mi: m % 60 });
+function sceneT(t) {
+  if (lightMode === 'day' && !(t.min >= hm(8, 5) && t.min < hm(18, 0))) return withMin(t, hm(9, 30));
+  if (lightMode === 'night' && !(t.min >= hm(22, 30) || t.min < hm(7, 0))) return withMin(t, hm(23, 0));
+  return t;
+}
+// 自動のとき、次に朝／夜へ切り替わる時刻
+const nextAutoSwitch = t => (isDarkAuto(t) ? { at: '6:00', to: '朝' } : { at: '18:30', to: '夜' });
+const isDarkAuto = t => rawNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0);
 function seasonOf(t) { const m = t.mo; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; }
 function decorOf(t) {
   const { mo, d } = t;
@@ -294,6 +304,9 @@ const weatherKey = () => { const c = String((state.weather || {}).condition || '
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const SIT_SINK = 12; // 席に座っているときは体を少し下げ、机と椅子に収まって見えるようにする
 const isSeated = a => a.visible && !a.path.length && a.pose === 'sit' && dist([a.x, a.y], seatOf(a.c)) < 0.15;
+// ふだんの居場所（Obsidianくんは保管室、ほかは自分の席）
+const homeOf = c => (c.id === 'obsidian' ? ARCHIVE_SPOT : seatOf(c));
+const atHome = a => (a.c.id === 'obsidian' ? a.visible && !a.path.length && dist([a.x, a.y], ARCHIVE_SPOT) < 0.2 : isSeated(a));
 function routeTo(a, target, { visible = true } = {}) {
   const pts = [];
   const here = [a.x, a.y];
@@ -376,9 +389,9 @@ const ERRANDS = [
     await wait(3500);
     await walkTo(a, DOOR_IN); say(a, pick(['ただいま', '異常なし！'])); await wait(700);
   } },
-  { who: 'obsidian', run: async a => {            // 資料室へ
-    say(a, pick(['資料を取ってこよう', 'あの記録、たしか3段目']));
-    await walkTo(a, ARCHIVE_SPOT); await wait(1500); hold(a, 'doc'); say(a, pick(['あった', '索引どおり、ここにあった'])); await wait(700);
+  { who: 'obsidian', run: async a => {            // 保管室の棚を整理
+    say(a, pick(['棚を整理しよう', 'あの記録、たしか3段目']));
+    await walkTo(a, [ARCHIVE_SPOT[0] + 1.2, ARCHIVE_SPOT[1] + 0.6]); await wait(1500); hold(a, 'doc'); say(a, pick(['あった', '索引どおり、ここにあった'])); await wait(700);
   } },
   { who: 'minitaku', run: async a => {            // チャッピーの席へ相談
     await walkTo(a, exitOf(BY.chappy)); say(a, pick(['ちょっと相談いい？', 'この案、どう見える？'])); await wait(1600);
@@ -431,7 +444,7 @@ function maybeErrand(now, t) {
   nextErrandAt = now + 9000 + Math.random() * 6000;
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
-    if (!a || a.busy || !isSeated(a) || desired(a.c, t).key !== 'seat') continue;
+    if (!a || a.busy || !atHome(a) || !['seat', 'archive'].includes(desired(a.c, sceneT(t), t).key)) continue;
     errandIdx = (errandIdx + k + 1) % ERRANDS.length;
     runErrand(a, e);
     return;
@@ -439,7 +452,7 @@ function maybeErrand(now, t) {
 }
 async function runErrand(a, e) {
   errandRunning++; a.busy = true; a.errand = true;
-  const job = (async () => { await e.run(a); await walkTo(a, seatOf(a.c)); hold(a, null); })();
+  const job = (async () => { await e.run(a); await walkTo(a, homeOf(a.c)); hold(a, null); })();
   try { await Promise.race([job, wait(45000)]); } catch (err) { console.warn(err); }
   finally {
     // 途中で出来事に呼ばれた人は、そちらに任せる
@@ -751,20 +764,22 @@ function setSync(level, text) { $('syncDot').className = 'dot ' + level; $('sync
 
 function applyLight(t) {
   const dark = isDark(t);
-  document.documentElement.classList.toggle('is-day', !dark);
-  document.documentElement.classList.toggle('is-night', dark);
-  const b = $('modeBtn'); if (!b) return;
-  const label = lightMode === 'auto' ? `自動（${dark ? '夜' : '朝'}）` : lightMode === 'day' ? '朝モード' : '夜モード';
-  b.querySelector('.mode-label').textContent = label;
-  b.querySelector('.mode-ic').textContent = dark ? '🌙' : '☀️';
-  b.setAttribute('aria-label', `表示：${label}。押すと切り替え（自動→朝→夜）`);
-  b.classList.toggle('manual', lightMode !== 'auto');
+  const root = document.documentElement;
+  root.classList.toggle('is-day', !dark);
+  root.classList.toggle('is-night', dark);
+  const sw = $('modeSw'); if (!sw) return;
+  sw.querySelectorAll('button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === lightMode)));
+  let now;
+  if (lightMode === 'auto') { const n = nextAutoSwitch(t); now = `自動・いま${dark ? '夜' : '朝'}｜次は${n.at}に${n.to}`; }
+  else now = lightMode === 'day' ? '朝モード（手動）' : '夜モード（手動）';
+  $('modeNow').textContent = now;
 }
-function cycleLight() {
-  lightMode = { auto: 'day', day: 'night', night: 'auto' }[lightMode] || 'auto';
+function setLight(m) {
+  if (m === lightMode) return;
+  lightMode = m;
   try { localStorage.setItem('office-light', lightMode); } catch (e) { /* 保存できなくても動く */ }
-  bgKey = ''; applyLight(jst(nowMs()));
-  toast(lightMode === 'auto' ? '時刻に合わせて自動で切り替えます' : lightMode === 'day' ? '朝モードで表示します' : '夜モードで表示します');
+  bgKey = ''; applyLight(jst(nowMs())); renderHeader(jst(nowMs()));
+  toast(lightMode === 'auto' ? '時刻に合わせて、朝と夜を自動で切り替えます' : lightMode === 'day' ? '朝モード：みんなが出社してきます' : '夜モード：退社の時間です');
 }
 function renderHeader(t) {
   applyLight(t);
@@ -774,8 +789,9 @@ function renderHeader(t) {
   const wOn = !!w; // 取得できない間は、地名ごと出さない
   $('weather').hidden = !wOn; $('weatherSep').hidden = !wOn;
   if (wOn) $('weather').textContent = `${(state.weather && state.weather.area) || '福岡'}・${w}`;
-  $('greet').textContent = `${greetingOf(t)}、代表！`;
-  $('phase').textContent = phaseOf(t);
+  const st = sceneT(t);
+  $('greet').textContent = `${greetingOf(st)}、代表！`;
+  $('phase').textContent = phaseOf(st);
 }
 
 // 朝刊：上の細い欄には日付と1本目の見出しだけ。押すと新聞らしい窓（モーダル）で全部読める
@@ -822,7 +838,7 @@ let paperOpener = null;
 function openPaper() { fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (!d.open) d.showModal(); }
 function closePaper() { const d = $('paperModal'); if (d.open) d.close(); }
 $('paperOpen').addEventListener('click', openPaper);
-$('modeBtn').addEventListener('click', () => cycleLight());
+$('modeSw').querySelectorAll('button[data-m]').forEach(b => b.addEventListener('click', () => setLight(b.dataset.m)));
 $('npClose').addEventListener('click', closePaper);
 $('paperModal').addEventListener('click', e => { if (e.target === $('paperModal')) closePaper(); }); // 窓の外を押しても閉じる
 $('paperModal').addEventListener('close', () => { if (paperOpener && paperOpener.focus) paperOpener.focus(); });
@@ -1148,22 +1164,30 @@ const FLOOR = { // v6：濃紺の床。部屋ごとに少しだけ色を変え�
   office: ['#1d2944', '#212e4b'], meet: ['#183247', '#1b374d'], break: ['#18363a', '#1b3c40'],
   archive: ['#272446', '#2b284d'], entrance: ['#242a38', '#282f3e'],
 };
+const FLOOR_DAY = { // v8：朝モードの床（明るいグレー。部屋ごとにうすく色を変える）
+  office: ['#e6eaf0', '#dfe4ec'], meet: ['#dfeaf1', '#d7e4ec'], break: ['#dcefea', '#d3e8e2'],
+  archive: ['#e6e3f1', '#dedaec'], entrance: ['#e4e6ea', '#dcdfe4'],
+};
+// 朝の見た目か（ページと部屋を明るくする）
+const dayLook = t => !isDark(t);
+const floorOf = t => (dayLook(t) ? FLOOR_DAY : FLOOR);
 
 function drawBackground(t) {
   const c = bgc;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, bg.width, bg.height);
   base(c);
-  c.fillStyle = '#0f1a30'; c.fillRect(0, 0, SW, SH);
+  const day = dayLook(t), FL = floorOf(t);
+  c.fillStyle = day ? '#d9e1ec' : '#0f1a30'; c.fillRect(0, 0, SW, SH);
   // 床
   for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
     const z = zoneOf(gx + 0.5, gy + 0.5);
-    poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FLOOR[z][(gx + gy) % 2]);
+    poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FL[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
   poly(c, [iso(8.75, 3.5), iso(19.25, 3.5), iso(19.25, 18), iso(8.75, 18)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
   poly(c, [iso(9.25, 4), iso(18.75, 4), iso(18.75, 17.5), iso(9.25, 17.5)], null, 'rgba(44,201,181,.18)', 1);
   // 部屋の境目（点線）
-  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(125,200,225,.28)'; c.lineWidth = 1.5;
+  c.save(); c.setLineDash([5, 4]); c.strokeStyle = day ? 'rgba(30,110,130,.28)' : 'rgba(125,200,225,.28)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
   seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);           // 会議室
   seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);              // 休憩室
@@ -1172,11 +1196,12 @@ function drawBackground(t) {
   c.restore();
   // 壁
   const L0 = iso(0, 0), L1 = iso(0, GY), R1 = iso(GX, 0);
-  poly(c, [L0, L1, up(L1, WALL), up(L0, WALL)], '#16213a', 'rgba(125,200,225,.22)');
-  poly(c, [L0, R1, up(R1, WALL), up(L0, WALL)], '#1a2643', 'rgba(125,200,225,.22)');
-  poly(c, [L0, L1, up(L1, 7), up(L0, 7)], '#22345a');
-  poly(c, [L0, R1, up(R1, 7), up(L0, 7)], '#273b63');
-  poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], '#2c4370');
+  const WC = day ? ['#eef1f5', '#f8f9fb', '#d6dee8', '#dfe6ee', '#c6d2df', 'rgba(30,60,90,.18)'] : ['#16213a', '#1a2643', '#22345a', '#273b63', '#2c4370', 'rgba(125,200,225,.22)'];
+  poly(c, [L0, L1, up(L1, WALL), up(L0, WALL)], WC[0], WC[5]);
+  poly(c, [L0, R1, up(R1, WALL), up(L0, WALL)], WC[1], WC[5]);
+  poly(c, [L0, L1, up(L1, 7), up(L0, 7)], WC[2]);
+  poly(c, [L0, R1, up(R1, 7), up(L0, 7)], WC[3]);
+  poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], WC[4]);
   // 壁の下のふちに、うすいティールの線
   c.strokeStyle = 'rgba(44,201,181,.35)'; c.lineWidth = 1;
   c.beginPath(); const e0 = up(L1, 7), e1 = up(L0, 7), e2 = up(R1, 7); c.moveTo(e0.x, e0.y); c.lineTo(e1.x, e1.y); c.lineTo(e2.x, e2.y); c.stroke();
@@ -1186,8 +1211,8 @@ function drawBackground(t) {
   // 掲示板（朝刊を貼る場所）
   onWall(c, 'R', 7.75, w => {
     const W = wallLen(5.2);
-    w.fillStyle = '#2c4370'; w.fillRect(0, -88, W, 58);
-    w.fillStyle = '#22355a'; w.fillRect(2, -86, W - 4, 54);
+    w.fillStyle = day ? '#c6d2df' : '#2c4370'; w.fillRect(0, -88, W, 58);
+    w.fillStyle = day ? '#e3eaf2' : '#22355a'; w.fillRect(2, -86, W - 4, 54);
     w.strokeStyle = 'rgba(44,201,181,.5)'; w.lineWidth = 1; w.strokeRect(2.5, -85.5, W - 5, 53);
     const hasToday = (state.newspaper || {}).date === t.ymd && t.min >= hm(8, 1);
     w.fillStyle = '#fffdf4'; w.fillRect(10, -80, 52, 42);
@@ -1198,7 +1223,7 @@ function drawBackground(t) {
     w.fillStyle = '#fff6d6'; w.fillRect(70, -78, 26, 22); w.fillStyle = '#e9f3ff'; w.fillRect(102, -74, 22, 26);
     w.fillStyle = '#5a8'; w.beginPath(); w.arc(83, -78, 2, 0, 7); w.fill();
     w.fillStyle = '#58a'; w.beginPath(); w.arc(113, -74, 2, 0, 7); w.fill();
-    w.fillStyle = '#8eeee0'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
+    w.fillStyle = day ? '#0d7d70' : '#8eeee0'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
   });
   // 時計
   onWall(c, 'R', 15.75, w => {
@@ -1247,8 +1272,9 @@ function roundRect(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
 
-function skyColors(t) {
-  if (isNight(t)) return ['#0c1430', '#1f2d55'];
+function skyColors(t0) {
+  if (isNight(t0)) return ['#0c1430', '#1f2d55'];
+  const t = sceneT(t0); // 手動の朝は、昼の空にする
   if (t.min < hm(7, 30)) return ['#f6c39b', '#cfe3f3'];
   if (isDusk(t)) return ['#f1a46b', '#f7d9a8'];
   if (t.min >= hm(18, 30)) return ['#23305e', '#4a4f86'];
@@ -1544,12 +1570,12 @@ function chairArmsDrawable(c) {
     });
   } };
 }
-const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
+const isNightEmpty = t0 => { const t = sceneT(t0); return t.min >= hm(1, 0) && t.min < hm(7, 0); };
 // 在席・離席の状態（名札の点の色と、名前の下の小さな札に出す）
 function presenceOf(a) {
   if (!a.visible || a.alpha < 0.5 || a.leaving) return (a.errand || a.borrowed) ? { k: 'away', label: '外出中', col: '#f0a040' } : { k: 'off', label: '不在', col: '#7b879c' };
   if (a.pose === 'nap' && !a.path.length) return { k: 'rest', label: '休憩中', col: '#9ab4ff' };
-  if (isSeated(a)) return { k: 'in', label: a.c.role || '在席', col: '#3ddc97' };
+  if (atHome(a)) return { k: 'in', label: a.c.role || '在席', col: '#3ddc97' };
   const w = a.c.id === 'rascalulu' ? museWorkNow(jst(nowMs())) : null;
   return { k: 'away', label: w ? '作業で離席' : '離席中', col: '#f0a040' };
 }
@@ -1562,8 +1588,9 @@ function plates(now) {
     const img = sprites[a.c.id];
     a.plateH = 0; a.plateHit = null;
     if (!img.naturalWidth) continue;
-    const sp = iso(...seatOf(a.c));
-    const hy = sp.y + SIT_SINK - Math.round(img.naturalHeight * SPR) - 6;  // 座ったときの頭の上（固定）
+    const standHome = a.c.id === 'obsidian';
+    const sp = iso(...homeOf(a.c));
+    const hy = sp.y + (standHome ? 0 : SIT_SINK) - Math.round(img.naturalHeight * SPR) - 6;  // ふだんの居場所の頭の上（固定）
     const hov = a === hovered;
     const st = presenceOf(a);
     const text = a.c.name;
@@ -1575,7 +1602,7 @@ function plates(now) {
     ctx.save(); ctx.font = `bold ${fs2}px sans-serif`; const sw = ctx.measureText(sub).width + 12; ctx.restore();
     const sh = fs2 * 1.45;
     const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h - sh + 3;
-    const here = isSeated(a) || (a.visible && dist([a.x, a.y], seatOf(a.c)) < 0.15);
+    const here = atHome(a) || (a.visible && dist([a.x, a.y], homeOf(a.c)) < 0.15);
     ctx.save();
     ctx.globalAlpha = here || hov ? 1 : 0.72; // 席を離れている間は少し薄く
     ctx.fillStyle = hov ? '#2cc9b5' : 'rgba(9,16,31,.92)';
@@ -1830,7 +1857,7 @@ const shade = document.createElement('canvas');
 const shc = shade.getContext('2d');
 function drawShade(t) {
   let alpha = 0, col = '4,8,20';
-  if (isNight(t)) alpha = 0.26;
+  if (isNight(t)) alpha = 0.18;
   else if (lightMode !== 'auto') alpha = 0;
   else if (t.min >= hm(18, 30)) alpha = 0.16;
   else if (isDusk(t)) { alpha = 0.1; col = '230,120,40'; }
@@ -1841,15 +1868,25 @@ function drawShade(t) {
   base(shc);
   shc.globalCompositeOperation = 'source-over';
   shc.fillStyle = `rgba(${col},${alpha})`; shc.fillRect(0, 0, SW, SH);
-  if (isNight(t) && A.claude.visible) {
+  if (isDark(t)) {
+    // 人のいるところ（机・ソファ・保管室）は暗さを抜く
     shc.globalCompositeOperation = 'destination-out';
-    const p = iso(BY.claude.desk[0], BY.claude.desk[1]);
-    const g = shc.createRadialGradient(p.x, p.y - 30, 10, p.x, p.y - 30, 110);
-    g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    shc.fillStyle = g; shc.beginPath(); shc.arc(p.x, p.y - 30, 110, 0, 7); shc.fill();
+    const holes = actors.filter(a => a.visible && a.alpha > 0.5).map(a => iso(a.x, a.y));
+    holes.forEach(p => {
+      const g = shc.createRadialGradient(p.x, p.y - 30, 8, p.x, p.y - 30, 95);
+      g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      shc.fillStyle = g; shc.beginPath(); shc.arc(p.x, p.y - 30, 95, 0, 7); shc.fill();
+    });
     shc.globalCompositeOperation = 'source-over';
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(shade, 0, 0); ctx.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(shade, 0, 0);
+  if (isDark(t)) { // 間接照明：壁ぎわと休憩室に、暖かい色をうすく
+    ctx.globalCompositeOperation = 'lighter';
+    base(ctx);
+    const warm = (x, y, r, a) => { const p = iso(x, y); const g = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, r); g.addColorStop(0, `rgba(255,170,90,${a})`); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); };
+    warm(2.2, 17.2, 120, 0.13); warm(21.8, 4.2, 110, 0.10); warm(14, 1.0, 150, 0.08); warm(1.0, 10, 140, 0.07); warm(13.6, 9.6, 90, 0.06);
+  }
+  ctx.restore();
 }
 
 /* ---------- 毎フレーム ---------- */
@@ -1878,7 +1915,7 @@ function step(a, dt) {
 function tick(t, initial) {
   for (const a of actors) {
     if (a.busy) continue;
-    const d = desired(a.c, t);
+    const d = desired(a.c, sceneT(t), t);
     if (initial) {
       a.x = d.pos[0]; a.y = d.pos[1]; a.visible = d.visible; a.alpha = d.visible ? 1 : 0; a.key = d.key; a.pose = d.pose; a.path = [];
       continue;
@@ -2024,7 +2061,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
-  world: { GX, GY, actors, byId: A, CAST, seatOf, FLOOR, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
+  world: { GX, GY, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
 preload().then(start);

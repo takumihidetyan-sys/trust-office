@@ -105,9 +105,11 @@ export function mount(kit, host) {
 
   /* ---------- 床（2Dと同じ部屋の色分け・ラグ・境目の点線・部屋の名前） ---------- */
   const PX = 32;
+  let floorDay = false; // 朝モードの明るい床か
   const floorTex = canvasTex(GX * PX, GY * PX, (c) => {
+    const FL = floorDay ? W.FLOOR_DAY : W.FLOOR;
     for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
-      c.fillStyle = W.FLOOR[W.zoneOf(gx + 0.5, gy + 0.5)][(gx + gy) % 2];
+      c.fillStyle = FL[W.zoneOf(gx + 0.5, gy + 0.5)][(gx + gy) % 2];
       c.fillRect(gx * PX, gy * PX, PX, PX);
     }
     const r = (x0, y0, x1, y1) => [x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX];
@@ -121,7 +123,7 @@ export function mount(kit, host) {
     seg([18.75, 0], [18.75, 4.25]); seg([21, 6.9], [25, 6.9]);
     seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);
     c.setLineDash([]);
-    c.fillStyle = 'rgba(190,235,240,.5)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
+    c.fillStyle = floorDay ? 'rgba(20,80,100,.45)' : 'rgba(190,235,240,.5)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
     [['会議室', 3.0, 7.4], ['休憩室', 3.0, 19.4], ['資料室・保管室', 21.9, 6.4], ['玄関', 23.4, 15.2]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
     // 玄関マット
     c.fillStyle = '#1f6f68'; c.fillRect(...r(23.3, 16.3, 24.8, 17.9));
@@ -130,16 +132,24 @@ export function mount(kit, host) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GX, GY), mat('#fff', { map: floorTex }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(GX / 2, 0, GY / 2); floor.receiveShadow = true;
   scene.add(floor);
-  boxAt(-0.25, -0.25, GX + 0.25, GY + 0.25, 0.3, '#1a2745', -0.31, { cast: false }); // 床の厚み（床の面より少し下）
+  const slab = boxAt(-0.25, -0.25, GX + 0.25, GY + 0.25, 0.3, '#1a2745', -0.31, { cast: false }); // 床の厚み（床の面より少し下）
 
   /* ---------- 壁 ---------- */
   const WT = 0.25;
-  boxAt(-WT, -WT, GX + WT, WT, WALL_H, '#24345a', 0);              // 奥の壁
-  boxAt(-WT, 0, WT, GY, WALL_H, '#1f2e50', 0);                     // 左の壁
+  const wallR = boxAt(-WT, -WT, GX + WT, WT, WALL_H, '#24345a', 0);  // 奥の壁
+  const wallL = boxAt(-WT, 0, WT, GY, WALL_H, '#1f2e50', 0);         // 左の壁
   boxAt(0, 0, GX, 0.06, 0.22, '#2c8c80', 0, { cast: false });       // 幅木（ティール）
   boxAt(0, 0, 0.06, GY, 0.22, '#2c8c80', 0, { cast: false });
-  boxAt(-WT, -WT, GX + WT, WT, 0.12, '#3a5688', WALL_H);            // 壁の上のふち
-  boxAt(-WT, 0, WT, GY, 0.12, '#3a5688', WALL_H);
+  const capR = boxAt(-WT, -WT, GX + WT, WT, 0.12, '#3a5688', WALL_H);  // 壁の上のふち
+  const capL = boxAt(-WT, 0, WT, GY, 0.12, '#3a5688', WALL_H);
+  // 朝（白い壁・明るい床）と夜（濃紺）の色を入れかえる
+  function setDayLook(day) {
+    if (day === floorDay) return;
+    floorDay = day; floorTex.redraw();
+    wallR.material.color.set(day ? '#f4f6f9' : '#24345a'); wallL.material.color.set(day ? '#e9edf2' : '#1f2e50');
+    capR.material.color.set(day ? '#c6d2df' : '#3a5688'); capL.material.color.set(day ? '#c6d2df' : '#3a5688');
+    slab.material.color.set(day ? '#b9c5d3' : '#1a2745');
+  }
 
   // 窓（大きな窓。外の景色は2Dと同じ絵：昼は青空、夜は福岡の夜景）
   const WIN_Y = 0.7, WIN_H3 = 1.95;
@@ -398,11 +408,13 @@ export function mount(kit, host) {
       if (!viewT || Math.floor(t.min / 5) !== Math.floor(viewT.min / 5) || t.ymd !== viewT.ymd || key.split('|').slice(2, 5).join() !== (viewT.k || '')) {
         viewT = Object.assign({}, t, { k: key.split('|').slice(2, 5).join() }); viewTexs.forEach(x => x.redraw());
       }
-      const night = W.isNight(t), dusk = W.isDusk(t) || (W.isDark(t) && !night);
-      hemi.intensity = night ? 0.75 : dusk ? 1.6 : 2.2;
-      sun.intensity = night ? 0.18 : dusk ? 1.2 : 2.2;
+      const night = W.isNight(t), dusk = W.isDusk(t) || (W.isDark(t) && !night), day = !W.isDark(t);
+      setDayLook(day);
+      hemi.intensity = night ? 1.05 : dusk ? 1.6 : 2.5;
+      sun.intensity = night ? 0.3 : dusk ? 1.2 : 2.5;
       sun.color.set(dusk && !night ? '#ffd2a0' : '#fff6e8');
-      scene.background.set(night ? '#0a1224' : '#0f1a30');
+      hemi.color.set(night ? '#ffd9b0' : '#fffaf0'); // 夜は暖かい間接照明の色
+      scene.background.set(day ? '#dfe6ef' : night ? '#0a1224' : '#0f1a30');
       const has = (st.newspaper || {}).date === t.ymd && t.min >= 8 * 60 + 1;
       if (has !== boardHasToday) { boardHasToday = has; boardTex.redraw(); }
       if (t.mi !== clockMin) { clockMin = t.mi; clockT = t; clockTex.redraw(); }
