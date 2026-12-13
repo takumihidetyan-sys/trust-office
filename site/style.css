@@ -642,3 +642,33 @@ html.is-day .speedsw button[aria-pressed="true"]{color:#2a1700}
   .panel-left .rt{grid-template-columns:4.8em 1fr}
   .panel-left .rt > :nth-child(n+3){grid-column:2;justify-self:start}
 }
+
+/* 朝刊の窓：前の号・次の号（2026-12-14） */
+.np-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 22px;padding:8px 0;border-top:1px solid #cfc6b2;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+.np-navb{min-height:40px;padding:6px 12px;border:1.5px solid #1c1a16;border-radius:999px;background:#fff;color:#1c1a16;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.np-navb:hover:not(:disabled){background:#1c1a16;color:#fff}
+.np-navb:focus-visible{outline:3px solid #2cc9b5;outline-offset:2px}
+.np-navb:disabled{opacity:.35;cursor:default}
+.np-navc{font-size:13px;color:#4a4436;text-align:center;word-break:keep-all}
+@media (max-width:640px){.np-nav{margin:0 14px}.np-navb{font-size:13px;padding:6px 9px}}
+
+/* カレンダーで今日を選んだとき：ルーティン欄の「今日の作業」へ案内する（2026-12-14） */
+.cal-goto{display:block;width:100%;text-align:left;margin-top:4px;padding:8px 10px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.6;cursor:pointer}
+.cal-goto:hover{background:rgba(44,201,181,.08)}
+.cal-goto:focus-visible{outline:3px solid #2cc9b5;outline-offset:2px}
+.rt .badge.post{background:#e6f4ff;color:#1d5fa8}
+
+/* 読みやすさ（2026-12-14）：時刻を過ぎた作業は、薄くしすぎない（色を少し落とすだけ）。小さい文字は12px以上に */
+.rt.past{opacity:1}
+.rt.past .rt-when,.rt.past .rt-what{opacity:1;color:#a3b3cb}
+html.is-day .rt.past .rt-when,html.is-day .rt.past .rt-what{color:#5b667b}
+.flow-node small{font-size:12px}
+.speed-lb{font-size:12px}
+@media (max-width:640px){.flow-node small{font-size:11.5px}}
+/* 昼の表示：色の付いた地の上の白い文字が薄くならないように、地の色を濃くする（2026-12-14） */
+html.is-day .mode-btns button[aria-pressed="true"],html.is-day .viewswitch button[aria-pressed="true"],html.is-day .paper-go,html.is-day .cal-d.today .cal-n{background:#0d7d73;color:#fff}
+html.is-day .badge.next{background:#a8550f;color:#fff}
+html.is-day .rt-check{color:#0f7a47}
+/* 上の帯：あいさつにイベント名が付いても帯の高さを変えない（長いときは「…」で切る）。スマホでオフィスが上下しないように */
+.brand{flex:1 1 0;min-width:0}
+.greet{overflow:hidden;text-overflow:ellipsis}

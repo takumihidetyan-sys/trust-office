@@ -216,9 +216,14 @@ def read_newspaper(warn):
         date = datetime.fromtimestamp(path.stat().st_mtime, JST).strftime('%Y-%m-%d')
     w = meta.get('天気', '').strip()
     weather = WEATHER.get(w, '') if w else ''
+    # 「見本: はい」と書いた朝刊は見本として出す（本数を数えず、過去の号にも残さない）
+    sample = meta.get('見本', '').strip() in ('はい', 'yes', 'true', '1')
     if w and not weather:
         warn(f'朝刊：天気は 晴れ・くもり・雨・雪 のどれか → {w}')
-    return {'date': date, 'headlines': heads[:36], 'sections': sections}, weather
+    news = {'date': date, 'headlines': heads[:36], 'sections': sections}
+    if sample:
+        news['sample'] = True
+    return news, weather
 
 
 def read_posts(warn):
@@ -416,6 +421,10 @@ def build(state, warn):
             add_event({'id': 'news-' + news['date'], 'type': 'newspaper', 'at': iso(t), 'label': ''})
         s['newspaper'] = news
         s['weather'] = {'area': '福岡', 'condition': weather}
+        if news.get('date') and news.get('sections') and not news.get('sample'):
+            arc = [x for x in s.get('newspaper_archive', []) if x.get('date') != news['date']]
+            arc.append({'date': news['date'], 'sections': news['sections'], 'weather': weather})
+            s['newspaper_archive'] = sorted(arc, key=lambda x: x['date'])[-14:]
 
     # 投稿予定
     posts = read_posts(warn)

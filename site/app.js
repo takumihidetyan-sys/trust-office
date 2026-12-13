@@ -146,7 +146,7 @@ const CHAR_LINES = {
 };
 // 同じ出来事にはいつも同じ文を選ぶ（チャット欄を描き直しても文が変わらないように）
 function pickBy(seed, arr) { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return arr[h % arr.length]; }
-let state = { newspaper: { date: '', headlines: [] }, events: [], chat: [], status: {}, tasks: [], posts: [], routines: { daily: [], weekly: [], monthly: [] }, lines: {}, weather: {}, trophies: 0 };
+let state = { newspaper: { date: '', headlines: [] }, newspaper_archive: [], events: [], chat: [], status: {}, tasks: [], posts: [], routines: { daily: [], weekly: [], monthly: [] }, lines: {}, weather: {}, trophies: 0 };
 let stateLoaded = false;
 const localChat = [];
 
@@ -924,6 +924,11 @@ function sources() {
   list.push({ url: `state.json?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'ページ同梱' });
   return list;
 }
+function secsOf(v) {
+  return (Array.isArray(v) ? v : []).filter(x => x && typeof x.name === 'string').slice(0, 6)
+    .map(x => { const items = (Array.isArray(x.items) ? x.items : []).filter(h => typeof h === 'string').slice(0, 6); const notes = Array.isArray(x.notes) ? x.notes : []; return { name: x.name.slice(0, 12), items, notes: items.map((_, i) => (typeof notes[i] === 'string' ? notes[i].slice(0, 80) : '')) }; })
+    .filter(x => x.items.length);
+}
 function sanitize(s) {
   const o = (s && typeof s === 'object') ? s : {};
   const arr = v => Array.isArray(v) ? v : [];
@@ -932,9 +937,12 @@ function sanitize(s) {
     newspaper: {
       date: (o.newspaper && o.newspaper.date) || '',
       headlines: arr(o.newspaper && o.newspaper.headlines).filter(h => typeof h === 'string').slice(0, 36),
-      sections: arr(o.newspaper && o.newspaper.sections).filter(x => x && typeof x.name === 'string').slice(0, 6)
-        .map(x => { const items = arr(x.items).filter(h => typeof h === 'string').slice(0, 6); const notes = arr(x.notes); return { name: x.name.slice(0, 12), items, notes: items.map((_, i) => (typeof notes[i] === 'string' ? notes[i].slice(0, 80) : '')) }; }).filter(x => x.items.length),
+      sections: secsOf(o.newspaper && o.newspaper.sections),
+      sample: !!(o.newspaper && o.newspaper.sample),
     },
+    // 過去の号（本物の朝刊だけ。14号まで）
+    newspaper_archive: arr(o.newspaper_archive).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-14)
+      .map(x => ({ date: x.date, sections: secsOf(x.sections), weather: typeof x.weather === 'string' ? x.weather : '' })).filter(x => x.sections.length),
     events: arr(o.events).filter(e => e && e.id).slice(-200),
     chat: arr(o.chat).filter(m => m && m.text).slice(-100),
     status: (o.status && typeof o.status === 'object') ? o.status : {},
@@ -1040,16 +1048,41 @@ function renderPaper() {
   if (np.date) { const [, m, d] = np.date.split('-').map(Number); label = np.date === t.ymd ? '今日' : `${m}/${d}`; }
   $('paperDate').textContent = label;
   $('paperFirst').textContent = secs.length ? dispName(secs[0].items[0]) : '朝刊は毎朝8:00に届きます';
-  $('paperCount').textContent = n ? `全${n}本` : '';
+  $('paperCount').textContent = np.sample ? '見本' : n ? `全${n}本` : '';
   if ($('paperModal').open) fillPaperModal();
 }
-function fillPaperModal() {
+// 読める号の一覧（古い順）。過去の号＋いまの号。見本は最後に置く
+function paperIssues() {
+  const list = (state.newspaper_archive || []).map(x => ({ date: x.date, sections: x.sections, weather: x.weather }));
   const np = state.newspaper || {}, secs = paperSections();
+  if (secs.length || !list.length) {
+    const cur = { date: np.date || '', sections: secs, weather: weatherKey(), sample: !!np.sample, current: true };
+    const i = cur.sample ? -1 : list.findIndex(x => x.date === cur.date);
+    if (i >= 0) list[i] = cur; else list.push(cur);
+  }
+  return list;
+}
+let paperIdx = -1; // 読んでいる号（-1＝いちばん新しい号）
+function fillPaperModal() {
+  const issues = paperIssues();
+  if (paperIdx < 0 || paperIdx >= issues.length) paperIdx = issues.length - 1;
+  const np = issues[paperIdx] || { date: '', sections: [] }, secs = np.sections;
   let dateText = '日付なし';
   if (np.date) { const [y, m, d] = np.date.split('-').map(Number); dateText = `${y}年${m}月${d}日（${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`; }
-  const w = WEATHER_JA[weatherKey()];
+  const wk = String(np.weather || '').toLowerCase(), w = WEATHER_JA[wk === 'clear' ? 'sunny' : wk];
   const meta = $('npMeta'); meta.textContent = '';
-  [dateText, w ? `${(state.weather && state.weather.area) || '福岡'}・${w}` : '', `まとめ：${nameOf('rascalulu')}`].filter(Boolean).forEach(x => meta.appendChild(el('span', null, x)));
+  [dateText, np.sample ? '見本（本物は毎朝8:00に届きます）' : '', w ? `${(state.weather && state.weather.area) || '福岡'}・${w}` : '', `まとめ：${nameOf('rascalulu')}`].filter(Boolean).forEach(x => meta.appendChild(el('span', null, x)));
+  // 前の号・次の号
+  const nav = $('npNav');
+  if (nav) {
+    nav.textContent = '';
+    const md = x => { const [, m, d] = x.date.split('-').map(Number); return `${m}/${d}`; };
+    const prev = issues[paperIdx - 1], next = issues[paperIdx + 1];
+    const btn = (label, step, target) => { const b = el('button', 'np-navb', label); b.type = 'button'; b.disabled = !target; b.setAttribute('aria-label', target ? `${step < 0 ? '前' : '次'}の号、${md(target)}を読む` : `${step < 0 ? '前' : '次'}の号はありません`); b.onclick = () => { paperIdx += step; fillPaperModal(); $('npBody').scrollTop = 0; }; return b; };
+    nav.appendChild(btn(prev ? `◀ 前の号（${md(prev)}）` : '◀ 前の号', -1, prev));
+    nav.appendChild(el('span', 'np-navc', issues.length > 1 ? `${paperIdx + 1} / ${issues.length}号` : '過去の号は、明日から読めます'));
+    nav.appendChild(btn(next ? `次の号（${md(next)}）▶` : '次の号 ▶', 1, next));
+  }
   const body = $('npBody'); body.textContent = '';
   if (!secs.length) { body.appendChild(el('p', 'np-empty', '朝刊は毎朝8:00に届きます。まだ今日の朝刊はありません')); }
   secs.forEach((sec, si) => {
@@ -1067,7 +1100,7 @@ function fillPaperModal() {
   $('npFoot').textContent = `毎朝8:00、${nameOf('rascalulu')}が玄関で受け取り、${nameOf('minitaku')}が掲示板に貼ります`;
 }
 let paperOpener = null;
-function openPaper() { fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (!d.open) d.showModal(); }
+function openPaper() { paperIdx = -1; fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (!d.open) d.showModal(); }
 function closePaper() { const d = $('paperModal'); if (d.open) d.close(); }
 $('paperOpen').addEventListener('click', openPaper);
 $('modeSw').querySelectorAll('button[data-m]').forEach(b => b.addEventListener('click', () => setLight(b.dataset.m)));
@@ -1289,8 +1322,16 @@ function renderRoutines() {
     if (r.every === 'hour') return;
     if (k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d)) todays.push([k, r]);
   }));
-  todays.sort((a, b) => parseHM(a[1].time) - parseHM(b[1].time));
-  section('today', `今日の作業（${t.mo}/${t.d}・${WD[t.wd]}）`, todays.map(([k, r]) => row(k, r, { todayList: true })), true);
+  const postRow = p => {
+    const m = parseHM(p.time), past = m < t.min;
+    const li = el('li', 'rt post' + (past ? ' past' : ''));
+    li.appendChild(el('span', 'rt-when', p.time));
+    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(document.createTextNode('📱 ' + [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿'));
+    li.appendChild(what); li.appendChild(el('span', 'badge post', '投稿'));
+    return li;
+  };
+  const todayRows = [...todays.map(([k, r]) => ({ m: parseHM(r.time), li: row(k, r, { todayList: true }) })), ...todaysPosts(t).map(({ p, m }) => ({ m, li: postRow(p) }))].sort((a, b) => a.m - b.m);
+  section('today', `今日の作業（${t.mo}/${t.d}・${WD[t.wd]}）`, todayRows.map(x => x.li), true);
   const sortKey = (k, r) => (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time);
   groups.forEach(([k, label]) => {
     const list = R[k].filter(r => r.every !== 'hour').slice().sort((a, b) => sortKey(k, a) - sortKey(k, b));
@@ -1353,6 +1394,13 @@ function renderCalendar(force) {
     ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
     ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: dispName(r.text), cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
   ].sort((a, b) => a.m - b.m);
+  if (calSel === t.ymd && rows.length) {
+    const go = el('button', 'cal-goto', `今日の予定（${rows.filter(r => r.m >= 0).length}件）は「ルーティン」欄の「今日の作業」にまとめています ↗`);
+    go.type = 'button';
+    go.onclick = () => { const d = document.querySelector('details[data-k="today"]'); if (d) { d.open = true; d.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('routines'); } };
+    det.appendChild(go);
+    return;
+  }
   const ul = el('ul', 'cal-list');
   if (!rows.length) ul.appendChild(el('li', 'empty', '予定はありません'));
   rows.forEach(r => { const li = el('li', r.cls); li.appendChild(el('span', 'cal-when', r.when)); li.appendChild(el('span', 'cal-what', r.text)); ul.appendChild(li); });
@@ -2706,7 +2754,18 @@ function demoJump(hhmm) {
   const t = jst(nowMs()); renderHeader(t); renderRoutines();
 }
 async function waitUntil(cond, maxMs) { const end = Date.now() + maxMs; while (Date.now() < end && !cond()) await wait(200); }
+// スマホ（説明がオフィスの上に入る並び）では、いちばん長い場面に合わせて説明の高さを先に決める。場面ごとに下のオフィスが上下しないように
+function fixDemoCapHeight() {
+  const cap = $('demoCap'); cap.style.minHeight = '';
+  if (getComputedStyle(cap).position !== 'static') return;
+  const keep = [$('demoTitle').textContent, $('demoText').textContent];
+  let max = 0;
+  DEMO.forEach(st => { $('demoTitle').textContent = st.title; $('demoText').textContent = dispName(st.text); max = Math.max(max, cap.offsetHeight); });
+  [$('demoTitle').textContent, $('demoText').textContent] = keep;
+  cap.style.minHeight = max + 'px';
+}
 function showDemoCap(i, step) {
+  if (i === 0) fixDemoCapHeight();
   $('demoStep').textContent = `1日デモ ${i + 1}/${DEMO.length}`;
   $('demoTitle').textContent = step.title;
   $('demoText').textContent = dispName(step.text);
