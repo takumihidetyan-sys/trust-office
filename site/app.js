@@ -47,13 +47,13 @@ const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
 
 /* ---------- キャスト ---------- */
 const CAST = [
-  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [8.5, 6.5], arrive: hm(7, 30), color: '#e8873a' },
-  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [4, 6], arrive: hm(7, 55), color: '#2f5fa8' },
-  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [7.5, 2.5], arrive: hm(7, 57), color: '#3a3a3a' },
-  { id: 'claude', name: 'Claude', role: '開発', desk: [5, 10], arrive: hm(7, 0), color: '#d97a3a' },
-  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [12, 3], arrive: hm(7, 10), color: '#7550c8' },
-  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [9.5, 11.5], arrive: hm(7, 20), color: '#555' },
-  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [13, 8], arrive: hm(7, 25), color: '#6a6ee8' },
+  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [10, 8], arrive: hm(7, 30), color: '#e8873a' },
+  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [5.5, 7.5], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [9, 4], arrive: hm(7, 57), color: '#3a3a3a' },
+  { id: 'claude', name: 'Claude', role: '開発', desk: [6.5, 11.5], arrive: hm(7, 0), color: '#d97a3a' },
+  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [13.5, 4.5], arrive: hm(7, 10), color: '#7550c8' },
+  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [11, 13], arrive: hm(7, 20), color: '#555' },
+  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [14.5, 9.5], arrive: hm(7, 25), color: '#6a6ee8' },
 ];
 const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
 const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
@@ -64,8 +64,16 @@ const exitOf = c => { const s = seatOf(c); return [s[0] + 1.15, s[1] - 1.15]; };
 const DOOR_IN = [18.7, 13.7], DOOR_OUT = [20.9, 13.7];
 const BOARD_SPOT = [8.7, 1.25];
 const ARCHIVE_SPOT = [17.2, 1.75];
-const MEET_C = [2.75, 2.75];
-const meetSpot = i => { const a = Math.PI * 0.1 + i / CAST.length * Math.PI * 2; return [MEET_C[0] + Math.cos(a) * 2.35, MEET_C[1] + Math.sin(a) * 2.35]; };
+// 会議室：画面に対して横長のテーブルを置き、奥の列3人・手前の列4人で並ぶ。
+// (s, d) は「奥行き（gx+gy）」と「左右（gx-gy）」。左右を3以上ずらして顔が重ならないようにする
+const sd = (s, d) => [(s + d) / 2, (s - d) / 2];
+const MEET_S = 6.7;               // テーブル中央の奥行き
+const MEET_C = sd(MEET_S, 0);
+const MEET_SPOTS = {
+  minitaku: sd(4.4, -3.3), chibishiba: sd(4.4, 0), rascalulu: sd(4.4, 3.3),
+  claude: sd(9.2, -4.8), chappy: sd(9.2, -1.6), obsidian: sd(9.2, 1.6), gemini: sd(9.2, 4.8),
+};
+const meetSpot = c => MEET_SPOTS[c.id] || MEET_C;
 const BREAK = [[2.2, 12.3], [2.2, 13.5], [2.2, 14.7]];
 const NAP = [1.15, 13.6];
 
@@ -115,7 +123,7 @@ function desired(c, t) {
   if (!present) return away;
   if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
   // 10:00 会議
-  if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(CAST.indexOf(c)), visible: true, pose: 'stand' };
+  if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
   if (c.id === 'rascalulu') {
     if (m >= hm(8, 0) && m < hm(8, 1)) return { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' };
@@ -576,6 +584,16 @@ function box(c, gx, gy, w, d, h, top, left, right, stroke = 'rgba(60,40,20,.35)'
   poly(c, [B0, C0, up(C0, h), up(B0, h)], right, stroke);
   poly(c, [up(A0, h), up(B0, h), up(C0, h), up(D0, h)], top, stroke);
 }
+// 画面に対して横長の台（会議テーブル）：奥行き s0..s1、左右 d0..d1
+function prismSD(c, s0, s1, d0, d1, h, top, front, stroke = 'rgba(60,40,20,.35)') {
+  const P = (s, d) => iso((s + d) / 2, (s - d) / 2);
+  const a = P(s0, d0), b = P(s0, d1), cc = P(s1, d1), dd = P(s1, d0);
+  poly(c, [dd, cc, up(cc, h), up(dd, h)], front, stroke);
+  poly(c, [up(a, h), up(b, h), up(cc, h), up(dd, h)], top, stroke);
+  // 脚
+  c.fillStyle = 'rgba(60,40,20,.55)';
+  [[s1, d0 + 0.5], [s1, d1 - 0.5]].forEach(([s, d]) => { const p = P(s, d); c.fillRect(p.x - 2, p.y - 2, 4, 3); });
+}
 // 壁の上に平らに描く: side 'R' は奥右の壁（gy=0）、'L' は奥左の壁（gx=0）。(u,v) は壁の上の座標
 function onWall(c, side, t, fn) {
   c.save(); base(c);
@@ -586,7 +604,7 @@ function onWall(c, side, t, fn) {
 const wallLen = n => n * HW; // 壁に沿った横幅（画面のx）
 
 function zoneOf(gx, gy) {
-  if (gx < 5 && gy < 5) return 'meet';
+  if (gx < 6.5 && gy < 6.5) return 'meet';
   if (gx < 4 && gy >= 11.5) return 'break';
   if (gx >= 15 && gy < 5.5) return 'archive';
   if (gx >= 16 && gy >= 11.5) return 'entrance';
@@ -608,12 +626,12 @@ function drawBackground(t) {
     poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FLOOR[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
-  poly(c, [iso(5.8, 4.6), iso(14.4, 4.6), iso(14.4, 12.6), iso(5.8, 12.6)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
-  poly(c, [iso(6.2, 5.0), iso(14.0, 5.0), iso(14.0, 12.2), iso(6.2, 12.2)], null, 'rgba(170,110,60,.25)', 1);
+  poly(c, [iso(7.0, 2.8), iso(15.4, 2.8), iso(15.4, 14.4), iso(7.0, 14.4)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
+  poly(c, [iso(7.4, 3.2), iso(15.0, 3.2), iso(15.0, 14.0), iso(7.4, 14.0)], null, 'rgba(170,110,60,.25)', 1);
   // 部屋の境目（点線）
   c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(140,100,60,.45)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
-  seg([5, 0], [5, 3.2]); seg([0, 5], [3.0, 5]);           // 会議室
+  seg([6.5, 0], [6.5, 4.6]); seg([0, 6.5], [4.4, 6.5]);           // 会議室
   seg([0, 11.5], [2.6, 11.5]); seg([4, 13.6], [4, 16]);                      // 休憩室
   seg([15, 0], [15, 3.4]); seg([16.8, 5.5], [20, 5.5]);              // 資料室
   seg([16, 11.5], [16, 12.6]); seg([17.5, 11.5], [20, 11.5]);        // 玄関
@@ -672,7 +690,7 @@ function drawBackground(t) {
   });
 
   // 部屋の名前
-  label(c, '会議室', iso(1.4, 5.0));
+  label(c, '会議室', up(iso(0, 5.2), 70)); // 壁の札（床だと会議中にキャラで隠れるため）
   label(c, '休憩室', iso(3.4, 15.6));
   label(c, '資料室・保管室', iso(19.6, 4.6));
   label(c, '玄関', iso(19.8, 11.9));
@@ -820,7 +838,7 @@ function staticDrawables(t) {
   const list = [];
   // 会議テーブル
   list.push({ depth: MEET_C[0] + MEET_C[1], draw: () => {
-    box(ctx, MEET_C[0] - 0.8, MEET_C[1] - 0.8, 1.6, 1.6, 14, '#9a6a3e', '#7a5028', '#6a4420');
+    prismSD(ctx, MEET_S - 1.1, MEET_S + 1.1, -3.9, 3.9, 15, '#a8743f', '#7a5028');
     if (state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
       const p = iso(MEET_C[0], MEET_C[1]);
       ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 9, p.y - 26, 18, 10); ctx.fillStyle = '#f39ab0'; ctx.fillRect(p.x - 9, p.y - 28, 18, 4);
@@ -834,7 +852,7 @@ function staticDrawables(t) {
   } });
   list.push({ depth: 3.3 + 13.5, draw: () => box(ctx, 3.0, 13.1, 0.7, 0.9, 9, '#c9a77c', '#a8865a', '#987650') });
   // 観葉植物
-  [[15.2, 10.4], [5.6, 0.5], [0.5, 10.6]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+  [[16.2, 10.6], [5.9, 0.5], [0.5, 10.6]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     box(ctx, x - 0.2, y - 0.2, 0.4, 0.4, 10, '#c96f4a', '#a8573a', '#984a30');
     const p = iso(x, y); ctx.fillStyle = '#4f9a4f';
     [[0, -24, 8], [-6, -18, 6], [6, -18, 6]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, r, 0, 7); ctx.fill(); });
