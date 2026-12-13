@@ -577,3 +577,15 @@ html.is-night .char-card,html:not(.is-day) .char-card{background:rgba(14,24,44,.
 .flow-node .ava img{height:48px}.cc-ava .ava img{height:82px}
 .flow-node b{white-space:nowrap}
 @media (max-width:640px){.flow-row{gap:0}.flow-arrow{font-size:12px}.flow-node{padding:4px 1px}.flow-node b{font-size:11px;letter-spacing:-.02em}.flow-node small{font-size:10px}}
+
+/* ================= 触って遊ぶ・日報の追加行 ================= */
+.cc-play{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.cc-play button{font:inherit;font-size:14px;font-weight:800;min-height:38px;padding:4px 14px;border-radius:999px;border:0;cursor:pointer;background:#f4b6c8;color:#5a1830}
+.cc-play button#ccGift{background:var(--accent);color:#2a1700}
+.cc-play button:hover:not(:disabled){filter:brightness(1.06)}
+.cc-play button:active:not(:disabled){transform:scale(.96)}
+.cc-play button:disabled{opacity:.45;cursor:not-allowed}
+.cc-play button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.cc-love{font-size:12px;font-weight:700;color:#e85d8a;white-space:nowrap}
+.daily-item.wide{grid-column:1 / -1}
+.daily-text{font-size:14px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}

@@ -222,6 +222,9 @@ function desired(c, t, real = t) {
   if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
   // Muse（るる）の作業中は、ラスカるるがその作業をする（会議・昼寝より先）
   if (c.id === 'rascalulu') { const w = museWorkNow(real); if (w) return museTarget(c, w, real.min); }
+  // 季節・曜日のイベント（クリスマス会・週末の乾杯など）の時間は、みんなで集まる
+  const sp = specialOf(t);
+  if (sp && sp.where && m >= sp.start && m < sp.end) return { key: 'party-' + sp.id, pos: partySpot(c, sp), visible: true, pose: 'stand' };
   // 10:00 会議
   if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
@@ -467,6 +470,13 @@ async function runErrand(a, e) {
 async function playEvent(e) {
   const label = e.label ? String(e.label).slice(0, 30) : '';
   switch (e.type) {
+    case 'incident': { // 日替わりの小さな事件
+      const inc = e.inc; if (!inc) break;
+      if (inc.need.some(id => !present(id))) break; // 主役がいないときは起きない
+      toast(`${inc.icon} 今日の小さな事件：${inc.title}`);
+      await inc.run();
+      break;
+    }
     case 'work': { // Muse（るる）が作業を始めた（できごと.md の「作業」）
       const tt = jst(nowMs());
       museManual = { text: label || '作業', ymd: tt.ymd, start: tt.min };
@@ -794,8 +804,9 @@ function renderHeader(t) {
   $('weather').hidden = !wOn; $('weatherSep').hidden = !wOn;
   if (wOn) $('weather').textContent = `${(state.weather && state.weather.area) || '福岡'}・${w}`;
   const st = sceneT(t);
-  $('greet').textContent = `${greetingOf(st)}、代表！`;
-  $('phase').textContent = phaseOf(st);
+  const sp = specialOf(st);
+  $('greet').textContent = `${greetingOf(st)}、代表！${sp && st.min < sp.end ? `　${sp.icon} ${fmtHM(sp.start)}〜${sp.title}` : ''}`;
+  $('phase').textContent = sp && st.min >= sp.start && st.min < sp.end ? `${sp.icon} ${sp.title}` : phaseOf(st);
 }
 
 // 朝刊：上の細い欄には日付と1本目の見出しだけ。押すと新聞らしい窓（モーダル）で全部読める
@@ -1660,6 +1671,7 @@ canvas.addEventListener('pointermove', ev => {
 });
 canvas.addEventListener('pointerleave', () => { hovered = null; canvas.style.cursor = ''; });
 canvas.addEventListener('click', ev => { const a = actorAt(...toLogical(ev)); if (a) openCard(a.c.id); });
+canvas.addEventListener('dblclick', ev => { const a = actorAt(...toLogical(ev)); if (a) petChar(a.c.id); }); // ダブルクリックでなでる
 canvas.addEventListener('pointerdown', ev => {
   if (ev.pointerType !== 'touch') return;
   const a = actorAt(...toLogical(ev));
@@ -1951,6 +1963,14 @@ function tick(t, initial) {
   if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch', 'minitaku'))); say(A.rascalulu, pick(['お昼寝する…しっぽ枕で', '充電タイム…zzz'])); }
   if (crossed(hm(15, 0))) say(A.chappy, pick(linesFor('snack', 'chappy')));
   if (crossed(hm(18, 0))) say(A.obsidian, pick(['今日の記録、棚にしまうね', '今日のぶん、索引つけて保管']));
+  if (!demo) {
+    const sp = specialOf(t);
+    if (sp && crossed(sp.start)) startSpecial(sp);
+    else if (sp && sp.where && cur > sp.start && cur < sp.end - 1 && cur % 3 === 0) partyChat(sp);
+    if (sp && sp.where && crossed(sp.end)) { const h = A[sp.host]; if (h && present(sp.host)) say(h, pick(['おつかれさま！席に戻ろう', 'たのしかった。さあ戻ろう'])); }
+    const inc = incidentOf(t);
+    if (crossed(inc.at)) enqueue({ id: 'inc-' + t.ymd, type: 'incident', inc });
+  }
   if (crossed(hm(22, 0)) && !demo) { const n = dailyCounts(t); addLocalChat('rascalulu', `今日の日報：投稿${n.post}本・完了${n.done}件・相談${n.consult}回・調査${n.research}回。おつかれさま！`); }
   if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night', 'claude'))); say(A.rascalulu, pick(['おやすみ…明日の朝刊が待ってる', 'ソファに沈みます…'])); }
   if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, pick(['忘れ物しちゃった…しっぽだけ先に帰ってた', 'あっ、忘れ物…']));
@@ -2056,7 +2076,7 @@ function start() {
   setInterval(fetchState, Math.max(15000, CFG.pollMs || 60000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
 }
-if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)) };
+if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)), incident: id => enqueue({ id: 'inc-test-' + id, type: 'incident', inc: INCIDENTS.find(x => x.id === id) }), incidentOf: () => incidentOf(jst(nowMs())) };
 // タスク欄（tasks.js）に渡すもの
 window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
@@ -2091,6 +2111,7 @@ function nowDoing(a) {
     if (w) out.push(`${w.kind.icon} Museの作業中：${dispName(w.text)}`);
     else if (a.borrowed) out.push('できごとの対応中（受け渡し・相談・お祝いなど）');
     else if (a.errand) out.push('用事で席を外しています');
+    else if (k.startsWith('party-')) { const sp = specialOf(sceneT(t)); out.push(sp ? `${sp.icon} ${sp.title}に参加中` : 'みんなと集まっています'); }
     else if (k === 'meet') out.push('会議室で会議中');
     else if (k === 'lunch') out.push('お昼ごはん中');
     else if (k === 'nap') out.push('休憩室で休んでいます');
@@ -2119,6 +2140,10 @@ function closeCard() { if (!cardId) return; cardId = null; $('charCard').hidden 
 function refreshCard() {
   if (!cardId) return;
   const a = A[cardId], c = a.c, info = CHAR_INFO[c.id] || {};
+  const here = present(c.id);
+  $('ccPet').disabled = !here; $('ccGift').disabled = !here;
+  const lv = love[c.id] || 0;
+  $('ccLove').textContent = here ? `なかよし度 ♥${lv}（${loveRank(lv)}）` : '不在のときは遊べません';
   const st = presenceOf(a), now = nowDoing(a);
   const key = [c.name, c.role, st.k, st.label, now.join('|')].join('#');
   if (key === cardKey) return;
@@ -2137,6 +2162,52 @@ function refreshCard() {
 }
 $('ccClose').addEventListener('click', closeCard);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && cardId && !$('paperModal').open) closeCard(); });
+
+/* ---------- 触って遊ぶ：なでる・差し入れ（なかよし度は、この端末にだけ保存） ---------- */
+const LOVE_KEY = 'office-love';
+let love = {};
+try { love = JSON.parse(localStorage.getItem(LOVE_KEY) || '{}') || {}; } catch (_) { love = {}; }
+const loveRank = n => (n >= 40 ? '親友' : n >= 15 ? 'だいすき' : n >= 5 ? 'なかよし' : 'はじめまして');
+const PET_LINES = {
+  rascalulu: ['えへへ、しっぽがゆれちゃう', 'もっとなでて〜', '朝刊より、なでなでが好き', 'ふわふわでしょ？'],
+  minitaku: ['お、ありがとうございます！', '元気出ました。次のAI、試します', 'なでられると、アイデアが浮かぶ'],
+  chibishiba: ['代表をなでるとは…やるな', 'ふむ。悪くない', '…もう少しだけ頼む'],
+  claude: ['ありがとう。静かにうれしい', '処理速度が3%上がった気がする', 'ふふ。続きを書く元気が出た'],
+  obsidian: ['きらり。記録しておくね', '結晶がちょっと光ったよ', 'なでなで、索引に追加'],
+  chappy: ['うれしい！反対意見はなし', 'もう一回！別の角度からも', 'えへへ、照れるなあ'],
+  gemini: ['わっ、うれしい！', '星3つのなでなで！', '調べものの元気、満タン'],
+};
+const TOO_MUCH = ['くすぐったいよ〜', 'ちょっと、なですぎ！', 'もう、毛並みが…'];
+const GIFTS = [{ icon: '🍩', name: 'ドーナツ' }, { icon: '☕', name: 'コーヒー' }, { icon: '🍙', name: 'おにぎり' }, { icon: '🍰', name: 'ケーキ' }, { icon: '🍵', name: 'お茶' }, { icon: '🍪', name: 'クッキー' }, { icon: '🍊', name: 'みかん' }];
+const GIFT_LINES = ['{g}だ！ありがとう、代表', 'わーい、{g}！いただきます', '{g}、ちょうど欲しかった', '代表からの{g}、しみる…'];
+const LOVE_UP = { 5: 'なかよしになれたね！', 15: '代表、だいすき！', 40: 'もう親友だね！' };
+const recentPets = {};
+function addLove(id, k) {
+  const before = love[id] || 0; love[id] = before + k;
+  try { localStorage.setItem(LOVE_KEY, JSON.stringify(love)); } catch (_) {}
+  const hit = Object.keys(LOVE_UP).map(Number).find(n => before < n && love[id] >= n);
+  if (hit) setTimeout(() => { if (present(id)) { say(A[id], LOVE_UP[hit], 3600); hop(A[id]); popSign([A[id].x, A[id].y], `♥ ${loveRank(love[id])}`, '#e85d8a', 3600); } }, 1500);
+  cardKey = ''; refreshCard();
+}
+function petChar(id) {
+  const a = A[id]; if (!a || !present(id)) return;
+  const now = performance.now();
+  const list = (recentPets[id] || []).filter(x => now - x < 8000); list.push(now); recentPets[id] = list;
+  hop(a);
+  say(a, list.length > 5 ? pick(TOO_MUCH) : pick(PET_LINES[id] || ['ありがとう！']), 2600);
+  popSign([a.x, a.y], '♥', '#e85d8a', 1600);
+  addLove(id, 1);
+}
+function giftChar(id) {
+  const a = A[id]; if (!a || !present(id)) return;
+  const g = pick(GIFTS);
+  hop(a); say(a, pick(GIFT_LINES).replace('{g}', g.name), 3200);
+  popSign([a.x, a.y], `${g.icon} ${g.name}`, '#e8873a', 2800);
+  addLove(id, 2);
+  addLocalChat(id, `代表から${g.name}の差し入れ！ありがとう ${g.icon}`);
+}
+$('ccPet').addEventListener('click', () => cardId && petChar(cardId));
+$('ccGift').addEventListener('click', () => cardId && giftChar(cardId));
 
 /* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
 const FLOW = [
@@ -2192,7 +2263,7 @@ function renderDaily(t) {
   if (card.hidden === show) card.hidden = !show;
   if (!show) return;
   const n = dailyCounts(t);
-  const key = JSON.stringify([t.ymd, n, nameOf('rascalulu')]);
+  const key = JSON.stringify([t.ymd, n, nameOf('rascalulu'), t.min >= incidentOf(t).at, (specialOf(t) || {}).id && t.min >= specialOf(t).start]);
   if (key === dailyKey) return;
   dailyKey = key;
   $('dailyDate').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）${n.demo ? '・デモ' : ''}`;
@@ -2205,9 +2276,112 @@ function renderDaily(t) {
   item('📝', '届いた依頼書', n.moc, '件');
   if (!n.demo && n.tasks != null) item('☑️', '終えたタスク', n.tasks, '件');
   if (!n.demo) item('🕘', '過ぎた定期作業', `${n.rtPast}/${n.rtAll}`, '件');
+  if (!n.demo) {
+    const sp = specialOf(t), inc = incidentOf(t);
+    if (sp && t.min >= sp.start) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', sp.icon)); li.appendChild(el('span', 'daily-label', '今日のイベント')); li.appendChild(el('span', 'daily-text', `${sp.title}（${fmtHM(sp.start)}）`)); grid.appendChild(li); }
+    if (t.min >= inc.at) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', inc.icon)); li.appendChild(el('span', 'daily-label', '今日の小さな事件')); li.appendChild(el('span', 'daily-text', `${inc.title}（${fmtHM(inc.at)}）`)); grid.appendChild(li); }
+  }
   $('dailyNote').textContent = n.demo
     ? 'デモで起きたできごとを数えています（本物の記録ではありません）'
     : `まとめ：${nameOf('rascalulu')}。できごと（できごと.md・依頼書・完了書）とタスク欄から数えています`;
+}
+
+/* ---------- 季節・曜日のイベント：その時間はみんなで集まる ---------- */
+const fmtHM = m => `${Math.floor(m / 60)}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+const PARTY_BREAK = { minitaku: [4.7, 17.0], chibishiba: [4.14, 18.17], claude: [2.87, 18.46], rascalulu: [1.85, 17.65], chappy: [1.85, 16.35], gemini: [2.87, 15.54], obsidian: [4.14, 15.83] }; // 休憩室で輪になる
+function partySpot(c, sp) {
+  if (sp.where === 'meet') return meetSpot(c);
+  if (sp.where === 'break') return PARTY_BREAK[c.id] || BREAK[0];
+  return c.id === 'obsidian' ? [ARCHIVE_SPOT[0] - 0.9, ARCHIVE_SPOT[1] + 0.4] : exitOf(c); // side：自分の机の横
+}
+function specialOf(t) {
+  const { mo, d, wd } = t;
+  const lastDay = new Date(Date.UTC(t.y || 2000, mo, 0)).getUTCDate();
+  if (mo === 12 && (d === 24 || d === 25)) return { id: 'xmas', icon: '🎄', title: 'クリスマス会', start: hm(17, 30), end: hm(17, 50), where: 'meet', host: 'chibishiba', cake: true,
+    open: 'メリークリスマス！ケーキを用意したぞ', lines: ['メリークリスマス！', 'ケーキ、いちばん大きいのください', '今年もたくさん動いたね', 'サンタさん、AIにも来るかな', 'プレゼントは新しいモデルがいい'] };
+  if (mo === 12 && d === 28) return { id: 'osouji', icon: '🧹', title: '大掃除', start: hm(16, 0), end: hm(16, 20), where: 'side', host: 'chibishiba',
+    open: '大掃除の時間だ！机のまわりをピカピカに', lines: ['ピカピカにしよう', '古いメモ、{obsidian}に預けよう', '机の下から付箋が出てきた', 'キーボードのすき間、きれいになった'] };
+  if (mo === 1 && ((d === 4 && wd >= 1 && wd <= 5) || (d >= 5 && d <= 6 && wd === 1))) return { id: 'shigoto', icon: '🎍', title: '仕事始め', start: hm(9, 0), end: hm(9, 10), where: 'meet', host: 'chibishiba',
+    open: 'あけましておめでとう！今年もよろしく頼む', lines: ['あけましておめでとう！', '今年もよろしく！', '今年の目標、もう決めた？', 'おもち食べすぎた…'] };
+  if (mo === 10 && d === 31) return { id: 'halloween', icon: '🎃', title: 'ハロウィン', start: hm(17, 0), end: hm(17, 15), where: 'meet', host: 'chappy',
+    open: 'トリック・オア・トリート！おかし配るよ', lines: ['トリック・オア・トリート！', 'おかしくれないと、いたずらするよ', 'かぼちゃのお菓子、おいしい'] };
+  if (mo === 7 && d === 7) return { id: 'tanabata', icon: '🎋', title: '七夕', start: hm(17, 0), end: hm(17, 15), where: 'meet', host: 'rascalulu',
+    open: '短冊に願いごとを書こう！', lines: ['願いごと、書けた？', 'フォロワーが増えますように', 'バグが出ませんように', 'みんなが元気でいられますように'] };
+  if (wd === 5) return { id: 'kanpai', icon: '🍻', title: '週末の乾杯', start: hm(18, 0), end: hm(18, 15), where: 'break', host: 'chibishiba',
+    open: '今週もおつかれさま！かんぱーい', lines: ['かんぱーい！', '今週もよくがんばった', '週末なにする？', 'ジュースおかわり！', '来週もよろしく'] };
+  if (wd === 1) return { id: 'chorei', icon: '📣', title: '週はじめの朝礼', start: hm(9, 0), end: hm(9, 5), where: 'meet', host: 'chibishiba',
+    open: '今週もよろしく！まずは小さく、確実にいこう', lines: ['今週もよろしく！', '今週の目標、決めました', 'がんばるぞ'] };
+  if (d === lastDay) return { id: 'getsumatsu', icon: '🗂️', title: '月末のしめ', start: hm(17, 0), end: hm(17, 1), where: null, host: 'obsidian',
+    open: '今月の記録、しめておくね。おつかれさま', lines: [] };
+  return null;
+}
+function startSpecial(sp) {
+  toast(`${sp.icon} ${sp.title}がはじまります`);
+  const host = A[sp.host];
+  if (host && present(sp.host)) { say(host, sp.open, 4200); addLocalChat(sp.host, `${sp.icon} ${sp.open}`); }
+  if (!sp.where) return;
+  if (sp.cake) effects.cakeUntil = performance.now() + (sp.end - sp.start) * 60000 / SPEED;
+  setTimeout(() => { burst(70); partyChat(sp); }, 7000);
+}
+function partyChat(sp) {
+  const who = actors.filter(a => present(a.c.id) && a.key === 'party-' + sp.id && !a.path.length);
+  who.sort(() => Math.random() - 0.5).slice(0, 3).forEach((a, i) => setTimeout(() => { say(a, pick(sp.lines), 3000); hop(a); }, i * 1700));
+}
+
+/* ---------- 日替わりの小さな事件：日付で決まる（同じ日なら、だれが見ても同じ事件・同じ時刻） ---------- */
+function hashStr(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const INCIDENTS = [
+  { id: 'coffee', icon: '☕', title: 'コーヒーこぼし事件', need: ['claude'], run: async () => borrow(['claude', 'obsidian'], async () => {
+    say(A.claude, 'あっ…コーヒーこぼした'); hop(A.claude); popSign(seatOf(A.claude.c), '☕ こぼれた！', '#a0522d'); await wait(2200);
+    if (present('obsidian')) { hold(A.obsidian, 'doc'); say(A.obsidian, 'ふくもの、持っていくね'); await walkTo(A.obsidian, exitOf(A.claude.c)); hold(A.obsidian, null); say(A.obsidian, 'はい、タオル。記録には残さないでおく'); await wait(2400); }
+    say(A.claude, pick(['助かった…キーボードは無事', '冷却水だと思うことにする'])); await wait(2000);
+  }) },
+  { id: 'rainbow', icon: '🌈', title: '窓の外に虹', need: ['gemini'], run: async () => borrow(['gemini'], async () => {
+    say(A.gemini, 'ねえ、外見て！'); await walkTo(A.gemini, meetSpot(A.gemini.c)); say(A.gemini, '虹が出てる！', 3000); hop(A.gemini); await wait(1600);
+    actors.filter(a => a !== A.gemini && present(a.c.id) && !a.busy).slice(0, 3).forEach((a, i) => setTimeout(() => { say(a, pick(['ほんとだ！', 'きれい…', 'いいことありそう'])); hop(a); }, i * 1200));
+    await wait(4200);
+  }) },
+  { id: 'lostdoc', icon: '📄', title: '持ち主不明の書類', need: ['obsidian'], run: async () => borrow(['obsidian'], async () => {
+    hold(A.obsidian, 'doc'); say(A.obsidian, 'この書類、だれの？');
+    if (present('claude')) { await walkTo(A.obsidian, exitOf(A.claude.c)); say(A.obsidian, 'これ、きみの？'); await wait(1600); say(A.claude, 'ちがうよ。でも面白そう'); await wait(1800); }
+    if (present('minitaku')) { await walkTo(A.obsidian, exitOf(A.minitaku.c)); say(A.obsidian, 'じゃあ、きみの？'); await wait(1600); say(A.minitaku, 'あっ、それ僕の！探してた'); hop(A.minitaku); await wait(1800); }
+    hold(A.obsidian, null); say(A.obsidian, '持ち主、見つかった。索引に書いとく'); await wait(1600);
+  }) },
+  { id: 'package', icon: '📦', title: '代表あての小包', need: ['rascalulu', 'chibishiba'], run: async () => borrow(['rascalulu'], async () => {
+    say(A.rascalulu, 'ピンポン鳴った！見てくる'); await walkTo(A.rascalulu, DOOR_IN); await walkTo(A.rascalulu, DOOR_OUT); await wait(2500);
+    hold(A.rascalulu, 'letter'); await walkTo(A.rascalulu, DOOR_IN); await walkTo(A.rascalulu, exitOf(A.chibishiba.c)); hold(A.rascalulu, null);
+    say(A.rascalulu, '代表あてに小包だよ！'); await wait(1800); say(A.chibishiba, pick(['おっ、新しいマグカップだ', '頼んでた本だ。ありがとう'])); hop(A.chibishiba); await wait(2000);
+  }) },
+  { id: 'wifi', icon: '📶', title: 'ネットが遅い', need: ['claude', 'gemini'], run: async () => borrow(['gemini'], async () => {
+    say(A.claude, 'あれ、ネットが遅い…'); await wait(1800); say(A.gemini, 'ルーター見てくる！'); await walkTo(A.gemini, [4.7, 15.3]); await wait(1800);
+    say(A.gemini, '再起動したよ'); popSign([4.7, 15.3], '📶 復活', '#2fb36b'); await wait(1400); say(A.claude, '直った！ありがとう'); hop(A.claude); await wait(1800);
+  }) },
+  { id: 'sashiire', icon: '🍡', title: 'ミニしばの差し入れ', need: ['chibishiba'], run: async () => borrow(['chibishiba'], async () => {
+    hold(A.chibishiba, 'cake'); say(A.chibishiba, '差し入れを持ってきたぞ');
+    for (const id of ['minitaku', 'claude', 'gemini']) { if (!present(id)) continue; await walkTo(A.chibishiba, exitOf(A[id].c)); say(A.chibishiba, 'ひとつどうだ'); await wait(1200); say(A[id], pick(['いただきます！', 'わーい、ありがとうございます', '甘いもの、助かる'])); hop(A[id]); await wait(1500); }
+    hold(A.chibishiba, null);
+  }) },
+  { id: 'discovery', icon: '💡', title: 'ジェミたんの大発見', need: ['gemini', 'claude'], run: async () => borrow(['gemini'], async () => {
+    say(A.gemini, 'すごい資料見つけた！'); hop(A.gemini); await wait(1400); hold(A.gemini, 'doc'); await walkTo(A.gemini, exitOf(A.claude.c)); hold(A.gemini, null);
+    say(A.gemini, 'これ、読んでみて！'); await wait(1600); say(A.claude, 'おお…これは使える。あとで要約する'); hop(A.claude); await wait(2000);
+  }) },
+  { id: 'dajare', icon: '😆', title: 'チャッピーのダジャレ', need: ['chappy'], run: async () => {
+    say(A.chappy, pick(['AIが、あいさつ。なんてね', 'データが、でーたー！', '会議が快適、なんちゃって']), 3400); hop(A.chappy); await wait(2600);
+    const rs = [['minitaku', '…'], ['gemini', 'ふふっ'], ['chibishiba', '座布団1枚'], ['claude', '…いまの、記録しとく？']];
+    for (const [id, line] of rs) { if (!present(id)) continue; say(A[id], line, 2400); await wait(1200); }
+    await wait(1200);
+  } },
+];
+// 事件の時刻：10:30〜11:50／13:20〜14:50／15:20〜16:50 のどこか（会議・昼休み・おやつとは重ならない）
+function incidentOf(t) {
+  const h = hashStr('inc-' + t.ymd);
+  const inc = INCIDENTS[h % INCIDENTS.length];
+  const R = [[hm(10, 30), 80], [hm(13, 20), 90], [hm(15, 20), 90]];
+  let off = (h >>> 8) % 260, at = 0;
+  for (const [s, len] of R) { if (off < len) { at = s + off; break; } off -= len; }
+  const sp = specialOf(t);
+  if (sp && sp.where && at >= sp.start - 5 && at < sp.end + 5) at = hm(11, 0);
+  return { ...inc, at };
 }
 
 /* ---------- 1日デモ（早回し）：ボタン1つで、1日の流れを数分で見せる ----------
