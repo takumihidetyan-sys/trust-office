@@ -504,7 +504,9 @@ export function mount(kit, host) {
       const p = toScreen(tmp, w, h);
       if (!vis || !p.ok) { A.tag.style.display = 'none'; A.bubble.classList.remove('show'); continue; }
       A.tag.style.display = '';
-      const nm = a.c.name; if (A.tag.textContent !== nm) A.tag.textContent = nm;
+      const work = a.c.id === 'rascalulu' && W.museWork ? W.museWork() : '';
+      const nm = work ? `${a.c.name}｜${work}` : a.c.name; if (A.tag.textContent !== nm) A.tag.textContent = nm;
+      A.tag.classList.toggle('work', !!work);
       A.tag.title = `${a.c.name}｜${a.c.role}`;
       A.tag.style.opacity = W.isSeated(a) ? '1' : '0.85';
       items.push({ A, x: p.x, y0: p.y, y: p.y, w: A.tag.offsetWidth, h: A.tag.offsetHeight });

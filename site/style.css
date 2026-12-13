@@ -342,3 +342,4 @@ button.task-title:hover{background:rgba(255,255,255,.06)}
 @media (max-width:700px){.paper-list{max-height:none}.paper-items{font-size:14px}}
 .paper{cursor:default}
 .paper-list[data-n="1"]{grid-template-columns:1fr}.paper-list[data-n="1"] .paper-items{columns:2 260px;column-gap:28px}
+.o3-tag.work{background:rgba(240,160,64,.95);color:#2a1700;border-color:rgba(255,230,190,.95)}

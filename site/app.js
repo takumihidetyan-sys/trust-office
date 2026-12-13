@@ -143,6 +143,61 @@ const actors = CAST.map(c => ({
 const A = Object.fromEntries(actors.map(a => [a.c.id, a]));
 const effects = { confetti: [], signs: [], cakeUntil: 0 };
 
+/* ---------- Muse（るる）の作業 → ラスカるるの動き ---------- */
+// ラスカるる＝Muse（るる）。ルーティン欄の「るるの定期作業」の時刻になると、ラスカるるがその作業をしに行く
+// どこで作業するかは、作業名の言葉で決める（上から順に見る）
+const MUSE_PLACES = [
+  { re: /朝刊|ニュース/, place: 'news', min: 3, icon: '📰' },
+  { re: /メール|配達|DM|連絡|お知らせ/, place: 'door', min: 5, icon: '✉️' },
+  { re: /MOC|整理|バックアップ|棚卸|ダイジェスト|保管|記録|アーカイブ/, place: 'archive', min: 8, icon: '🗂️' },
+  { re: /投稿|カルーセル|ランキング|リール/, place: 'minitaku', min: 6, icon: '📣' },
+  { re: /使用量|チェック/, place: 'desk', min: 2, icon: '📊' },
+  { re: /フォロー|巡回|Threads|Instagram|下書き|ネタ/, place: 'desk', min: 10, icon: '📱' },
+  { re: /./, place: 'desk', min: 8, icon: '💻' },
+];
+const museKind = text => MUSE_PLACES.find(k => k.re.test(text || '')) || MUSE_PLACES[MUSE_PLACES.length - 1];
+let museManual = null; // できごと.md の「作業」で始めた作業 { text, ymd, start }
+// いま Muse がしている作業（なければ null）。{ text, kind, start, end }
+function museWorkNow(t) {
+  const R = routinesOverride || state.routines || {};
+  const m = t.min, list = [];
+  (R.daily || []).forEach(r => list.push(r));
+  (R.weekly || []).filter(r => String(r.weekday || '').startsWith(WD[t.wd])).forEach(r => list.push(r));
+  (R.monthly || []).filter(r => r.day === t.d).forEach(r => list.push(r));
+  let best = null;
+  for (const r of list) {
+    const k = museKind(r.text);
+    let start = r.every === 'hour' ? Math.floor(m / 60) * 60 : parseHM(r.time);
+    if (start == null) continue;
+    const end = start + k.min;
+    if (m < start || m >= end) continue;
+    const hourly = r.every === 'hour';
+    if (!best || (best.hourly && !hourly) || (best.hourly === hourly && start > best.start)) best = { text: r.text, kind: k, start, end, hourly };
+  }
+  // できごと.md の「作業」（記録から探すので、ページを開き直しても続きが出る）
+  const manual = [];
+  if (museManual) manual.push(museManual);
+  (state.events || []).filter(e => e.type === 'work' && e.at).forEach(e => { const ms = Date.parse(e.at); if (!isNaN(ms)) { const j = jst(ms); manual.push({ text: e.label || '作業', ymd: j.ymd, start: j.min }); } });
+  for (const w of manual) {
+    if (w.ymd !== t.ymd) continue;
+    const k = museKind(w.text);
+    if (m >= w.start && m < w.start + k.min && (!best || best.hourly || w.start >= best.start)) best = { text: w.text, kind: k, start: w.start, end: w.start + k.min, hourly: false };
+  }
+  return best;
+}
+// 作業の場所に合わせた、ラスカるるの行き先
+function museTarget(c, w, m) {
+  const sit = { key: 'muse-desk', pos: seatOf(c), visible: true, pose: 'sit' };
+  switch (w.kind.place) {
+    case 'news': return m - w.start < 1 ? { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' } : { key: 'news-board', pos: BOARD_SPOT, visible: true, pose: 'stand' };
+    case 'door': return { key: 'muse-door', pos: DOOR_IN, visible: true, pose: 'stand' };
+    case 'archive': return { key: 'muse-archive', pos: exitOf(BY.obsidian), visible: true, pose: 'stand' };
+    case 'minitaku': return m - w.start < 2 ? sit : { key: 'muse-post', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
+    default: return sit;
+  }
+}
+const short16 = s => (s.length > 16 ? s.slice(0, 16) + '…' : s);
+
 /* ---------- 1日のタイムテーブル ---------- */
 function forgotDay(t) { return t.d % 3 === 0; }
 function desired(c, t) {
@@ -162,6 +217,8 @@ function desired(c, t) {
   }
   if (!present) return away;
   if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
+  // Muse（るる）の作業中は、ラスカるるがその作業をする（会議・昼寝より先）
+  if (c.id === 'rascalulu') { const w = museWorkNow(t); if (w) return museTarget(c, w, m); }
   // 10:00 会議
   if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
@@ -233,7 +290,7 @@ const isSeated = a => a.visible && !a.path.length && a.pose === 'sit' && dist([a
 function routeTo(a, target, { visible = true } = {}) {
   const pts = [];
   const here = [a.x, a.y];
-  const fromSeat = a.key === 'seat' || a.key === 'forgot';
+  const fromSeat = a.key === 'seat' || a.key === 'forgot' || a.key === 'muse-desk';
   if (!a.visible) { // 玄関から入ってくる
     a.x = DOOR_OUT[0]; a.y = DOOR_OUT[1]; a.alpha = 0; a.visible = true;
     pts.push(DOOR_IN.slice());
@@ -354,6 +411,12 @@ async function runErrand(a, e) {
 async function playEvent(e) {
   const label = e.label ? String(e.label).slice(0, 30) : '';
   switch (e.type) {
+    case 'work': { // Muse（るる）が作業を始めた（できごと.md の「作業」）
+      const tt = jst(nowMs());
+      museManual = { text: label || '作業', ymd: tt.ymd, start: tt.min };
+      if (present('rascalulu')) say(A.rascalulu, `${short16(label || '作業')}、${pick(['取りかかるね', '始めるよ'])}`);
+      break;
+    }
     case 'newspaper':
       if (!present('rascalulu')) { flashPaper(true); break; }
       await borrow(['rascalulu'], async () => {
@@ -502,6 +565,7 @@ function chatFromEvent(e) {
   const l = e.label ? String(e.label) : '';
   const P = arr => pickBy(`${e.id || ''}|${e.at || ''}|${e.type}|${l}`, arr); // 同じ出来事にはいつも同じ文
   switch (e.type) {
+    case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる'])}` }];
     case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '刷りたての未来、掲示板に貼っといたよ', '朝刊とどいたよ。あったかいうちにどうぞ']) }];
     case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる']) }];
     case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}、${P(['お届けです', 'ほやほやで届けたよ', '棚から出して渡したよ'])}` }, { who: 'claude', text: P(['依頼書、受け取った。静かに燃えてる', '受け取った。設計図はもう頭の中', '了解。山の登り方から考える']) }];
@@ -1339,6 +1403,18 @@ function plates(now) {
     a.plateHit = { x0: x, x1: x + w, y0: y, y1: y + h };
     if (here) a.plateH = h + 6 + 2; // 吹き出しはラベルの上に
   }
+  // Muse（るる）の作業中は、ラスカるるの足もとに「作業中」の札を出す
+  const ra = A.rascalulu, w = ra && ra.visible && ra.alpha > 0.5 ? museWorkNow(jst(nowMs())) : null;
+  if (w) {
+    const p = iso(ra.x, ra.y), fs2 = Math.max(11.5, 11 / scale);
+    ctx.save(); ctx.font = `bold ${fs2}px sans-serif`;
+    const txt = `${w.kind.icon} 作業中：${short16(w.text)}`, tw = ctx.measureText(txt).width + 14, th = fs2 * 1.6;
+    const x = Math.max(2, Math.min(SW - tw - 2, p.x - tw / 2)), y = p.y + 8;
+    ctx.fillStyle = 'rgba(240,160,64,.95)'; ctx.strokeStyle = 'rgba(255,230,190,.95)'; ctx.lineWidth = 1.2;
+    roundRect(ctx, x, y, tw, th, th / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a1700'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + tw / 2, y + th / 2 + 0.5);
+    ctx.restore();
+  }
 }
 // ポインターの位置にいるキャラを探す（いちばん手前の人）
 function actorAt(lx, ly) {
@@ -1644,14 +1720,17 @@ function tick(t, initial) {
       addLocalChat('minitaku', `${[p.account, p.format].filter(Boolean).join(' ')}、投稿の時間。ボタンは任せて`);
     }
   }
-  // ルーティンの時刻になったら、ラスカるる（るる）がひとこと言い、ルーティン欄が光る
+  // ルーティンの時刻になったら、ラスカるる（るる）が作業を始める。ルーティン欄が光り、AIチャットにも出る
   const R = routinesOverride || state.routines;
   [...R.daily.map(r => ['daily', r]), ...R.weekly.filter(r => String(r.weekday).startsWith(WD[t.wd])).map(r => ['weekly', r]), ...R.monthly.filter(r => r.day === t.d).map(r => ['monthly', r])]
     .filter(([, r]) => { const m = parseHM(r.time); return m != null && crossed(m); })
     .forEach(([, r], i, all) => {
       if (i) return; // 同じ時刻に重なったら、1回だけ言う
       flashCard('routines');
-      if (present('rascalulu')) say(A.rascalulu, `${r.text.length > 16 ? r.text.slice(0, 16) + '…' : r.text}の時間だよ${all.length > 1 ? `（ほか${all.length - 1}件）` : ''}`);
+      if (!present('rascalulu')) return;
+      const more = all.length > 1 ? `（ほか${all.length - 1}件）` : '';
+      say(A.rascalulu, `${short16(r.text)}、${pick(['取りかかるね', 'いってきます', '始めるよ', 'まかせて'])}${more}`);
+      addLocalChat('rascalulu', `${museKind(r.text).icon} ${r.text}、${pickBy(t.ymd + r.text, ['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる'])}`);
     });
   if (Math.floor(t.min) !== renderRoutines.lastMin) renderRoutines(); // 1分ごとに「次」を見直す
 }
@@ -1748,6 +1827,6 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
   world: { GX, GY, actors, byId: A, CAST, seatOf, FLOOR, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, isNight, isDusk, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
-    time: () => jst(nowMs()), jstOf: jst } };
+    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(w.text)}` : ''; } } };
 preload().then(start);
 })();

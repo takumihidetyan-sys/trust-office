@@ -40,6 +40,7 @@ NAMES = {
 KINDS = {
     '朝刊': 'newspaper', '投稿': 'post', '依頼書': 'moc', 'お手紙': 'dm', 'dm': 'dm', '完了': 'done',
     '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
+    '作業': 'work', 'るる作業': 'work',
 }
 WEATHER = {'晴れ': 'sunny', 'はれ': 'sunny', 'くもり': 'cloudy', '曇り': 'cloudy', '雨': 'rain', 'あめ': 'rain', '雪': 'snow', 'ゆき': 'snow'}
 STATUS_OK = {'予定', '予約済み', '投稿済み'}
@@ -128,30 +129,53 @@ def who_id(name):
 
 # ---------- るるのファイル ----------
 
+URL_LIKE = re.compile(r'https?://[^\s)）\]]+|www\.[^\s)）\]]+')
+MD_LINK = re.compile(r'\[([^\]]+)\]\([^)]*\)')
+BULLET = re.compile(r'^(?:[-*・•●◦▪︎]\s*|\d{1,2}[.)．、]\s*|[①-⑳]\s*)')
+HEAD = re.compile(r'^(?:#{2,4}\s*(.+)|【([^】]{1,20})】\s*$|[■◆▼▶︎▶]\s*(.{1,20}))$')
+
+
+def news_line(text):
+    """Muse の文をそのまま貼っても読めるように、リンク・URL・飾りを外す"""
+    text = MD_LINK.sub(r'\1', text)
+    text = URL_LIKE.sub('', text)
+    text = re.sub(r'\*\*|__|`', '', text)
+    text = re.sub(r'[（(]\s*(?:出典|ソース|source)[:：]?\s*[)）]', '', text, flags=re.I)
+    text = re.sub(r'[（(\[]\s*[)）\]]', '', text)
+    return re.sub(r'\s+', ' ', text).strip(' 　-–—:：|')
+
+
 def read_newspaper(warn):
-    text = read(INBOX / '朝刊.md')
+    path = INBOX / '朝刊.md'
+    text = read(path)
     if text is None:
         return None, None
     meta, body = frontmatter(text)
-    # 「## 欄の名前」で欄を分けられる（なければ「トップ」の1欄）。欄は6つ・1欄6本まで
+    # 「## 欄の名前」「【欄の名前】」「■欄の名前」で欄を分けられる（なければ「トップ」の1欄）。欄は6つ・1欄6本まで
+    # Muse（るる）の朝のニュースを、そのまま貼っても読めるようにする（番号・・・URL・太字はここで外す）
     heads, sections, cur = [], [], None
     body = re.sub(r'<!--.*?-->', '', body or '', flags=re.S)
     for raw in body.splitlines():
         line = raw.strip()
-        if line.startswith('## '):
-            name = clean(line[3:], 12)
+        if not line or line.startswith('# ') or line == '#' or re.fullmatch(r'[-=_*]{3,}', line):
+            continue
+        hm_ = HEAD.match(line)
+        if hm_ and not BULLET.match(line):
+            name = clean(news_line(next(g for g in hm_.groups() if g)), 12)
             cur = None
             if name and len(sections) < 6:
-                cur = {'name': name, 'items': []}
-                sections.append(cur)
+                cur = next((x for x in sections if x['name'] == name), None) or {'name': name, 'items': []}
+                if cur not in sections:
+                    sections.append(cur)
             continue
-        if not (line.startswith('- ') or line.startswith('* ')):
+        if not BULLET.match(line):
             continue
-        h = clean(line[2:], 50)
+        h = news_line(BULLET.sub('', line, count=1))
+        h = clean(h, 50)
         if h is None:
-            warn(f'朝刊：連絡先やURLらしきものがあるので出さない行 → {line[:30]}')
+            warn(f'朝刊：連絡先らしきものがあるので出さない行 → {line[:30]}')
             continue
-        if not h:
+        if len(h) < 2:
             continue
         if cur is None:
             if sections and sections[0]['name'] == 'トップ':
@@ -165,10 +189,13 @@ def read_newspaper(warn):
             cur['items'].append(h)
             heads.append(h)
     sections = [x for x in sections if x['items']]
-    date = meta.get('日付', '')
+    date = meta.get('日付', '').strip()
     if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
         warn(f'朝刊：日付の形がちがう（YYYY-MM-DD）→ {date}')
         date = ''
+    if not date and heads:
+        # 日付を書かずに貼ったときは、ファイルを保存した日にする
+        date = datetime.fromtimestamp(path.stat().st_mtime, JST).strftime('%Y-%m-%d')
     w = meta.get('天気', '').strip()
     weather = WEATHER.get(w, '') if w else ''
     if w and not weather:
