@@ -190,6 +190,8 @@ const weatherKey = () => { const c = String((state.weather || {}).condition || '
 
 /* ---------- 歩く ---------- */
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const SIT_SINK = 12; // 席に座っているときは体を少し下げ、机と椅子に収まって見えるようにする
+const isSeated = a => a.visible && !a.path.length && a.pose === 'sit' && dist([a.x, a.y], seatOf(a.c)) < 0.15;
 function routeTo(a, target, { visible = true } = {}) {
   const pts = [];
   const here = [a.x, a.y];
@@ -250,8 +252,63 @@ async function runQueue() {
 const present = id => A[id] && A[id].visible && A[id].alpha > 0.5 && !A[id].leaving;
 async function borrow(ids, fn) {
   const as = ids.map(id => A[id]).filter(a => a && a.visible && !a.leaving);
-  as.forEach(a => { a.busy = true; });
-  try { await fn(); } finally { as.forEach(a => { a.busy = false; a.key = null; }); }
+  as.forEach(a => { a.busy = true; a.borrowed = true; a.errand = false; });
+  try { await fn(); } finally { as.forEach(a => { a.busy = false; a.borrowed = false; a.key = null; }); }
+}
+
+/* ---------- 席を離れて戻る（生活ループ）：ときどき1人が用事に出て、席へ戻る ---------- */
+const WATER_SPOT = [4.7, 15.3];
+const ERRANDS = [
+  { who: 'rascalulu', run: async a => {           // 玄関へ（ドアで消えて、戻るときに現れる）
+    say(a, 'ちょっと玄関見てくるね');
+    await walkTo(a, DOOR_IN); await walkTo(a, DOOR_OUT);
+    await wait(3500);
+    await walkTo(a, DOOR_IN); say(a, 'ただいま'); await wait(700);
+  } },
+  { who: 'obsidian', run: async a => {            // 資料室へ
+    say(a, '資料を取ってこよう');
+    await walkTo(a, ARCHIVE_SPOT); await wait(1500); hold(a, 'doc'); say(a, 'あった'); await wait(700);
+  } },
+  { who: 'minitaku', run: async a => {            // チャッピーの席へ相談
+    await walkTo(a, exitOf(BY.chappy)); say(a, 'ちょっと相談いい？'); await wait(1600);
+    if (present('chappy')) { say(A.chappy, 'いいよ、聞かせて'); await wait(2200); }
+    say(a, 'ありがとう！'); await wait(900);
+  } },
+  { who: 'claude', run: async a => {              // 休憩室で水を飲む
+    say(a, 'お水休憩'); await walkTo(a, WATER_SPOT); await wait(2600);
+  } },
+  { who: 'gemini', run: async a => {              // 資料室で調べもの
+    say(a, '資料を探そう'); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
+  } },
+  { who: 'chappy', run: async a => {              // 掲示板を見に行く
+    await walkTo(a, BOARD_SPOT); say(a, '掲示板チェック'); await wait(2600);
+  } },
+  { who: 'chibishiba', run: async a => {          // みんなの様子を見に
+    await walkTo(a, exitOf(BY.claude)); say(a, 'Claude、調子どう？'); await wait(1500);
+    if (present('claude')) { say(A.claude, '順調です'); await wait(1800); }
+  } },
+];
+let errandIdx = 0, errandRunning = false, nextErrandAt = performance.now() + 15000;
+function maybeErrand(now, t) {
+  if (errandRunning || playing || queue.length || now < nextErrandAt) return;
+  nextErrandAt = now + 25000 + Math.random() * 15000;
+  for (let k = 0; k < ERRANDS.length; k++) {
+    const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
+    if (!a || a.busy || !isSeated(a) || desired(a.c, t).key !== 'seat') continue;
+    errandIdx = (errandIdx + k + 1) % ERRANDS.length;
+    runErrand(a, e);
+    return;
+  }
+}
+async function runErrand(a, e) {
+  errandRunning = true; a.busy = true; a.errand = true;
+  const job = (async () => { await e.run(a); await walkTo(a, seatOf(a.c)); hold(a, null); })();
+  try { await Promise.race([job, wait(45000)]); } catch (err) { console.warn(err); }
+  finally {
+    // 途中で出来事に呼ばれた人は、そちらに任せる
+    if (a.errand && !a.borrowed) { a.busy = false; a.errand = false; hold(a, null); }
+    errandRunning = false;
+  }
 }
 async function playEvent(e) {
   const label = e.label ? String(e.label).slice(0, 30) : '';
@@ -863,10 +920,17 @@ function deskDrawable(c, t) {
   const gx = cx - w / 2, gy = cy - d / 2;
   return { depth: cx + cy, draw: () => {
     box(ctx, gx, gy, w, d, h, '#cf9c62', '#a8733f', '#8f5f31');
-    // モニター（机の左端・裏側が見える）
-    const m0 = iso(gx + 0.15, gy + 0.35), m1 = iso(gx + 0.7, gy + 0.35);
-    poly(ctx, [up(m0, h), up(m1, h), up(m1, h + 19), up(m0, h + 19)], '#2b3440', '#111');
-    poly(ctx, [up(m0, h + 2), up(m1, h + 2), up(m1, h + 4), up(m0, h + 4)], A[c.id] && A[c.id].visible && !isNightEmpty(t) ? '#7fd4c1' : '#3b4a6b');
+    // 天板のマット（役割の色）
+    const mat = [up(iso(gx + 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + 0.12), h), up(iso(gx + w - 0.1, gy + d - 0.12), h), up(iso(gx + 0.1, gy + d - 0.12), h)];
+    poly(ctx, mat, hexA(c.color, 0.22), hexA(c.color, 0.45), 1);
+    const on = A[c.id] && A[c.id].visible && !isNightEmpty(t);
+    if (c.id === 'claude') drawLaptop(gx, gy, h, on);
+    else {
+      // モニター（机の左端・裏側が見える）
+      const m0 = iso(gx + 0.15, gy + 0.35), m1 = iso(gx + 0.7, gy + 0.35);
+      poly(ctx, [up(m0, h), up(m1, h), up(m1, h + 19), up(m0, h + 19)], '#2b3440', '#111');
+      poly(ctx, [up(m0, h + 2), up(m1, h + 2), up(m1, h + 4), up(m0, h + 4)], on ? '#7fd4c1' : '#3b4a6b');
+    }
     drawDeskProp(c, gx, gy, w, d, h);
     // ちびしばの「代表」プレート
     if (c.id === 'chibishiba') {
@@ -887,60 +951,107 @@ function deskDrawable(c, t) {
     }
   } };
 }
-// 机の上の小物（役割ごと）。机の右手前に置く
+// 色に透明度を付ける（'#rrggbb' → rgba）
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+// Claudeのノートパソコン（コード画面）
+function drawLaptop(gx, gy, h, on) {
+  const b = [up(iso(gx + 0.15, gy + 0.3), h), up(iso(gx + 0.95, gy + 0.3), h), up(iso(gx + 0.95, gy + 0.85), h), up(iso(gx + 0.15, gy + 0.85), h)];
+  poly(ctx, b, '#c5ccd5', '#5b6680', 1);                                    // キーボード側
+  const s0 = up(iso(gx + 0.15, gy + 0.3), h), s1 = up(iso(gx + 0.95, gy + 0.3), h);
+  poly(ctx, [s0, s1, up(s1, 22), up(s0, 22)], '#2b3440', '#111', 1);         // 画面
+  const scr = [up(s0, 2), up(s1, 2), up(s1, 20), up(s0, 20)];
+  poly(ctx, scr.map((q, i) => ({ x: q.x + (i === 0 || i === 3 ? 2 : -2), y: q.y })), on ? '#14202e' : '#1d2533');
+  if (on) {                                                                   // コードの行
+    const cols = ['#e8873a', '#7fd4c1', '#9ab4ff', '#7fd4c1', '#ffd36b', '#9ab4ff'];
+    for (let i = 0; i < 6; i++) {
+      const y0 = 18 - i * 3, x0 = 0.08 + (i % 3) * 0.06, len = 0.25 + ((i * 37) % 5) * 0.06;
+      const a1 = up(iso(gx + 0.15 + x0 + 0.05, gy + 0.3), h + y0), a2 = up(iso(gx + 0.15 + x0 + 0.05 + len, gy + 0.3), h + y0);
+      ctx.strokeStyle = cols[i]; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+    }
+  }
+}
+// 机の上の小物（役割ごと）。机の右手前に、少し大きめに置く
 function drawDeskProp(c, gx, gy, w, d, h) {
   const at = (x, y) => up(iso(gx + x, gy + y), h);
   const flat = (x, y, fw, fd, fill, stroke) => poly(ctx, [at(x, y), at(x + fw, y), at(x + fw, y + fd), at(x, y + fd)], fill, stroke, 1);
+  const px = (p, f) => { ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.scale(1.3, 1.3); const r = (col, x, y, ww, hh) => { ctx.fillStyle = col; ctx.fillRect(x, y, ww, hh); }; f(r); ctx.restore(); };
   switch (c.id) {
-    case 'rascalulu': { // 新聞
-      flat(1.0, 0.45, 0.6, 0.45, '#f7f3ea', 'rgba(90,70,50,.5)');
-      const p = at(1.3, 0.67); ctx.fillStyle = '#24304f'; ctx.fillRect(p.x - 7, p.y - 3, 8, 2); ctx.fillStyle = '#9aa3b5'; ctx.fillRect(p.x - 6, p.y + 1, 11, 1); ctx.fillRect(p.x - 4, p.y + 3, 9, 1);
+    case 'rascalulu': { // 新聞と封筒
+      flat(0.85, 0.35, 0.55, 0.42, '#f7f3ea', 'rgba(90,70,50,.55)');
+      px(at(1.12, 0.56), r => { r('#24304f', -6, -3, 7, 2); r('#9aa3b5', -6, 0, 10, 1); r('#9aa3b5', -5, 2, 8, 1); });
+      px(at(1.5, 0.85), r => { r('#5b4126', -7, -5, 14, 10); r('#fffaf0', -6, -4, 12, 8); r('#e0b89a', -6, -4, 6, 1); r('#e0b89a', 0, -4, 6, 1); r('#e85a5a', -1, -1, 3, 3); });
       break;
     }
-    case 'minitaku': { // スマホ
-      flat(1.15, 0.55, 0.22, 0.38, '#24304f', '#111');
-      const p = at(1.26, 0.74); ctx.fillStyle = '#7fd4c1'; ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    case 'minitaku': { // 投稿ボタン
+      px(at(1.3, 0.7), r => {
+        ctx.fillStyle = '#2b3440'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#e85a7a'; ctx.beginPath(); ctx.ellipse(0, -4, 7, 3.5, 0, 0, 7); ctx.fill(); r('#e85a7a', -7, -4, 14, 3);
+        ctx.fillStyle = '#ffb3c4'; ctx.beginPath(); ctx.ellipse(-2, -5.5, 3, 1.2, 0, 0, 7); ctx.fill();
+        r('#fff', -10, 3, 20, 7); ctx.fillStyle = '#c23a5c'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('投稿', 0, 9); ctx.textAlign = 'left';
+      });
       break;
     }
-    case 'claude': { // マグカップ
-      const p = at(1.25, 0.7); ctx.fillStyle = '#f4f6f8'; ctx.fillRect(p.x - 4, p.y - 9, 8, 9); ctx.fillStyle = '#d97a3a'; ctx.fillRect(p.x - 4, p.y - 6, 8, 2);
-      ctx.strokeStyle = '#c5ccd5'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x + 5, p.y - 5, 2.5, -1.4, 1.4); ctx.stroke();
-      ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 9, 4, 1.5, 0, 0, 7); ctx.fill();
+    case 'claude': { // マグカップ（ノートパソコンは drawLaptop）
+      px(at(1.45, 0.8), r => {
+        r('#f4f6f8', -4, -9, 8, 9); r('#d97a3a', -4, -6, 8, 2);
+        ctx.strokeStyle = '#c5ccd5'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(5, -5, 2.5, -1.4, 1.4); ctx.stroke();
+        ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(0, -9, 4, 1.5, 0, 0, 7); ctx.fill();
+      });
       break;
     }
-    case 'obsidian': { // 資料の束
-      for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(0, -i * 3); flat(1.0, 0.45, 0.55, 0.45, i === 2 ? '#e9e2f7' : '#ffffff', 'rgba(117,80,200,.6)'); ctx.restore(); }
-      const p = at(1.27, 0.67); ctx.fillStyle = '#7550c8'; ctx.fillRect(p.x - 6, p.y - 8, 12, 2);
+    case 'obsidian': { // 資料ファイルと本
+      px(at(1.05, 0.45), r => { [['#7550c8', 0], ['#4a7b8f', 5], ['#c96f4a', 10]].forEach(([col, x]) => { r('#2d2340', x - 9, -17, 5, 17); r(col, x - 8, -16, 3, 15); r('#fff', x - 8, -12, 3, 3); }); });
+      flat(1.15, 0.6, 0.42, 0.3, '#8f4a5f', 'rgba(60,30,40,.6)');
+      flat(1.17, 0.62, 0.38, 0.26, '#a85a72', null);
       break;
     }
     case 'chappy': { // 相談メモとペン
-      flat(1.05, 0.5, 0.45, 0.4, '#ffe98a', 'rgba(150,120,30,.6)');
-      const p = at(1.28, 0.7); ctx.fillStyle = '#9a7d22'; ctx.fillRect(p.x - 5, p.y - 2, 9, 1); ctx.fillRect(p.x - 5, p.y + 1, 7, 1);
-      ctx.strokeStyle = '#24304f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x + 6, p.y - 6); ctx.lineTo(p.x + 13, p.y + 1); ctx.stroke();
+      flat(0.95, 0.4, 0.55, 0.5, '#ffe98a', 'rgba(150,120,30,.6)');
+      px(at(1.22, 0.65), r => { r('#9a7d22', -6, -3, 10, 1); r('#9a7d22', -6, 0, 8, 1); r('#9a7d22', -6, 3, 9, 1); r('#e8873a', -8, -6, 3, 3);
+        ctx.strokeStyle = '#24304f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(12, 1); ctx.stroke(); });
       break;
     }
-    case 'gemini': { // 虫眼鏡
-      const p = at(1.25, 0.7);
-      ctx.strokeStyle = '#5b4126'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p.x + 3, p.y + 1); ctx.lineTo(p.x + 10, p.y + 4); ctx.stroke();
-      ctx.fillStyle = 'rgba(180,220,255,.75)'; ctx.strokeStyle = '#6a6ee8'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(p.x - 2, p.y - 1, 6, 4, 0, 0, 7); ctx.fill(); ctx.stroke();
+    case 'gemini': { // 調査資料と虫眼鏡
+      flat(0.85, 0.35, 0.5, 0.45, '#ffffff', 'rgba(106,110,232,.6)');
+      px(at(1.1, 0.57), r => { r('#6a6ee8', -6, -4, 9, 2); r('#9ab4ff', -5, 2, 2, 3); r('#6a6ee8', -2, 0, 2, 5); r('#e8873a', 1, 1, 2, 4); });
+      px(at(1.5, 0.85), r => {
+        ctx.strokeStyle = '#5b4126'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(3, 1); ctx.lineTo(10, 4); ctx.stroke();
+        ctx.fillStyle = 'rgba(180,220,255,.8)'; ctx.strokeStyle = '#6a6ee8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(-2, -1, 6, 4, 0, 0, 7); ctx.fill(); ctx.stroke();
+      });
       break;
     }
   }
 }
-// 椅子（席のうしろ側）。座っている人より先に描く
+// 椅子。背もたれは座っている人より先に、ひじ掛けは人のあとに描く（座って見えるように）
+const chairColor = c => c.color;
 function chairDrawable(c) {
   const [sx, sy] = seatOf(c);
   return { depth: sx + sy - 0.3, draw: () => {
-    const seat = [iso(sx - 0.32, sy - 0.32), iso(sx + 0.32, sy - 0.32), iso(sx + 0.32, sy + 0.32), iso(sx - 0.32, sy + 0.32)];
-    const p = iso(sx, sy);
-    ctx.fillStyle = '#2d3542'; ctx.fillRect(p.x - 1.5, p.y - 12, 3, 12);                         // 脚
-    ctx.fillStyle = 'rgba(45,53,66,.5)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 4, 0, 0, 7); ctx.fill();
-    poly(ctx, seat.map(q => up(q, 14)), '#55617a', '#2d3542', 1);                                 // 座面
-    const b = iso(sx - 0.3, sy - 0.3);
-    ctx.fillStyle = '#3b4556'; roundRect(ctx, b.x - 13, b.y - 46, 26, 30, 5); ctx.fill();         // 背もたれ
-    ctx.fillStyle = '#4a5568'; roundRect(ctx, b.x - 10, b.y - 43, 20, 24, 4); ctx.fill();
-    ctx.fillStyle = '#2d3542'; ctx.fillRect(b.x - 1.5, b.y - 17, 3, 6);
+    const p = iso(sx, sy), col = chairColor(c);
+    ctx.fillStyle = 'rgba(45,53,66,.45)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 14, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2d3542'; ctx.fillRect(p.x - 2, p.y - 14, 4, 14);                                   // 脚
+    [-10, 10].forEach(dx => ctx.fillRect(p.x + dx - 2, p.y - 2, 4, 3));
+    const seat = [iso(sx - 0.38, sy - 0.38), iso(sx + 0.38, sy - 0.38), iso(sx + 0.38, sy + 0.38), iso(sx - 0.38, sy + 0.38)];
+    poly(ctx, seat.map(q => up(q, 15)), col, '#2d3542', 1);                                                // 座面
+    const b = iso(sx - 0.34, sy - 0.34), bw = 50, bh = 44;
+    ctx.fillStyle = '#2d3542'; roundRect(ctx, b.x - bw / 2 - 2, b.y - 62, bw + 4, bh + 4, 9); ctx.fill();  // 背もたれ
+    ctx.fillStyle = col; roundRect(ctx, b.x - bw / 2, b.y - 60, bw, bh, 8); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(ctx, b.x - bw / 2 + 5, b.y - 56, bw - 10, 8, 4); ctx.fill();
+    ctx.fillStyle = '#2d3542'; ctx.fillRect(b.x - 2, b.y - 16, 4, 6);
+  } };
+}
+function chairArmsDrawable(c) {
+  const [sx, sy] = seatOf(c);
+  return { depth: sx + sy + 0.02, draw: () => {
+    const p = iso(sx, sy), img = sprites[c.id];
+    const half = Math.max(22, Math.round((img.naturalWidth || 40) * SPR * 0.5) + 2);
+    [-1, 1].forEach(s => {
+      const x = p.x + s * half;
+      ctx.fillStyle = '#2d3542'; ctx.fillRect(x - 1.5, p.y - 24, 3, 10);                                 // ひじ掛けの支え
+      ctx.fillStyle = '#2d3542'; roundRect(ctx, x - 7, p.y - 29, 14, 6, 3); ctx.fill();
+      ctx.fillStyle = chairColor(c); roundRect(ctx, x - 6, p.y - 28, 12, 4, 2); ctx.fill();
+    });
   } };
 }
 const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
@@ -949,21 +1060,27 @@ function plates(now) {
   if (hovered && hoverUntil && now > hoverUntil) hovered = null;
   const fs = Math.max(12.5, 12 / scale);
   ctx.font = `bold ${fs}px sans-serif`;
-  // 前（下）にいる人のラベルを後から描く
-  for (const a of actors.slice().sort((p, q2) => (p.x + p.y) - (q2.x + q2.y))) {
-    a.plateH = 0;
-    if (!a.visible || a.alpha < 0.5 || a.headY == null) continue;
+  for (const a of actors) {
+    const img = sprites[a.c.id];
+    a.plateH = 0; a.plateHit = null;
+    if (!img.naturalWidth) continue;
+    const sp = iso(...seatOf(a.c));
+    const hy = sp.y + SIT_SINK - Math.round(img.naturalHeight * SPR) - 6;  // 座ったときの頭の上（固定）
     const hov = a === hovered;
     const text = hov ? `${a.c.name}｜${a.c.role}` : a.c.name;
     const w = ctx.measureText(text).width + 14, h = fs * 1.6;
-    const x = Math.max(2, Math.min(SW - w - 2, a.headX - w / 2)), y = a.headY - h - 1;
+    const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h;
+    const here = isSeated(a) || (a.visible && dist([a.x, a.y], seatOf(a.c)) < 0.15);
+    ctx.save();
+    ctx.globalAlpha = here || hov ? 1 : 0.55; // 席を離れている間は少し薄く
     ctx.fillStyle = hov ? '#e8873a' : 'rgba(24,32,56,.94)';
     ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5;
     roundRect(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    a.plateH = h + 3;
+    ctx.restore();
+    a.plateHit = { x0: x, x1: x + w, y0: y, y1: y + h };
+    if (here) a.plateH = h + 6 + 2; // 吹き出しはラベルの上に
   }
 }
 // ポインターの位置にいるキャラを探す（いちばん手前の人）
@@ -973,6 +1090,7 @@ function actorAt(lx, ly) {
     const b = a.hit; if (!b || !a.visible || a.alpha < 0.5) continue;
     if (lx >= b.x0 && lx <= b.x1 && ly >= b.y0 && ly <= b.y1 && (!best || a.x + a.y > best.x + best.y)) best = a;
   }
+  if (!best) for (const a of actors) { const b = a.plateHit; if (b && lx >= b.x0 && lx <= b.x1 && ly >= b.y0 && ly <= b.y1) best = a; }
   return best;
 }
 function toLogical(ev) {
@@ -1081,9 +1199,11 @@ function actorDrawable(a, now) {
       if (a.pose === 'sit' && Math.sin(now / 2300 + ph) > 0.25) dy -= Math.floor(now / 150 + ph) % 2; // ときどきタイピング
     }
     const w = Math.round(img.naturalWidth * SPR), h = Math.round(img.naturalHeight * SPR);
+    const seated = isSeated(a);
+    if (seated) dy += SIT_SINK;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
-    ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill();
+    if (!seated) { ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill(); }
     if (a === hovered) { ctx.strokeStyle = '#e8873a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.42, 7, 0, 0, 7); ctx.stroke(); }
     ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(p.x), Math.round(p.y + dy));
@@ -1306,7 +1426,7 @@ function frame(now) {
   drawWeatherFx(now);
   base(ctx);
   const list = staticDrawables(t);
-  CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); });
+  CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); list.push(chairArmsDrawable(c)); });
   actors.forEach(a => list.push(actorDrawable(a, now)));
   list.sort((p, q2) => p.depth - q2.depth).forEach(d => { base(ctx); d.draw(); });
   drawShade(t);
@@ -1316,6 +1436,7 @@ function frame(now) {
   drawSigns(now);
   drawConfetti(dt);
   idleChatter(now, t);
+  maybeErrand(now, t);
   requestAnimationFrame(frame);
 }
 
@@ -1343,6 +1464,6 @@ function start() {
   setInterval(fetchState, Math.max(15000, CFG.pollMs || 60000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
 }
-if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue };
+if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)) };
 preload().then(start);
 })();
