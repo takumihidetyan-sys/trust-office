@@ -43,7 +43,7 @@ const pad2 = n => String(n).padStart(2, '0');
 
 /* ---------- 座標（アイソメトリック） ---------- */
 // 2026-12-13：部屋を 20×16 → 25×20 マスに広げた（家具と人の大きさはそのまま、間をあけた）
-const GX = 25, GY = 20, HW = 24, HH = 12, WALL = 96;
+const GX = 30, GY = 24, HW = 24, HH = 12, WALL = 96;
 const SW = (GX + GY) * HW + 40, SH = WALL + 28 + (GX + GY) * HH + 28;
 const X0 = GY * HW + 20, Y0 = WALL + 28;
 const SPR = 1.2; // スプライトの表示倍率（論理px）
@@ -51,13 +51,13 @@ const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
 
 /* ---------- キャスト ---------- */
 const CAST = [
-  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [12.5, 10], arrive: hm(7, 30), color: '#e8873a' },
-  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', desk: [6.9, 9.4], arrive: hm(7, 55), color: '#2f5fa8' },
-  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [11.25, 5], arrive: hm(7, 57), color: '#3a3a3a' },
-  { id: 'claude', name: 'Claude', role: '開発', desk: [8.1, 14.4], arrive: hm(7, 0), color: '#d97a3a' },
-  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [16.9, 5.6], arrive: hm(7, 10), color: '#7550c8' },
-  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [13.75, 16.25], arrive: hm(7, 20), color: '#555' },
-  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [18.1, 11.9], arrive: hm(7, 25), color: '#6a6ee8' },
+  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [16, 13], arrive: hm(7, 30), color: '#e8873a' },
+  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', desk: [10.4, 12.4], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [14.75, 8], arrive: hm(7, 57), color: '#3a3a3a' },
+  { id: 'claude', name: 'Claude', role: '開発', desk: [11.6, 17.4], arrive: hm(7, 0), color: '#d97a3a' },
+  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [20.4, 8.6], arrive: hm(7, 10), color: '#7550c8' },
+  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [17.25, 19.25], arrive: hm(7, 20), color: '#555' },
+  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [21.6, 14.9], arrive: hm(7, 25), color: '#6a6ee8' },
 ];
 const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
 const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
@@ -68,9 +68,9 @@ const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || n
 
 const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
 const exitOf = c => { const s = seatOf(c); return [s[0] + 1.15, s[1] - 1.15]; };
-const DOOR_IN = [23.7, 17.1], DOOR_OUT = [25.9, 17.1];
+const DOOR_IN = [28.7, 21.1], DOOR_OUT = [30.9, 21.1];
 const BOARD_SPOT = [10.4, 1.25];
-const ARCHIVE_SPOT = [21.6, 2.3];
+const ARCHIVE_SPOT = [26.6, 2.3];
 // 会議室：画面に対して横長のテーブルを置き、奥の列3人・手前の列4人で並ぶ。
 // (s, d) は「奥行き（gx+gy）」と「左右（gx-gy）」。左右を3以上ずらして顔が重ならないようにする
 const sd = (s, d) => [(s + d) / 2, (s - d) / 2];
@@ -81,10 +81,12 @@ const MEET_SPOTS = {
   claude: sd(11.3, -6), chappy: sd(11.3, -2), obsidian: sd(11.3, 2), gemini: sd(11.3, 6),
 };
 const meetSpot = c => MEET_SPOTS[c.id] || MEET_C;
-const WINDOWS = [['R', 0.7, 6.6], ['L', 9.0, 7.8]]; // 窓（壁・始まり・長さ）。v6 で大きくした
+const WINDOWS = [['R', 0.7, 6.6], ['R', 13.6, 6.4], ['L', 8.6, 9.0]]; // 窓（壁・始まり・長さ）。v6 で大きくした。部屋を広げたとき（2026-12-14）に奥の壁の窓を1つ足した
+// 観葉植物の場所（2D・3D 共通）
+const PLANTS = [[29.4, 10.5], [7.4, 0.5], [0.5, 17.4], [23.2, 0.5], [12.6, 23.4], [0.5, 8.2]];
 const WIN_TOP = -92, WIN_H = 74;                      // 窓の上の端と高さ（壁の上での位置）
-const BREAK = [[2.2, 15.4], [2.2, 16.9], [2.2, 18.4]];
-const NAP = [1.15, 17.0];
+const BREAK = [[2.2, 19.4], [2.2, 20.9], [2.2, 22.4]];
+const NAP = [1.15, 21.0];
 
 /* ---------- 画像 ---------- */
 const sprites = {};
@@ -402,7 +404,7 @@ async function borrow(ids, fn) {
 }
 
 /* ---------- 席を離れて戻る（生活ループ）：ときどき1人が用事に出て、席へ戻る ---------- */
-const WATER_SPOT = [4.7, 15.3];
+const WATER_SPOT = [4.7, 19.3];
 const ERRANDS = [
   { who: 'rascalulu', run: async a => {           // 玄関へ（ドアで消えて、戻るときに現れる）
     say(a, pick(['ちょっと玄関見てくるね', 'お知らせ、来てないか見てくる']));
@@ -1185,9 +1187,9 @@ const wallLen = n => n * HW; // 壁に沿った横幅（画面のx）
 
 function zoneOf(gx, gy) {
   if (gx < 8.1 && gy < 8.1) return 'meet';
-  if (gx < 5 && gy >= 14.4) return 'break';
-  if (gx >= 18.75 && gy < 6.9) return 'archive';
-  if (gx >= 20 && gy >= 14.4) return 'entrance';
+  if (gx < 5 && gy >= 18.4) return 'break';
+  if (gx >= 23.75 && gy < 6.9) return 'archive';
+  if (gx >= 25 && gy >= 18.4) return 'entrance';
   return 'office';
 }
 const FLOOR = { // v6：濃紺の床。部屋ごとに少しだけ色を変える
@@ -1214,15 +1216,15 @@ function drawBackground(t) {
     poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FL[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
-  poly(c, [iso(8.75, 3.5), iso(19.25, 3.5), iso(19.25, 18), iso(8.75, 18)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
-  poly(c, [iso(9.25, 4), iso(18.75, 4), iso(18.75, 17.5), iso(9.25, 17.5)], null, 'rgba(44,201,181,.18)', 1);
+  poly(c, [iso(12.25, 6.5), iso(22.75, 6.5), iso(22.75, 21), iso(12.25, 21)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
+  poly(c, [iso(12.75, 7), iso(22.25, 7), iso(22.25, 20.5), iso(12.75, 20.5)], null, 'rgba(44,201,181,.18)', 1);
   // 部屋の境目（点線）
   c.save(); c.setLineDash([5, 4]); c.strokeStyle = day ? 'rgba(30,110,130,.28)' : 'rgba(125,200,225,.28)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
   seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);           // 会議室
-  seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);              // 休憩室
-  seg([18.75, 0], [18.75, 4.25]); seg([21, 6.9], [25, 6.9]);        // 資料室
-  seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);      // 玄関
+  seg([0, 18.4], [3.25, 18.4]); seg([5, 21], [5, 24]);              // 休憩室
+  seg([23.75, 0], [23.75, 4.25]); seg([26, 6.9], [30, 6.9]);        // 資料室
+  seg([25, 18.4], [25, 19.75]); seg([26.9, 18.4], [30, 18.4]);      // 玄関
   c.restore();
   // 壁
   const L0 = iso(0, 0), L1 = iso(0, GY), R1 = iso(GX, 0);
@@ -1256,7 +1258,7 @@ function drawBackground(t) {
     w.fillStyle = day ? '#0d7d70' : '#8eeee0'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
   });
   // 時計
-  onWall(c, 'R', 15.75, w => {
+  onWall(c, 'R', 21.0, w => {
     w.fillStyle = '#f4f7fb'; w.strokeStyle = '#2cc9b5'; w.lineWidth = 2;
     w.beginPath(); w.arc(12, -64, 10, 0, 7); w.fill(); w.stroke();
     const a1 = (t.h % 12 + t.mi / 60) / 12 * Math.PI * 2, a2 = t.mi / 60 * Math.PI * 2;
@@ -1265,13 +1267,13 @@ function drawBackground(t) {
     w.lineWidth = 1; w.beginPath(); w.moveTo(12, -64); w.lineTo(12 + Math.sin(a2) * 8, -64 - Math.cos(a2) * 8); w.stroke();
   });
   // 休憩室のポスター
-  onWall(c, 'L', 19.2, w => {
+  onWall(c, 'L', 23.2, w => {
     w.fillStyle = '#fff6e6'; w.fillRect(6, -78, 34, 40); w.strokeStyle = '#c9a77c'; w.strokeRect(6, -78, 34, 40);
     w.fillStyle = '#e8873a'; w.beginPath(); w.arc(23, -62, 9, 0, 7); w.fill();
     w.fillStyle = '#5b4126'; w.font = 'bold 7px sans-serif'; w.fillText('きゅうけい', 7, -42);
   });
   // 資料室の壁の棚
-  onWall(c, 'R', 19.25, w => {
+  onWall(c, 'R', 24.25, w => {
     const W = wallLen(5.0);
     for (let row = 0; row < 3; row++) {
       const y = -86 + row * 24;
@@ -1283,8 +1285,8 @@ function drawBackground(t) {
 
   // 部屋の名前
   label(c, '会議室', up(iso(0, 6.6), 70)); // 壁の札（床だと会議中にキャラで隠れるため）
-  label(c, '休憩室', iso(4.3, 19.5));
-  label(c, '資料室・保管室', iso(24.4, 5.9));
+  label(c, '休憩室', iso(4.3, 23.5));
+  label(c, '資料室・保管室', iso(29.4, 5.9));
 }
 function label(c, text, p) {
   const fs = Math.max(12, 11.5 / scale);
@@ -1704,65 +1706,65 @@ function staticDrawables(t) {
     }
   } });
   // ソファとローテーブル（休憩室）
-  list.push({ depth: 0.6 + 16.8, draw: () => {
-    box(ctx, 0.1, 14.75, 0.35, 4.2, 26, '#2a8a80', '#1f6f68', '#1a625c');
-    box(ctx, 0.35, 14.75, 0.85, 4.2, 12, '#33a195', '#26817a', '#21736d');
+  list.push({ depth: 0.6 + 20.8, draw: () => {
+    box(ctx, 0.1, 18.75, 0.35, 4.2, 26, '#2a8a80', '#1f6f68', '#1a625c');
+    box(ctx, 0.35, 18.75, 0.85, 4.2, 12, '#33a195', '#26817a', '#21736d');
   } });
-  list.push({ depth: 4.1 + 16.85, draw: () => box(ctx, 3.75, 16.4, 0.7, 0.9, 9, '#e9edf2', '#b9c2cf', '#a7b1c0') });
+  list.push({ depth: 4.1 + 20.85, draw: () => box(ctx, 3.75, 20.4, 0.7, 0.9, 9, '#e9edf2', '#b9c2cf', '#a7b1c0') });
   // 観葉植物
-  [[24.4, 10.5], [7.4, 0.5], [0.5, 13.25]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+  PLANTS.forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     box(ctx, x - 0.2, y - 0.2, 0.4, 0.4, 10, '#c96f4a', '#a8573a', '#984a30');
     const p = iso(x, y); ctx.fillStyle = '#4f9a4f';
     [[0, -24, 8], [-6, -18, 6], [6, -18, 6]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, r, 0, 7); ctx.fill(); });
   } }));
   // コピー機（資料室の手前）
-  list.push({ depth: 19.4 + 8.65, draw: () => {
-    box(ctx, 19.0, 8.25, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
-    const p = iso(19.4, 8.65); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
+  list.push({ depth: 24.4 + 8.65, draw: () => {
+    box(ctx, 24.0, 8.25, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
+    const p = iso(24.4, 8.65); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
   } });
   // ウォーターサーバー（休憩室）
-  list.push({ depth: 4.2 + 14.8, draw: () => {
-    box(ctx, 3.9, 14.5, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
-    const p = iso(4.175, 14.775); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
+  list.push({ depth: 4.2 + 18.8, draw: () => {
+    box(ctx, 3.9, 18.5, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
+    const p = iso(4.175, 18.775); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
   } });
   // 資料室の書類棚（トロフィー置き場）
-  list.push({ depth: 22.0 + 4.6, draw: () => {
-    box(ctx, 20.25, 4.25, 3.6, 0.7, 34, '#3a5688', '#2c4370', '#263a62');
+  list.push({ depth: 27.0 + 4.6, draw: () => {
+    box(ctx, 25.25, 4.25, 3.6, 0.7, 34, '#3a5688', '#2c4370', '#263a62');
     const n = Math.min(state.trophies || 0, 12);
     for (let i = 0; i < n; i++) {
-      const p = iso(20.5 + i * 0.28, 4.6);
+      const p = iso(25.5 + i * 0.28, 4.6);
       ctx.fillStyle = '#e8b923'; ctx.fillRect(p.x - 3, p.y - 34 - 10, 6, 6); ctx.fillRect(p.x - 1, p.y - 34 - 4, 2, 3); ctx.fillRect(p.x - 3, p.y - 34 - 2, 6, 2);
     }
-    if ((state.trophies || 0) > 12) { const p = iso(23.7, 4.6); ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
+    if ((state.trophies || 0) > 12) { const p = iso(28.7, 4.6); ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
   } });
   // 玄関のドアと玄関マット
-  list.push({ depth: 24 + 17.1 - 0.5, draw: () => poly(ctx, [iso(23.3, 16.3), iso(24.8, 16.3), iso(24.8, 17.9), iso(23.3, 17.9)], '#1f6f68', 'rgba(44,201,181,.5)') });
-  list.push({ depth: 25 + 17.1 + 0.6, draw: () => {
-    const a = iso(25, 16.2), b = iso(25, 18.0);
+  list.push({ depth: 29 + 21.1 - 0.5, draw: () => poly(ctx, [iso(28.3, 20.3), iso(29.8, 20.3), iso(29.8, 21.9), iso(28.3, 21.9)], '#1f6f68', 'rgba(44,201,181,.5)') });
+  list.push({ depth: 30 + 21.1 + 0.6, draw: () => {
+    const a = iso(30, 20.2), b = iso(30, 22.0);
     poly(ctx, [a, b, up(b, 66), up(a, 66)], '#2c4370', '#16213a', 1.5);
-    poly(ctx, [iso(25, 16.4), iso(25, 17.8), up(iso(25, 17.8), 60), up(iso(25, 16.4), 60)], '#3a5688');
-    const k = iso(25, 16.65); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
+    poly(ctx, [iso(30, 20.4), iso(30, 21.8), up(iso(30, 21.8), 60), up(iso(30, 20.4), 60)], '#3a5688');
+    const k = iso(30, 20.65); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
   } });
   const deco = decorOf(t), wk = weatherKey();
-  if (wk === 'rain') list.push({ depth: 24.0 + 18.9, draw: () => {
-    box(ctx, 23.8, 18.7, 0.4, 0.4, 12, '#4a7b8f', '#3a6577', '#30586a');
-    const p = iso(24.0, 18.9); ctx.strokeStyle = '#e66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 2, p.y - 26); ctx.stroke();
+  if (wk === 'rain') list.push({ depth: 29.0 + 22.9, draw: () => {
+    box(ctx, 28.8, 22.7, 0.4, 0.4, 12, '#4a7b8f', '#3a6577', '#30586a');
+    const p = iso(29.0, 22.9); ctx.strokeStyle = '#e66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 2, p.y - 26); ctx.stroke();
   } });
-  if (deco === 'xmas') list.push({ depth: 18.2 + 1.2, draw: () => {
-    const p = iso(18.0, 1.0);
+  if (deco === 'xmas') list.push({ depth: 23.0 + 1.2, draw: () => {
+    const p = iso(22.8, 1.0);
     ctx.fillStyle = '#7a5232'; ctx.fillRect(p.x - 2, p.y - 8, 4, 8);
     ctx.fillStyle = '#2f7d4a';
     [[0, -46, 7], [0, -36, 11], [0, -24, 15]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.moveTo(p.x + dx, p.y + dy - r); ctx.lineTo(p.x + dx + r, p.y + dy + 6); ctx.lineTo(p.x + dx - r, p.y + dy + 6); ctx.closePath(); ctx.fill(); });
     ctx.fillStyle = '#ffd95a'; ctx.beginPath(); ctx.arc(p.x, p.y - 54, 3, 0, 7); ctx.fill();
     [['#e33', -6, -30], ['#39f', 5, -22], ['#fc3', -8, -16], ['#e33', 7, -36]].forEach(([col, dx, dy]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, 2, 0, 7); ctx.fill(); });
   } });
-  if (deco === 'newyear') [[24.5, 15.5], [24.5, 18.75]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+  if (deco === 'newyear') [[29.5, 19.5], [29.5, 22.75]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     const p = iso(x, y); ctx.fillStyle = '#3f8a4a';
     [-4, 0, 4].forEach((dx, i) => ctx.fillRect(p.x + dx - 1.5, p.y - 28 + i * 3, 3, 26 - i * 3));
     ctx.fillStyle = '#c96f4a'; ctx.fillRect(p.x - 7, p.y - 6, 14, 6);
   } }));
-  if (deco === 'halloween') list.push({ depth: 23.25 + 15.5, draw: () => { const p = iso(23.25, 15.5); ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a00'; ctx.fillRect(p.x - 4, p.y - 8, 2, 2); ctx.fillRect(p.x + 2, p.y - 8, 2, 2); } });
-  if (deco === 'tanabata') list.push({ depth: 5.5 + 14.25, draw: () => { const p = iso(5.5, 14.25); ctx.fillStyle = '#5a9a4a'; ctx.fillRect(p.x - 1.5, p.y - 60, 3, 60); ['#f6c', '#6cf', '#fc6'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(p.x + (i % 2 ? 4 : -10), p.y - 50 + i * 12, 5, 9); }); } });
+  if (deco === 'halloween') list.push({ depth: 28.25 + 19.5, draw: () => { const p = iso(28.25, 19.5); ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a00'; ctx.fillRect(p.x - 4, p.y - 8, 2, 2); ctx.fillRect(p.x + 2, p.y - 8, 2, 2); } });
+  if (deco === 'tanabata') list.push({ depth: 5.5 + 18.25, draw: () => { const p = iso(5.5, 18.25); ctx.fillStyle = '#5a9a4a'; ctx.fillRect(p.x - 1.5, p.y - 60, 3, 60); ['#f6c', '#6cf', '#fc6'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(p.x + (i % 2 ? 4 : -10), p.y - 50 + i * 12, 5, 9); }); } });
   return list;
 }
 
@@ -2107,7 +2109,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   openCard: id => openCard(id),
   pet: id => petChar(id),
   toast: text => toast(text),
-  world: { GX, GY, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
+  world: { GX, GY, PLANTS, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
@@ -2322,7 +2324,7 @@ function renderDaily(t) {
 }
 
 /* ---------- 季節・曜日のイベント：その時間はみんなで集まる ---------- */
-const PARTY_BREAK = { minitaku: [4.7, 17.0], chibishiba: [4.14, 18.17], claude: [2.87, 18.46], rascalulu: [1.85, 17.65], chappy: [1.85, 16.35], gemini: [2.87, 15.54], obsidian: [4.14, 15.83] }; // 休憩室で輪になる
+const PARTY_BREAK = { minitaku: [4.7, 21.0], chibishiba: [4.14, 22.17], claude: [2.87, 22.46], rascalulu: [1.85, 21.65], chappy: [1.85, 20.35], gemini: [2.87, 19.54], obsidian: [4.14, 19.83] }; // 休憩室で輪になる
 function partySpot(c, sp) {
   if (sp.where === 'meet') return meetSpot(c);
   if (sp.where === 'break') return PARTY_BREAK[c.id] || BREAK[0];
@@ -2387,8 +2389,8 @@ const INCIDENTS = [
     say(A.rascalulu, '代表あてに小包だよ！'); await wait(1800); say(A.chibishiba, pick(['おっ、新しいマグカップだ', '頼んでた本だ。ありがとう'])); hop(A.chibishiba); await wait(2000);
   }) },
   { id: 'wifi', icon: '📶', title: 'ネットが遅い', need: ['claude', 'gemini'], run: async () => borrow(['gemini'], async () => {
-    say(A.claude, 'あれ、ネットが遅い…'); await wait(1800); say(A.gemini, 'ルーター見てくる！'); await walkTo(A.gemini, [4.7, 15.3]); await wait(1800);
-    say(A.gemini, '再起動したよ'); popSign([4.7, 15.3], '📶 復活', '#2fb36b'); await wait(1400); say(A.claude, '直った！ありがとう'); hop(A.claude); await wait(1800);
+    say(A.claude, 'あれ、ネットが遅い…'); await wait(1800); say(A.gemini, 'ルーター見てくる！'); await walkTo(A.gemini, WATER_SPOT); await wait(1800);
+    say(A.gemini, '再起動したよ'); popSign(WATER_SPOT, '📶 復活', '#2fb36b'); await wait(1400); say(A.claude, '直った！ありがとう'); hop(A.claude); await wait(1800);
   }) },
   { id: 'sashiire', icon: '🍡', title: 'ミニしばの差し入れ', need: ['chibishiba'], run: async () => borrow(['chibishiba'], async () => {
     hold(A.chibishiba, 'cake'); say(A.chibishiba, '差し入れを持ってきたぞ');

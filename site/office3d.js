@@ -113,20 +113,20 @@ export function mount(kit, host) {
       c.fillRect(gx * PX, gy * PX, PX, PX);
     }
     const r = (x0, y0, x1, y1) => [x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX];
-    c.fillStyle = 'rgba(44,201,181,.07)'; c.fillRect(...r(8.75, 3.5, 19.25, 18));
-    c.strokeStyle = 'rgba(44,201,181,.4)'; c.lineWidth = 3; c.strokeRect(...r(8.75, 3.5, 19.25, 18));
-    c.strokeStyle = 'rgba(44,201,181,.2)'; c.lineWidth = 2; c.strokeRect(...r(9.25, 4, 18.75, 17.5));
+    c.fillStyle = 'rgba(44,201,181,.07)'; c.fillRect(...r(12.25, 6.5, 22.75, 21));
+    c.strokeStyle = 'rgba(44,201,181,.4)'; c.lineWidth = 3; c.strokeRect(...r(12.25, 6.5, 22.75, 21));
+    c.strokeStyle = 'rgba(44,201,181,.2)'; c.lineWidth = 2; c.strokeRect(...r(12.75, 7, 22.25, 20.5));
     c.setLineDash([10, 8]); c.strokeStyle = 'rgba(125,200,225,.32)'; c.lineWidth = 3;
     const seg = (a, b) => { c.beginPath(); c.moveTo(a[0] * PX, a[1] * PX); c.lineTo(b[0] * PX, b[1] * PX); c.stroke(); };
     seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);
-    seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);
-    seg([18.75, 0], [18.75, 4.25]); seg([21, 6.9], [25, 6.9]);
-    seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);
+    seg([0, 18.4], [3.25, 18.4]); seg([5, 21], [5, 24]);
+    seg([23.75, 0], [23.75, 4.25]); seg([26, 6.9], [30, 6.9]);
+    seg([25, 18.4], [25, 19.75]); seg([26.9, 18.4], [30, 18.4]);
     c.setLineDash([]);
     c.fillStyle = floorDay ? 'rgba(20,80,100,.45)' : 'rgba(190,235,240,.5)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
-    [['会議室', 3.0, 7.4], ['休憩室', 3.0, 19.4], ['資料室・保管室', 21.9, 6.4]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
+    [['会議室', 3.0, 7.4], ['休憩室', 3.0, 23.4], ['資料室・保管室', 26.9, 6.4]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
     // 玄関マット
-    c.fillStyle = '#1f6f68'; c.fillRect(...r(23.3, 16.3, 24.8, 17.9));
+    c.fillStyle = '#1f6f68'; c.fillRect(...r(28.3, 20.3, 29.8, 21.9));
   });
   floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GX, GY), mat('#fff', { map: floorTex }));
@@ -202,7 +202,7 @@ export function mount(kit, host) {
     c.lineWidth = 8; c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.sin(a1) * 28, 64 - Math.cos(a1) * 28); c.stroke();
     c.lineWidth = 5; c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.sin(a2) * 42, 64 - Math.cos(a2) * 42); c.stroke();
   });
-  onWall('R', 15.75, 0.95, 1.85, 0.95, mat('#fff', { map: clockTex, transparent: true }));
+  onWall('R', 21.0, 0.95, 1.85, 0.95, mat('#fff', { map: clockTex, transparent: true }));
 
   // 資料室の壁の棚
   const shelfTex = canvasTex(500, 240, (c, w) => {
@@ -214,7 +214,7 @@ export function mount(kit, host) {
       while (x < w - 16) { const bw = 14 + (k * 7) % 12; c.fillStyle = ['#7b4a8f', '#c96f4a', '#4a7b8f', '#d9b44a', '#5f8f4a', '#8f4a5f'][k % 6]; c.fillRect(x, y + 14 + (k % 3) * 4, bw, 50 - (k % 3) * 4); x += bw + 3; k++; }
     }
   });
-  onWall('R', 19.25, 5.0, 0.6, 2.2, mat('#fff', { map: shelfTex, transparent: true }));
+  onWall('R', 24.25, 5.0, 0.6, 2.2, mat('#fff', { map: shelfTex, transparent: true }));
 
   // 休憩室のポスター
   const posterTex = canvasTex(80, 96, (c) => {
@@ -222,7 +222,7 @@ export function mount(kit, host) {
     c.fillStyle = '#e8873a'; c.beginPath(); c.arc(40, 38, 20, 0, 7); c.fill();
     c.fillStyle = '#5b4126'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.fillText('きゅうけい', 40, 84);
   });
-  onWall('L', 19.1, 0.8, 1.3, 0.96, mat('#fff', { map: posterTex }));
+  onWall('L', 23.1, 0.8, 1.3, 0.96, mat('#fff', { map: posterTex }));
 
   /* ---------- 家具 ---------- */
   // 会議テーブル（画面に対して横長。2Dと同じ位置・向き）
@@ -237,17 +237,17 @@ export function mount(kit, host) {
   cake.position.set(W.MEET_C[0], 0, W.MEET_C[1]); scene.add(cake);
 
   // ソファとローテーブル（休憩室）
-  boxAt(0.1, 14.75, 0.35, 4.2, 0.68, '#2a8a80');
-  boxAt(0.35, 14.75, 0.85, 4.2, SOFA_SEAT, '#33a195');
-  boxAt(0.35, 14.75, 0.85, 0.22, 0.5, '#2a8a80');
-  boxAt(0.35, 18.73, 0.85, 0.22, 0.5, '#2a8a80');
-  boxAt(3.75, 16.4, 0.7, 0.9, 0.24, '#e9edf2');
+  boxAt(0.1, 18.75, 0.35, 4.2, 0.68, '#2a8a80');
+  boxAt(0.35, 18.75, 0.85, 4.2, SOFA_SEAT, '#33a195');
+  boxAt(0.35, 18.75, 0.85, 0.22, 0.5, '#2a8a80');
+  boxAt(0.35, 22.73, 0.85, 0.22, 0.5, '#2a8a80');
+  boxAt(3.75, 20.4, 0.7, 0.9, 0.24, '#e9edf2');
   // ウォーターサーバー
-  boxAt(3.9, 14.5, 0.55, 0.55, 0.7, '#f4f6f8');
+  boxAt(3.9, 18.5, 0.55, 0.55, 0.7, '#f4f6f8');
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 16), mat('#78bef0', { transparent: true, opacity: 0.85, roughness: 0.3 }));
-  bottle.position.set(4.175, 0.91, 14.775); scene.add(bottle);
+  bottle.position.set(4.175, 0.91, 18.775); scene.add(bottle);
   // 観葉植物
-  [[24.4, 10.5], [7.4, 0.5], [0.5, 13.25]].forEach(([x, z]) => {
+  W.PLANTS.forEach(([x, z]) => {
     boxAt(x - 0.22, z - 0.22, 0.44, 0.44, 0.32, '#c96f4a');
     [[0, 0.75, 0, 0.32], [-0.18, 0.55, 0.05, 0.24], [0.17, 0.58, -0.05, 0.24]].forEach(([dx, y, dz, r]) => {
       const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat('#4f9a4f', { flatShading: true }));
@@ -255,10 +255,10 @@ export function mount(kit, host) {
     });
   });
   // コピー機
-  boxAt(19.0, 8.25, 0.8, 0.8, 0.6, '#e9edf2');
-  boxAt(19.55, 8.95, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
+  boxAt(24.0, 8.25, 0.8, 0.8, 0.6, '#e9edf2');
+  boxAt(24.55, 8.95, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
   // 資料室の書類棚（トロフィー置き場）
-  boxAt(20.25, 4.25, 3.6, 0.7, 0.9, '#3a5688');
+  boxAt(25.25, 4.25, 3.6, 0.7, 0.9, '#3a5688');
   const trophies = new THREE.Group(); scene.add(trophies);
   let trophyN = -1;
   function setTrophies(n) {
@@ -269,14 +269,14 @@ export function mount(kit, host) {
       g.add(place(box(0.14, 0.05, 0.14, '#e8b923'), 0, 0.025, 0));
       g.add(place(box(0.04, 0.08, 0.04, '#e8b923'), 0, 0.09, 0));
       g.add(place(box(0.16, 0.12, 0.16, '#f2c94c'), 0, 0.19, 0));
-      g.position.set(20.5 + i * 0.28, 0.9, 4.6); trophies.add(g);
+      g.position.set(25.5 + i * 0.28, 0.9, 4.6); trophies.add(g);
     }
   }
   // 玄関のドア（右の端）
-  boxAt(24.9, 16.2, 0.12, 1.8, 2.35, '#2c4370');
-  boxAt(24.84, 16.35, 0.1, 1.5, 2.2, '#3a5688');
+  boxAt(29.9, 20.2, 0.12, 1.8, 2.35, '#2c4370');
+  boxAt(29.84, 20.35, 0.1, 1.5, 2.2, '#3a5688');
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat('#e8c35a', { metalness: 0.4, roughness: 0.4 }));
-  knob.position.set(24.78, 1.1, 16.6); scene.add(knob);
+  knob.position.set(29.78, 1.1, 20.6); scene.add(knob);
   // 季節の飾り（12月はクリスマスツリー）
   const xmas = new THREE.Group();
   [[0.75, 0.95, 0.55], [0.58, 0.8, 1.05], [0.4, 0.62, 1.5]].forEach(([r, h, y]) => {
@@ -289,7 +289,7 @@ export function mount(kit, host) {
   [['#e33', 0.3, 0.8, 0.45], ['#39f', -0.32, 0.95, 0.3], ['#fc3', 0.1, 1.25, 0.42], ['#e33', -0.2, 1.4, -0.25]].forEach(([c, x, y, z]) => {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(c)); b.position.set(x, y, z); xmas.add(b);
   });
-  xmas.position.set(18.0, 0, 1.0); scene.add(xmas);
+  xmas.position.set(22.8, 0, 1.0); scene.add(xmas);
 
   // 机と椅子（7人分）
   const desks = {};
