@@ -50,3 +50,6 @@ create policy "office_tasks: 名簿の人だけ削除" on public.office_tasks
 
 -- 共用アカウントを名簿に入れる（アカウントは Supabase の管理画面で作る。メールはここに書かない）
 -- insert into public.office_editors(user_id) values ('<共用アカウントの User UID>');
+
+-- タスクの変化をすぐ画面に届ける（Realtime）。2026-12-13 適用（migration: office_tasks_realtime）
+alter publication supabase_realtime add table public.office_tasks;

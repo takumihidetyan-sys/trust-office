@@ -112,10 +112,18 @@ button.check:hover{border-color:var(--teal)}
 .tform input,.tform select{font:inherit;font-size:14px;border:1.5px solid #cdd3e0;border-radius:8px;padding:5px 8px;background:#fff;color:#1f2a44;min-width:0}
 .tform input:focus,.tform select:focus{outline:2px solid var(--teal);outline-offset:0;border-color:var(--teal)}
 .tform input[type=email],.tform input[type=password]{flex:1 1 140px}
-.tform.add input:not([type]){flex:1 1 100%;order:-1}
+.tform.add input:not([type]){flex:1 1 100%}
 .tform.add select{flex:1 1 auto}
 .tform.add input[type=date]{flex:0 1 150px}
 .tmsg{list-style:none;font-size:13px;font-weight:700;color:#7a4208;padding:2px 0 6px}
+.tforms .tform{padding:2px 0 8px}
+.tforms:empty{display:none}
+.tmore{list-style:none;padding:6px 0 2px;text-align:center}
+.tlink{font:inherit;font-size:13px;font-weight:700;color:#3a5a9a;background:none;border:none;cursor:pointer;padding:2px 6px;border-radius:6px}
+.tlink:hover{background:#eef1f7}
+.task.pop{animation:taskpop 2.4s ease-out}
+@keyframes taskpop{0%{background:#fff1c2}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.task.pop{animation:none}}
 .chip{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#e2e7f2;color:#1f2a44;white-space:nowrap}
 .chip.doing{background:#ffe2b8;color:#7a4208}
 
@@ -148,3 +156,5 @@ button.check:hover{border-color:var(--teal)}
 @media (prefers-reduced-motion: reduce){
   .paper.flash,.card.flash{animation:none}
 }
+/* iPhone で入力欄を押したときに画面が拡大されないよう、スマホでは16px にする */
+@media (max-width:700px){.tform input,.tform select{font-size:16px}}
