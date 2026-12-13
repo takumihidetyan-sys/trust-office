@@ -78,7 +78,8 @@ const MEET_SPOTS = {
   claude: sd(11.3, -6), chappy: sd(11.3, -2), obsidian: sd(11.3, 2), gemini: sd(11.3, 6),
 };
 const meetSpot = c => MEET_SPOTS[c.id] || MEET_C;
-const WINDOWS = [['R', 1.4, 4.5], ['L', 12.4, 4.0]]; // 窓（壁・始まり・長さ）
+const WINDOWS = [['R', 0.7, 6.6], ['L', 9.0, 7.8]]; // 窓（壁・始まり・長さ）。v6 で大きくした
+const WIN_TOP = -92, WIN_H = 74;                      // 窓の上の端と高さ（壁の上での位置）
 const BREAK = [[2.2, 15.4], [2.2, 16.9], [2.2, 18.4]];
 const NAP = [1.15, 17.0];
 
@@ -88,14 +89,48 @@ for (const c of CAST) { const im = new Image(); im.src = `assets/sprites/${c.id}
 
 /* ---------- 状態 ---------- */
 const DEFAULT_LINES = {
-  morning: ['今日もAIがすごい！', '朝刊とどいたよ'],
-  post: ['投稿したよ！'],
-  idle: ['お茶でもどうぞ', 'いい調子', 'ふむふむ'],
-  lunch: ['いただきます'],
-  snack: ['おやつどうぞ'],
-  meeting: ['会議始めるぞ'],
-  night: ['もう少しだけ…'],
+  morning: ['朝刊、今日も未来が来てるよ', '刷りたての未来、貼っといたよ'],
+  post: ['届け、タイムラインの向こうへ', '投稿完了。あとは反応待ち'],
+  idle: ['いい流れ、来てる', 'ひと息ついたら、もうひと押し', 'ふむ、悪くない'],
+  lunch: ['いただきます。午後の燃料補給', 'お昼は大事な作業です'],
+  snack: ['あまいものタイム、開店です', '糖分は思考の味方'],
+  meeting: ['会議は短く、手は早く', '今日の作戦を確認しよう'],
+  night: ['あと1行だけ…のつもり', '夜は静かで、はかどる'],
 };
+// キャラごとの言い回し（個性が出るように）。state.json の lines と合わせて、ランダムに選ぶ
+const CHAR_LINES = {
+  rascalulu: {
+    morning: ['朝刊、今日も未来が来てるよ', '刷りたての未来、貼っといたよ', 'ニュースはあったかいうちにどうぞ', '世界はひと晩でまた進んだみたい'],
+    idle: ['お知らせ係、いつでも出動できるよ', '連絡、ぜんぶ拾っておいたよ', 'しっぽで風向きを読んでます'],
+    night: ['おやすみ前に、明日の朝刊が楽しみ', 'ソファが呼んでる…'],
+  },
+  minitaku: {
+    post: ['よし、投稿ボタンは任せて', 'この1枚で決めにいく', 'タイミングは今。押した！', '届け、タイムラインの向こうへ'],
+    idle: ['次の投稿、もう頭の中にある', '写真、あと1枚だけ選ばせて', '反応、こっそり見に行こう'],
+    lunch: ['いただきます。ネタはごはんの後で', 'お昼は迷わない。いつものやつ'],
+  },
+  chibishiba: {
+    meeting: ['会議は短く、手は早く', 'よし、今日の作戦を決めよう', '結論から聞こう'],
+    idle: ['いい仕事だ。次も頼む', 'その調子。数字はあとからついてくる', 'よし、任せた'],
+    lunch: ['腹が減っては判断ができぬ', '昼はしっかり食べる。代表命令だ'],
+  },
+  claude: {
+    idle: ['依頼書、受け取った。静かに燃えてる', 'コードは書いた。あとはテストが語る', 'バグは見つけた順に退治する', '設計図、頭の中でもう3回組んだ'],
+    night: ['夜のコードは、よく冴える', 'あと1行だけ…本当に1行だけ', '静かな夜は、はかどる'],
+  },
+  obsidian: {
+    idle: ['完了書、棚の特等席にしまった', '記録は未来の自分への手紙', '索引までつけておいたよ', '資料室は今日も整列中'],
+  },
+  chappy: {
+    snack: ['あまいものタイム、開店です', '糖分は思考の味方。どうぞ', '反対意見はおやつのあとで'],
+    idle: ['反対意見も用意してあるよ', '別の角度から見てみよう', '迷ったら、まず小さく試そう', '答えはひとつじゃないからね'],
+  },
+  gemini: {
+    idle: ['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '虫眼鏡、今日も絶好調'],
+  },
+};
+// 同じ出来事にはいつも同じ文を選ぶ（チャット欄を描き直しても文が変わらないように）
+function pickBy(seed, arr) { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return arr[h % arr.length]; }
 let state = { newspaper: { date: '', headlines: [] }, events: [], chat: [], status: {}, tasks: [], posts: [], routines: { daily: [], weekly: [], monthly: [] }, lines: {}, weather: {}, trophies: 0 };
 let stateLoaded = false;
 const localChat = [];
@@ -235,9 +270,12 @@ function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-function linesFor(kind) {
-  const L = state.lines && Array.isArray(state.lines[kind]) && state.lines[kind].filter(s => typeof s === 'string' && s.trim()).length ? state.lines[kind] : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
-  return L.filter(s => typeof s === 'string' && s.trim());
+function linesFor(kind, who) {
+  const own = (CHAR_LINES[who] || {})[kind] || [];
+  const fromState = state.lines && Array.isArray(state.lines[kind]) ? state.lines[kind].filter(s => typeof s === 'string' && s.trim()) : [];
+  const base = fromState.length ? fromState : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
+  // キャラの言い回しを多めに混ぜる（state.json の文も、ときどき出る）
+  return own.length ? [...own, ...own, ...base] : base;
 }
 
 /* ---------- イベント（state.json） ---------- */
@@ -263,32 +301,32 @@ async function borrow(ids, fn) {
 const WATER_SPOT = [4.7, 15.3];
 const ERRANDS = [
   { who: 'rascalulu', run: async a => {           // 玄関へ（ドアで消えて、戻るときに現れる）
-    say(a, 'ちょっと玄関見てくるね');
+    say(a, pick(['ちょっと玄関見てくるね', 'お知らせ、来てないか見てくる']));
     await walkTo(a, DOOR_IN); await walkTo(a, DOOR_OUT);
     await wait(3500);
-    await walkTo(a, DOOR_IN); say(a, 'ただいま'); await wait(700);
+    await walkTo(a, DOOR_IN); say(a, pick(['ただいま', '異常なし！'])); await wait(700);
   } },
   { who: 'obsidian', run: async a => {            // 資料室へ
-    say(a, '資料を取ってこよう');
-    await walkTo(a, ARCHIVE_SPOT); await wait(1500); hold(a, 'doc'); say(a, 'あった'); await wait(700);
+    say(a, pick(['資料を取ってこよう', 'あの記録、たしか3段目']));
+    await walkTo(a, ARCHIVE_SPOT); await wait(1500); hold(a, 'doc'); say(a, pick(['あった', '索引どおり、ここにあった'])); await wait(700);
   } },
   { who: 'minitaku', run: async a => {            // チャッピーの席へ相談
-    await walkTo(a, exitOf(BY.chappy)); say(a, 'ちょっと相談いい？'); await wait(1600);
-    if (present('chappy')) { say(A.chappy, 'いいよ、聞かせて'); await wait(2200); }
-    say(a, 'ありがとう！'); await wait(900);
+    await walkTo(a, exitOf(BY.chappy)); say(a, pick(['ちょっと相談いい？', 'この案、どう見える？'])); await wait(1600);
+    if (present('chappy')) { say(A.chappy, pick(['いいよ。反対意見も用意してある', '聞かせて。別の角度から見よう'])); await wait(2200); }
+    say(a, pick(['ありがとう！', 'よし、決めた'])); await wait(900);
   } },
   { who: 'claude', run: async a => {              // 休憩室で水を飲む
-    say(a, 'お水休憩'); await walkTo(a, WATER_SPOT); await wait(2600);
+    say(a, pick(['お水休憩。冷却も大事', 'ちょっと頭を冷やしてくる'])); await walkTo(a, WATER_SPOT); await wait(2600);
   } },
   { who: 'gemini', run: async a => {              // 資料室で調べもの
-    say(a, '資料を探そう'); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
+    say(a, pick(['資料を探そう', '虫眼鏡の出番だね'])); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
   } },
   { who: 'chappy', run: async a => {              // 掲示板を見に行く
-    await walkTo(a, BOARD_SPOT); say(a, '掲示板チェック'); await wait(2600);
+    await walkTo(a, BOARD_SPOT); say(a, pick(['掲示板チェック', '今日の朝刊、別の読み方もできるね'])); await wait(2600);
   } },
   { who: 'chibishiba', run: async a => {          // みんなの様子を見に
-    await walkTo(a, exitOf(BY.claude)); say(a, 'Claude、調子どう？'); await wait(1500);
-    if (present('claude')) { say(A.claude, '順調です'); await wait(1800); }
+    await walkTo(a, exitOf(BY.claude)); say(a, pick(['Claude、調子どう？', '進みはどうだ？'])); await wait(1500);
+    if (present('claude')) { say(A.claude, pick(['順調。静かに燃えてる', 'あと少しで山頂です'])); await wait(1800); }
   } },
 ];
 let errandIdx = 0, errandRunning = false, nextErrandAt = performance.now() + 15000;
@@ -325,44 +363,44 @@ async function playEvent(e) {
         await walkTo(A.rascalulu, BOARD_SPOT);
         hold(A.rascalulu, null);
         flashPaper(true);
-        say(A.rascalulu, pick(linesFor('morning')));
+        say(A.rascalulu, pick(linesFor('morning', 'rascalulu')));
         await wait(2500);
       });
       break;
     case 'post': {
       const m = A.minitaku;
       if (!present('minitaku')) { flashCard('routines'); break; }
-      say(m, label ? `${short(label, 12)}、投稿します！` : '投稿します！');
+      say(m, label ? `${short(label, 12)}、いくよ！` : pick(['よし、投稿ボタンは任せて', '押すよ。3、2、1…']));
       await wait(1600);
       popSign(exitOf(BY.minitaku), '✓ 投稿完了');
       flashCard('routines');
       hop(m); if (present('chibishiba')) hop(A.chibishiba);
-      say(m, pick(linesFor('post')));
+      say(m, pick(linesFor('post', 'minitaku')));
       await wait(900);
-      if (present('chibishiba')) say(A.chibishiba, 'ナイス！');
+      if (present('chibishiba')) say(A.chibishiba, pick(['いい仕事だ。次も頼む', 'ナイス。いい1本だ']));
       await wait(2000);
       break;
     }
     case 'moc':
       if (!present('obsidian') || !present('claude')) break;
       await borrow(['obsidian'], async () => {
-        say(A.obsidian, '依頼書を取ってくるね');
+        say(A.obsidian, pick(['依頼書、棚から出してくるね', '新しい依頼書が届いてる']));
         await walkTo(A.obsidian, ARCHIVE_SPOT);
         await wait(500);
         hold(A.obsidian, 'doc');
         await walkTo(A.obsidian, exitOf(BY.claude));
         hold(A.obsidian, null);
-        say(A.obsidian, '依頼書です');
+        say(A.obsidian, pick(['依頼書、お届けです', 'はい、ほやほやの依頼書']));
         await wait(1300);
         hush(A.obsidian); // 吹き出しが重ならないよう、Claude が話す前に消す
-        say(A.claude, label ? `「${short(label, 16)}」任せて` : '任せて');
+        say(A.claude, label ? `「${short(label, 14)}」受け取った。静かに燃えてる` : '依頼書、受け取った。静かに燃えてる');
         await wait(1800);
       });
       break;
     case 'dm':
       if (!present('rascalulu')) break;
       await borrow(['rascalulu'], async () => {
-        say(A.rascalulu, 'あ、だれか来た');
+        say(A.rascalulu, pick(['あ、だれか来た', 'ピンポン？見てくるね']));
         await walkTo(A.rascalulu, DOOR_IN);
         hold(A.rascalulu, 'letter');
         say(A.rascalulu, 'お手紙が来たよ');
@@ -371,20 +409,20 @@ async function playEvent(e) {
         hold(A.rascalulu, null);
         say(A.rascalulu, 'ミニたくにお手紙だよ');
         await wait(1300);
-        say(A.minitaku, 'ありがとう、あとで読むね'); hop(A.minitaku);
+        say(A.minitaku, pick(['ありがとう、あとでじっくり読む', 'おっ、うれしい。あとで読むね'])); hop(A.minitaku);
         await wait(1800);
       });
       break;
     case 'done':
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
-      say(A.claude, label ? `「${short(label, 16)}」完了！` : '完了！');
+      say(A.claude, label ? `「${short(label, 14)}」完了。次の山はどれ？` : pick(['完了。次の山はどれ？', '終わった。テストも静かだ']));
       await wait(1200);
-      say(A.rascalulu, 'おつかれさま！');
+      say(A.rascalulu, pick(['おつかれさま！', 'やったね、お知らせしとく！']));
       if (present('obsidian')) await borrow(['obsidian'], async () => {
         if (present('claude')) { await walkTo(A.obsidian, exitOf(BY.claude)); hold(A.obsidian, 'doc'); await wait(400); }
         await walkTo(A.obsidian, ARCHIVE_SPOT);
         hold(A.obsidian, null);
-        say(A.obsidian, '完了書をしまいました');
+        say(A.obsidian, pick(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ']));
         await wait(1800);
       });
       break;
@@ -397,21 +435,21 @@ async function playEvent(e) {
           say(A.minitaku, label ? `「${short(label, 12)}」どう思う？` : 'チャッピー、どう思う？');
           await wait(1800);
         }
-        say(A.chappy, 'うーん、反対意見も出すね'); hop(A.chappy);
+        say(A.chappy, pick(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', 'まず小さく試すのはどう？'])); hop(A.chappy);
         await wait(2200);
-        if (present('minitaku')) { say(A.minitaku, 'なるほど、ありがとう'); hold(A.minitaku, null); await wait(1600); }
+        if (present('minitaku')) { say(A.minitaku, pick(['なるほど、それでいこう', '視界が広がった。ありがとう'])); hold(A.minitaku, null); await wait(1600); }
       });
       break;
     case 'research':
       if (!present('gemini')) break;
       await borrow(['gemini'], async () => {
-        say(A.gemini, '調べてくる！');
+        say(A.gemini, pick(['調べてくる！虫眼鏡よし', '裏取りしてくるね']));
         await walkTo(A.gemini, ARCHIVE_SPOT);
         await wait(900);
         hold(A.gemini, 'doc');
         await walkTo(A.gemini, seatOf(BY.gemini));
         hold(A.gemini, null);
-        say(A.gemini, '調査まとめたよ');
+        say(A.gemini, pick(['調査完了。星3つ分の発見', '比べてみたら、面白い差が出た']));
         await wait(1600);
       });
       break;
@@ -423,16 +461,16 @@ async function playEvent(e) {
       popSign(exitOf(BY.minitaku), '↑ 伸びてる！', '#e8873a', 4000);
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
       await wait(900);
-      if (present('minitaku')) say(A.minitaku, 'やった！');
+      if (present('minitaku')) say(A.minitaku, pick(['やった！届いてる！', 'よし、狙いどおり']));
       await wait(800);
-      if (present('chibishiba')) say(A.chibishiba, 'いい感じ！');
+      if (present('chibishiba')) say(A.chibishiba, pick(['数字はあとからついてくる、だろ？', 'いい仕事だ']));
       await wait(2200);
       break;
     }
     case 'milestone': {
       const go = present('rascalulu');
       if (go) await borrow(['rascalulu'], async () => {
-        say(A.rascalulu, 'ケーキ取ってくる！');
+        say(A.rascalulu, pick(['ケーキ取ってくる！', 'お祝いの準備、行ってくる！']));
         await walkTo(A.rascalulu, DOOR_IN);
         hold(A.rascalulu, 'cake');
         await walkTo(A.rascalulu, CAKE_SPOT);
@@ -443,9 +481,9 @@ async function playEvent(e) {
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
       say(A.rascalulu, label ? `「${short(label, 12)}」おめでとう！` : 'ケーキだよ！');
       await wait(1200);
-      if (present('claude')) say(A.claude, 'おめでとう！');
+      if (present('claude')) say(A.claude, pick(['おめでとう。静かに、でも全力で', 'おめでとう！']));
       await wait(900);
-      if (present('minitaku')) say(A.minitaku, 'みんなでいただこう');
+      if (present('minitaku')) say(A.minitaku, pick(['みんなでいただこう', 'ケーキは写真を撮ってから！']));
       await wait(2200);
       break;
     }
@@ -462,16 +500,17 @@ const q = s => (s ? `「${s}」` : '');
 function chatFromEvent(e) {
   if (Array.isArray(e.chat)) return e.chat.map(x => ({ who: x.who, to: x.to, text: x.text }));
   const l = e.label ? String(e.label) : '';
+  const P = arr => pickBy(`${e.id || ''}|${e.at || ''}|${e.type}|${l}`, arr); // 同じ出来事にはいつも同じ文
   switch (e.type) {
-    case 'newspaper': return [{ who: 'rascalulu', text: `朝刊を貼りました${l ? '：' + l : ''}` }];
-    case 'post': return [{ who: 'minitaku', text: `投稿しました${l ? '：' + l : ''}` }, { who: 'chibishiba', text: 'ナイス！' }];
-    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}を届けました` }, { who: 'claude', text: '受け取りました。取りかかります。' }];
-    case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: 'お手紙が届いたよ（中身はここには出しません）' }];
-    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}が完了しました` }, { who: 'obsidian', text: '完了書を棚にしまいました' }];
-    case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}について相談したい` }, { who: 'chappy', text: '反対意見も含めて整理するね' }];
-    case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}をまとめました` }];
-    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }];
-    case 'milestone': return [{ who: 'rascalulu', text: `節目です！${l ? l + '。' : ''}ケーキを用意しました` }];
+    case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '刷りたての未来、掲示板に貼っといたよ', '朝刊とどいたよ。あったかいうちにどうぞ']) }];
+    case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる']) }];
+    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}、${P(['お届けです', 'ほやほやで届けたよ', '棚から出して渡したよ'])}` }, { who: 'claude', text: P(['依頼書、受け取った。静かに燃えてる', '受け取った。設計図はもう頭の中', '了解。山の登り方から考える']) }];
+    case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: P(['お手紙が届いたよ（中身はここには出しません）', 'ミニたく宛てにお手紙だよ（中身はないしょ）']) }];
+    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ'])}` }, { who: 'obsidian', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた']) }];
+    case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}、${P(['どう見える？', '相談したい', 'ちょっと意見ちょうだい'])}` }, { who: 'chappy', text: P(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', '迷ったら、まず小さく試そう']) }];
+    case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}、${P(['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た'])}` }];
+    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む']) }];
+    case 'milestone': return [{ who: 'rascalulu', text: `節目だよ！${l ? l + '。' : ''}ケーキを用意したよ` }, { who: 'claude', text: P(['おめでとう。静かに、でも全力で', 'おめでとう。ここまでの記録、Obsidianくんに頼もう']) }];
     default: return e.text ? [{ who: e.who || 'rascalulu', text: e.text }] : (l ? [{ who: e.who || 'rascalulu', text: l }] : []);
   }
 }
@@ -687,7 +726,7 @@ function renderRoutines() {
   ul.textContent = '';
   const R = routinesOverride || state.routines;
   const groups = [['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']];
-  if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); return; }
+  if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); renderCalendar(); return; }
   // いちばん近い1件
   let next = null;
   groups.forEach(([k]) => R[k].forEach(r => { const at = nextRoutineAt(k, r, t); if (at != null && (!next || at < next.at)) next = { r, at }; }));
@@ -709,7 +748,77 @@ function renderRoutines() {
       ul.appendChild(li);
     });
   });
+  renderCalendar();
 }
+/* ---------- カレンダー：月表示。今日を強調し、毎週・毎月のルーティンと投稿予定のある日に点を付ける ----------
+   日を押すと、その日のルーティンと投稿予定が下に出る（出すのはこの2つだけ） */
+let calYM = null, calSel = null, calKey = '';
+function itemsOn(y, mo, d) {
+  const wd = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+  const ymd = `${y}-${pad2(mo)}-${pad2(d)}`;
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const R = routinesOverride || state.routines;
+  const rt = [];
+  R.daily.forEach(r => rt.push({ kind: 'daily', r }));
+  R.weekly.filter(r => String(r.weekday).startsWith(WD[wd])).forEach(r => rt.push({ kind: 'weekly', r }));
+  R.monthly.filter(r => Math.min(r.day, last) === d).forEach(r => rt.push({ kind: 'monthly', r }));
+  const posts = state.posts.filter(p => (p.date ? p.date === ymd : String(p.weekday || '').startsWith(WD[wd])) && parseHM(p.time) != null);
+  return { rt, posts, wd, ymd, mo, d };
+}
+function renderCalendar(force) {
+  const box = $('cal'); if (!box) return;
+  const t = jst(nowMs());
+  if (!calYM) calYM = { y: t.y, mo: t.mo };
+  if (!calSel) calSel = t.ymd;
+  const key = JSON.stringify([t.ymd, calYM, calSel, routinesOverride || state.routines, state.posts]);
+  if (!force && key === calKey) return;
+  calKey = key;
+  const { y, mo } = calYM;
+  $('calMonth').textContent = `${y}年${mo}月`;
+  box.textContent = '';
+  ['月', '火', '水', '木', '金', '土', '日'].forEach((w, i) => box.appendChild(el('span', 'cal-wd' + (i === 5 ? ' sat' : i === 6 ? ' sun' : ''), w)));
+  const lead = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  for (let i = 0; i < lead; i++) box.appendChild(el('span', 'cal-pad'));
+  for (let d = 1; d <= days; d++) {
+    const it = itemsOn(y, mo, d);
+    const hasRt = it.rt.some(x => x.kind !== 'daily'), hasPost = it.posts.length > 0;
+    const b = el('button', 'cal-d' + (it.ymd === t.ymd ? ' today' : '') + (it.ymd === calSel ? ' sel' : '') + (it.wd === 6 ? ' sat' : it.wd === 0 ? ' sun' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(it.ymd === calSel));
+    b.setAttribute('aria-label', `${mo}月${d}日（${WD[it.wd]}）${it.ymd === t.ymd ? '今日' : ''}${hasRt ? '・ルーティンあり' : ''}${hasPost ? '・投稿予定あり' : ''}`);
+    b.appendChild(el('span', 'cal-n', String(d)));
+    const dots = el('span', 'cal-dots');
+    if (hasRt) dots.appendChild(el('i', 'd-rt'));
+    if (hasPost) dots.appendChild(el('i', 'd-post'));
+    b.appendChild(dots);
+    b.onclick = () => { calSel = it.ymd; renderCalendar(); };
+    box.appendChild(b);
+  }
+  // 選んだ日の予定
+  const [sy, sm, sdd] = calSel.split('-').map(Number);
+  const it = itemsOn(sy, sm, sdd);
+  const tm = jst(nowMs() + 864e5).ymd;
+  const det = $('calDay'); det.textContent = '';
+  det.appendChild(el('div', 'cal-day-head', `${calSel === t.ymd ? '今日 ' : calSel === tm ? '明日 ' : ''}${sm}/${sdd}（${WD[it.wd]}）`));
+  const rows = [
+    ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
+    ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: r.text, cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
+  ].sort((a, b) => a.m - b.m);
+  const ul = el('ul', 'cal-list');
+  if (!rows.length) ul.appendChild(el('li', 'empty', '予定はありません'));
+  rows.forEach(r => { const li = el('li', r.cls); li.appendChild(el('span', 'cal-when', r.when)); li.appendChild(el('span', 'cal-what', r.text)); ul.appendChild(li); });
+  det.appendChild(ul);
+}
+function calMove(step) {
+  const t = jst(nowMs());
+  if (!calYM) calYM = { y: t.y, mo: t.mo };
+  if (step === 0) { calYM = { y: t.y, mo: t.mo }; calSel = t.ymd; }
+  else { let mo = calYM.mo + step, y = calYM.y; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } calYM = { y, mo }; }
+  renderCalendar(true);
+}
+if ($('calPrev')) { $('calPrev').onclick = () => calMove(-1); $('calNext').onclick = () => calMove(1); $('calToday').onclick = () => calMove(0); }
+
 function todaysPosts(t) {
   return state.posts.filter(p => {
     if (p.date) return p.date === t.ymd;
@@ -788,26 +897,26 @@ function zoneOf(gx, gy) {
   if (gx >= 20 && gy >= 14.4) return 'entrance';
   return 'office';
 }
-const FLOOR = {
-  office: ['#ead2a6', '#e4c999'], meet: ['#cbdbe8', '#c2d3e2'], break: ['#d3e6c3', '#c9ddb8'],
-  archive: ['#e0d6ee', '#d7cbe7'], entrance: ['#dcd8d0', '#d0cbc2'],
+const FLOOR = { // v6：濃紺の床。部屋ごとに少しだけ色を変える
+  office: ['#1d2944', '#212e4b'], meet: ['#183247', '#1b374d'], break: ['#18363a', '#1b3c40'],
+  archive: ['#272446', '#2b284d'], entrance: ['#242a38', '#282f3e'],
 };
 
 function drawBackground(t) {
   const c = bgc;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, bg.width, bg.height);
   base(c);
-  c.fillStyle = '#efe4cf'; c.fillRect(0, 0, SW, SH);
+  c.fillStyle = '#0f1a30'; c.fillRect(0, 0, SW, SH);
   // 床
   for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
     const z = zoneOf(gx + 0.5, gy + 0.5);
     poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FLOOR[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
-  poly(c, [iso(8.75, 3.5), iso(19.25, 3.5), iso(19.25, 18), iso(8.75, 18)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
-  poly(c, [iso(9.25, 4), iso(18.75, 4), iso(18.75, 17.5), iso(9.25, 17.5)], null, 'rgba(170,110,60,.25)', 1);
+  poly(c, [iso(8.75, 3.5), iso(19.25, 3.5), iso(19.25, 18), iso(8.75, 18)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
+  poly(c, [iso(9.25, 4), iso(18.75, 4), iso(18.75, 17.5), iso(9.25, 17.5)], null, 'rgba(44,201,181,.18)', 1);
   // 部屋の境目（点線）
-  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(140,100,60,.45)'; c.lineWidth = 1.5;
+  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(125,200,225,.28)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
   seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);           // 会議室
   seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);              // 休憩室
@@ -816,19 +925,23 @@ function drawBackground(t) {
   c.restore();
   // 壁
   const L0 = iso(0, 0), L1 = iso(0, GY), R1 = iso(GX, 0);
-  poly(c, [L0, L1, up(L1, WALL), up(L0, WALL)], '#eadcc2', 'rgba(120,90,60,.5)');
-  poly(c, [L0, R1, up(R1, WALL), up(L0, WALL)], '#f4e8d2', 'rgba(120,90,60,.5)');
-  poly(c, [L0, L1, up(L1, 7), up(L0, 7)], '#c9a77c');
-  poly(c, [L0, R1, up(R1, 7), up(L0, 7)], '#d6b48a');
-  poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], '#b98d5e');
+  poly(c, [L0, L1, up(L1, WALL), up(L0, WALL)], '#16213a', 'rgba(125,200,225,.22)');
+  poly(c, [L0, R1, up(R1, WALL), up(L0, WALL)], '#1a2643', 'rgba(125,200,225,.22)');
+  poly(c, [L0, L1, up(L1, 7), up(L0, 7)], '#22345a');
+  poly(c, [L0, R1, up(R1, 7), up(L0, 7)], '#273b63');
+  poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], '#2c4370');
+  // 壁の下のふちに、うすいティールの線
+  c.strokeStyle = 'rgba(44,201,181,.35)'; c.lineWidth = 1;
+  c.beginPath(); const e0 = up(L1, 7), e1 = up(L0, 7), e2 = up(R1, 7); c.moveTo(e0.x, e0.y); c.lineTo(e1.x, e1.y); c.lineTo(e2.x, e2.y); c.stroke();
 
   // 窓（奥右の壁：会議室の上／奥左の壁：オフィスの横）
   WINDOWS.forEach(([side, t0, len]) => drawWindow(c, side, t0, len, t));
   // 掲示板（朝刊を貼る場所）
   onWall(c, 'R', 7.75, w => {
     const W = wallLen(5.2);
-    w.fillStyle = '#c99a62'; w.fillRect(0, -88, W, 58);
-    w.fillStyle = '#d9b47f'; w.fillRect(3, -85, W - 6, 52);
+    w.fillStyle = '#2c4370'; w.fillRect(0, -88, W, 58);
+    w.fillStyle = '#22355a'; w.fillRect(2, -86, W - 4, 54);
+    w.strokeStyle = 'rgba(44,201,181,.5)'; w.lineWidth = 1; w.strokeRect(2.5, -85.5, W - 5, 53);
     const hasToday = (state.newspaper || {}).date === t.ymd && t.min >= hm(8, 1);
     w.fillStyle = '#fffdf4'; w.fillRect(10, -80, 52, 42);
     w.fillStyle = '#24304f'; w.font = 'bold 9px sans-serif'; w.fillText('朝刊', 14, -70);
@@ -838,11 +951,11 @@ function drawBackground(t) {
     w.fillStyle = '#fff6d6'; w.fillRect(70, -78, 26, 22); w.fillStyle = '#e9f3ff'; w.fillRect(102, -74, 22, 26);
     w.fillStyle = '#5a8'; w.beginPath(); w.arc(83, -78, 2, 0, 7); w.fill();
     w.fillStyle = '#58a'; w.beginPath(); w.arc(113, -74, 2, 0, 7); w.fill();
-    w.fillStyle = '#5b4126'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
+    w.fillStyle = '#8eeee0'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
   });
   // 時計
   onWall(c, 'R', 15.75, w => {
-    w.fillStyle = '#fff'; w.strokeStyle = '#5b4126'; w.lineWidth = 2;
+    w.fillStyle = '#f4f7fb'; w.strokeStyle = '#2cc9b5'; w.lineWidth = 2;
     w.beginPath(); w.arc(12, -64, 10, 0, 7); w.fill(); w.stroke();
     const a1 = (t.h % 12 + t.mi / 60) / 12 * Math.PI * 2, a2 = t.mi / 60 * Math.PI * 2;
     w.strokeStyle = '#24304f'; w.lineWidth = 1.6;
@@ -860,7 +973,7 @@ function drawBackground(t) {
     const W = wallLen(5.0);
     for (let row = 0; row < 3; row++) {
       const y = -86 + row * 24;
-      w.fillStyle = '#8a5a33'; w.fillRect(0, y + 18, W, 4);
+      w.fillStyle = '#3a5688'; w.fillRect(0, y + 18, W, 4);
       let x = 3; let k = row * 7;
       while (x < W - 6) { const bw = 5 + (k * 7) % 5; w.fillStyle = ['#7b4a8f', '#c96f4a', '#4a7b8f', '#d9b44a', '#5f8f4a', '#8f4a5f'][k % 6]; w.fillRect(x, y + 4 + (k % 3), bw, 14 - (k % 3)); x += bw + 1; k++; }
     }
@@ -876,9 +989,9 @@ function label(c, text, p) {
   const fs = Math.max(12, 11.5 / scale);
   c.font = `bold ${fs}px sans-serif`;
   const w = c.measureText(text).width + 14;
-  c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = 'rgba(122,85,48,.45)'; c.lineWidth = 1;
+  c.fillStyle = 'rgba(9,16,31,.85)'; c.strokeStyle = 'rgba(44,201,181,.55)'; c.lineWidth = 1;
   roundRect(c, p.x - w / 2, p.y - fs * 0.8, w, fs * 1.55, 7); c.fill(); c.stroke();
-  c.fillStyle = '#4a2f16'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#cfeff0'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(text, p.x, p.y - fs * 0.05);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
@@ -896,54 +1009,75 @@ function skyColors(t) {
   if (wk === 'rain' || wk === 'cloudy' || wk === 'snow') return ['#a9b6c4', '#d5dde5'];
   return ['#8fd0f2', '#dff3fc'];
 }
+// 窓の外の景色を描く（2Dの窓と3Dの窓で同じ絵を使う）。(x, y) から幅 W・高さ H の範囲
+// 昼は青空とビル、夕方は夕焼け、夜は福岡の夜景（ビルの明かり・タワー・ドーム）
+const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+function drawView(w, x, y, W, H, t) {
+  const u = H / 74;
+  const night = isNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0);
+  const dusk = !night && (isDusk(t) || t.min < hm(7, 30));
+  const wk = weatherKey(), gloomy = wk === 'rain' || wk === 'cloudy' || wk === 'snow';
+  w.save(); w.beginPath(); w.rect(x, y, W, H); w.clip();
+  const [s1, s2] = night ? ['#060b1c', '#1a2650'] : skyColors(t);
+  const g = w.createLinearGradient(0, y, 0, y + H); g.addColorStop(0, s1); g.addColorStop(1, s2);
+  w.fillStyle = g; w.fillRect(x, y, W, H);
+  if (night) {
+    w.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < Math.max(8, W / (9 * u)); i++) w.fillRect(x + hash01(i) * W, y + hash01(i + 50) * H * 0.45, 1.2 * u, 1.2 * u);
+    if (!gloomy) {
+      w.fillStyle = '#f5e9b8'; w.beginPath(); w.arc(x + W * 0.82, y + 14 * u, 7 * u, 0, 7); w.fill();
+      w.fillStyle = s1; w.beginPath(); w.arc(x + W * 0.82 + 3 * u, y + 12 * u, 6 * u, 0, 7); w.fill();
+    }
+  } else if (!gloomy) {
+    w.fillStyle = dusk ? '#ffb070' : '#ffe27a'; w.beginPath(); w.arc(x + W * 0.82, y + 14 * u, 7 * u, 0, 7); w.fill();
+  }
+  if (gloomy || (!night && t.mo >= 6 && t.mo <= 8)) {
+    w.fillStyle = night ? 'rgba(120,130,160,.45)' : 'rgba(255,255,255,.8)';
+    [[0.25, 12, 7], [0.33, 10, 9], [0.44, 13, 6], [0.66, 11, 8], [0.75, 13, 6]].forEach(([fx, dy, r]) => { w.beginPath(); w.arc(x + W * fx, y + dy * u, r * u, 0, 7); w.fill(); });
+  }
+  // 街（奥のビル → 手前のビル）
+  const base = y + H;
+  const bodyFar = night ? '#121b33' : dusk ? '#6e6a8f' : '#9fb3cc';
+  const bodyNear = night ? '#0c1428' : dusk ? '#4f4c70' : '#8197b4';
+  // ドーム（球場の屋根）
+  w.fillStyle = bodyFar; w.beginPath(); w.ellipse(x + W * 0.2, base - 10 * u, 16 * u, 10 * u, 0, Math.PI, 0); w.fill();
+  [[bodyFar, 0.55, 26, 0], [bodyNear, 1, 20, 1]].forEach(([col, hk, maxH, layer]) => {
+    let bx = x - 4 * u, i = layer * 100;
+    while (bx < x + W) {
+      const bw = (9 + hash01(i) * 12) * u, bh = (14 + hash01(i + 7) * maxH) * u * (layer ? 0.75 : 1);
+      w.fillStyle = col; w.fillRect(bx, base - bh, bw, bh);
+      if (night) { // ビルの明かり
+        for (let wy = base - bh + 3 * u; wy < base - 2 * u; wy += 4 * u) for (let wx = bx + 2 * u; wx < bx + bw - 2 * u; wx += 3.2 * u) {
+          if (hash01(i * 13 + wx * 0.7 + wy * 1.3) < (layer ? 0.38 : 0.28)) { w.fillStyle = hash01(wx + wy) < 0.2 ? '#9fe8ff' : '#ffd98a'; w.fillRect(wx, wy, 1.4 * u, 1.6 * u); }
+        }
+      }
+      bx += bw + 1.5 * u; i++;
+    }
+  });
+  // タワー（細長い三角の塔）
+  const tx = x + W * 0.62, th = 60 * u;
+  w.fillStyle = night ? '#16223f' : dusk ? '#5b587e' : '#8aa1c0';
+  w.beginPath(); w.moveTo(tx - 4 * u, base); w.lineTo(tx + 4 * u, base); w.lineTo(tx + 1 * u, base - th); w.lineTo(tx - 1 * u, base - th); w.closePath(); w.fill();
+  if (night) {
+    const tg = w.createLinearGradient(0, base - th, 0, base); tg.addColorStop(0, 'rgba(44,201,181,.95)'); tg.addColorStop(1, 'rgba(110,140,255,.25)');
+    w.strokeStyle = tg; w.lineWidth = 1.2 * u;
+    w.beginPath(); w.moveTo(tx - 3.6 * u, base); w.lineTo(tx - 0.8 * u, base - th); w.moveTo(tx + 3.6 * u, base); w.lineTo(tx + 0.8 * u, base - th); w.stroke();
+    w.fillStyle = '#ff6b6b'; w.fillRect(tx - 0.8 * u, base - th - 3 * u, 1.6 * u, 1.6 * u);
+  }
+  if (night) { const hz = w.createLinearGradient(0, base - 16 * u, 0, base); hz.addColorStop(0, 'rgba(44,201,181,0)'); hz.addColorStop(1, 'rgba(44,201,181,.18)'); w.fillStyle = hz; w.fillRect(x, base - 16 * u, W, 16 * u); }
+  w.restore();
+}
 function drawWindow(c, side, t0, len, t) {
   onWall(c, side, t0, w => {
-    const W = wallLen(len), top = -84, H = 50;
-    w.save();
-    w.beginPath(); w.rect(0, top, W, H); w.clip();
-    const [s1, s2] = skyColors(t);
-    const g = w.createLinearGradient(0, top, 0, top + H); g.addColorStop(0, s1); g.addColorStop(1, s2);
-    w.fillStyle = g; w.fillRect(0, top, W, H);
-    const night = isNight(t) || t.min >= hm(18, 30);
-    const season = seasonOf(t), wk = weatherKey();
-    if (night) {
-      w.fillStyle = '#f5e9b8'; w.beginPath(); w.arc(W * 0.75, top + 14, 7, 0, 7); w.fill();
-      w.fillStyle = s1; w.beginPath(); w.arc(W * 0.75 + 3, top + 12, 6, 0, 7); w.fill();
-      w.fillStyle = '#fff';
-      for (let i = 0; i < 9; i++) w.fillRect((i * 37) % W, top + 4 + (i * 13) % 26, 1.5, 1.5);
-    } else if (wk !== 'rain' && wk !== 'cloudy' && wk !== 'snow') {
-      w.fillStyle = '#ffd95a'; w.beginPath(); w.arc(W * 0.8, top + 13, 7, 0, 7); w.fill();
-    }
-    // 季節の景色
-    const groundY = top + H - 8;
-    w.fillStyle = season === 'winter' ? '#eef3f7' : season === 'autumn' ? '#c9b37a' : '#9cc982';
-    if (night) w.fillStyle = '#26324f';
-    w.fillRect(0, groundY, W, 8);
-    const tx = W * 0.28;
-    w.fillStyle = night ? '#1a2238' : '#7a5232'; w.fillRect(tx - 2, groundY - 16, 4, 16);
-    const crown = { spring: '#f4b6c8', summer: '#4f9a4f', autumn: '#d9622b', winter: null }[season];
-    if (crown) {
-      w.fillStyle = night ? '#2c3a5e' : crown;
-      [[0, -22, 10], [-8, -16, 8], [8, -16, 8]].forEach(([dx, dy, r]) => { w.beginPath(); w.arc(tx + dx, groundY + dy, r, 0, 7); w.fill(); });
-    } else {
-      w.strokeStyle = night ? '#2c3a5e' : '#7a5232'; w.lineWidth = 1.5;
-      [[-7, -24], [7, -24], [0, -28]].forEach(([dx, dy]) => { w.beginPath(); w.moveTo(tx, groundY - 14); w.lineTo(tx + dx, groundY + dy); w.stroke(); });
-      w.fillStyle = '#fff'; w.fillRect(tx - 9, groundY - 25, 6, 2); w.fillRect(tx + 4, groundY - 25, 6, 2);
-    }
-    if (season === 'summer' && !night && wk !== 'rain') {
-      w.fillStyle = '#fff';
-      [[0.55, 18, 9], [0.63, 14, 11], [0.71, 19, 8]].forEach(([fx, dy, r]) => { w.beginPath(); w.arc(W * fx, top + H - dy - 6, r, 0, 7); w.fill(); });
-    }
-    if (wk === 'cloudy' || wk === 'rain' || wk === 'snow') {
-      w.fillStyle = night ? 'rgba(120,130,160,.6)' : 'rgba(255,255,255,.85)';
-      [[0.3, 10, 7], [0.4, 8, 9], [0.52, 11, 6], [0.7, 9, 8], [0.8, 11, 6]].forEach(([fx, dy, r]) => { w.beginPath(); w.arc(W * fx, top + dy, r, 0, 7); w.fill(); });
-    }
-    w.restore();
-    // 枠
-    w.strokeStyle = '#fff'; w.lineWidth = 3; w.strokeRect(0, top, W, H);
-    w.lineWidth = 2; w.beginPath(); w.moveTo(W / 2, top); w.lineTo(W / 2, top + H); w.stroke();
-    w.strokeStyle = '#b98d5e'; w.lineWidth = 1; w.strokeRect(-1.5, top - 1.5, W + 3, H + 3);
-    w.fillStyle = '#b98d5e'; w.fillRect(-4, top + H + 1, W + 8, 4);
+    const W = wallLen(len), top = WIN_TOP, H = WIN_H;
+    drawView(w, 0, top, W, H, t);
+    // 窓わく（細い白わく・3枚の窓）
+    w.strokeStyle = '#e9f1fb'; w.lineWidth = 3; w.strokeRect(0, top, W, H);
+    w.lineWidth = 1.5; w.beginPath();
+    for (let k = 1; k < 3; k++) { w.moveTo(W * k / 3, top); w.lineTo(W * k / 3, top + H); }
+    w.stroke();
+    w.strokeStyle = 'rgba(44,201,181,.6)'; w.lineWidth = 1; w.strokeRect(-1.5, top - 1.5, W + 3, H + 3);
+    w.fillStyle = '#3a5688'; w.fillRect(-4, top + H + 1, W + 8, 4);
   });
 }
 // 雨・雪（窓の中だけ、毎フレーム）
@@ -952,7 +1086,7 @@ function drawWeatherFx(now) {
   if (wk !== 'rain' && wk !== 'snow') return;
   const tt = now / 1000;
   WINDOWS.forEach(([side, t0, len]) => onWall(ctx, side, t0, w => {
-    const W = wallLen(len), top = -84, H = 50;
+    const W = wallLen(len), top = WIN_TOP, H = WIN_H;
     w.save(); w.beginPath(); w.rect(0, top, W, H); w.clip();
     if (wk === 'rain') {
       w.strokeStyle = 'rgba(80,110,160,.7)'; w.lineWidth = 1;
@@ -1137,10 +1271,10 @@ function plates(now) {
     const here = isSeated(a) || (a.visible && dist([a.x, a.y], seatOf(a.c)) < 0.15);
     ctx.save();
     ctx.globalAlpha = here || hov ? 1 : 0.55; // 席を離れている間は少し薄く
-    ctx.fillStyle = hov ? '#e8873a' : 'rgba(24,32,56,.94)';
-    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = hov ? '#2cc9b5' : 'rgba(9,16,31,.92)';
+    ctx.strokeStyle = hov ? '#8eeee0' : 'rgba(44,201,181,.75)'; ctx.lineWidth = 1.5;
     roundRect(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = hov ? '#062320' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
     ctx.restore();
     a.plateHit = { x0: x, x1: x + w, y0: y, y1: y + h };
@@ -1177,7 +1311,7 @@ function staticDrawables(t) {
   const list = [];
   // 会議テーブル
   list.push({ depth: MEET_C[0] + MEET_C[1], draw: () => {
-    prismSD(ctx, MEET_S - 1.3, MEET_S + 1.3, -4.9, 4.9, 15, '#a8743f', '#7a5028');
+    prismSD(ctx, MEET_S - 1.3, MEET_S + 1.3, -4.9, 4.9, 15, '#e9edf2', '#9aa6b8');
     if (performance.now() < effects.cakeUntil || state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
       const p = iso(MEET_C[0], MEET_C[1]);
       ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 9, p.y - 26, 18, 10); ctx.fillStyle = '#f39ab0'; ctx.fillRect(p.x - 9, p.y - 28, 18, 4);
@@ -1186,10 +1320,10 @@ function staticDrawables(t) {
   } });
   // ソファとローテーブル（休憩室）
   list.push({ depth: 0.6 + 16.8, draw: () => {
-    box(ctx, 0.1, 14.75, 0.35, 4.2, 26, '#7ba05b', '#5f8a45', '#527a3b');
-    box(ctx, 0.35, 14.75, 0.85, 4.2, 12, '#8fb86b', '#6f9a50', '#628c46');
+    box(ctx, 0.1, 14.75, 0.35, 4.2, 26, '#2a8a80', '#1f6f68', '#1a625c');
+    box(ctx, 0.35, 14.75, 0.85, 4.2, 12, '#33a195', '#26817a', '#21736d');
   } });
-  list.push({ depth: 4.1 + 16.85, draw: () => box(ctx, 3.75, 16.4, 0.7, 0.9, 9, '#c9a77c', '#a8865a', '#987650') });
+  list.push({ depth: 4.1 + 16.85, draw: () => box(ctx, 3.75, 16.4, 0.7, 0.9, 9, '#e9edf2', '#b9c2cf', '#a7b1c0') });
   // 観葉植物
   [[24.4, 10.5], [7.4, 0.5], [0.5, 13.25]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     box(ctx, x - 0.2, y - 0.2, 0.4, 0.4, 10, '#c96f4a', '#a8573a', '#984a30');
@@ -1208,20 +1342,20 @@ function staticDrawables(t) {
   } });
   // 資料室の書類棚（トロフィー置き場）
   list.push({ depth: 22.0 + 4.6, draw: () => {
-    box(ctx, 20.25, 4.25, 3.6, 0.7, 34, '#b98d5e', '#9a7048', '#8a6038');
+    box(ctx, 20.25, 4.25, 3.6, 0.7, 34, '#3a5688', '#2c4370', '#263a62');
     const n = Math.min(state.trophies || 0, 12);
     for (let i = 0; i < n; i++) {
       const p = iso(20.5 + i * 0.28, 4.6);
       ctx.fillStyle = '#e8b923'; ctx.fillRect(p.x - 3, p.y - 34 - 10, 6, 6); ctx.fillRect(p.x - 1, p.y - 34 - 4, 2, 3); ctx.fillRect(p.x - 3, p.y - 34 - 2, 6, 2);
     }
-    if ((state.trophies || 0) > 12) { const p = iso(23.7, 4.6); ctx.fillStyle = '#5b4126'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
+    if ((state.trophies || 0) > 12) { const p = iso(23.7, 4.6); ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
   } });
   // 玄関のドアと玄関マット
-  list.push({ depth: 24 + 17.1 - 0.5, draw: () => poly(ctx, [iso(23.3, 16.3), iso(24.8, 16.3), iso(24.8, 17.9), iso(23.3, 17.9)], '#b5835a') });
+  list.push({ depth: 24 + 17.1 - 0.5, draw: () => poly(ctx, [iso(23.3, 16.3), iso(24.8, 16.3), iso(24.8, 17.9), iso(23.3, 17.9)], '#1f6f68', 'rgba(44,201,181,.5)') });
   list.push({ depth: 25 + 17.1 + 0.6, draw: () => {
     const a = iso(25, 16.2), b = iso(25, 18.0);
-    poly(ctx, [a, b, up(b, 66), up(a, 66)], '#8a5a33', '#5b3a1e', 1.5);
-    poly(ctx, [iso(25, 16.4), iso(25, 17.8), up(iso(25, 17.8), 60), up(iso(25, 16.4), 60)], '#a8743f');
+    poly(ctx, [a, b, up(b, 66), up(a, 66)], '#2c4370', '#16213a', 1.5);
+    poly(ctx, [iso(25, 16.4), iso(25, 17.8), up(iso(25, 17.8), 60), up(iso(25, 16.4), 60)], '#3a5688');
     const k = iso(25, 16.65); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
   } });
   const deco = decorOf(t), wk = weatherKey();
@@ -1268,7 +1402,7 @@ function actorDrawable(a, now) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
     if (!seated) { ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill(); }
-    if (a === hovered) { ctx.strokeStyle = '#e8873a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.42, 7, 0, 0, 7); ctx.stroke(); }
+    if (a === hovered) { ctx.strokeStyle = '#2cc9b5'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.42, 7, 0, 0, 7); ctx.stroke(); }
     ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(p.x), Math.round(p.y + dy));
     if (a.pose === 'nap' && !moving) { ctx.rotate(-Math.PI / 2 * 0.9); ctx.translate(h * 0.15, w * 0.2); }
@@ -1368,11 +1502,11 @@ function drawConfetti(dt) {
 const shade = document.createElement('canvas');
 const shc = shade.getContext('2d');
 function drawShade(t) {
-  let alpha = 0, col = '12,18,45';
-  if (isNight(t)) alpha = 0.58;
-  else if (t.min >= hm(18, 30)) alpha = 0.22;
-  else if (isDusk(t)) { alpha = 0.12; col = '230,120,40'; }
-  else if (t.min < hm(7, 0)) alpha = 0.3;
+  let alpha = 0, col = '4,8,20';
+  if (isNight(t)) alpha = 0.26;
+  else if (t.min >= hm(18, 30)) alpha = 0.16;
+  else if (isDusk(t)) { alpha = 0.1; col = '230,120,40'; }
+  else if (t.min < hm(7, 0)) alpha = 0.22;
   if (!alpha) return;
   if (shade.width !== canvas.width || shade.height !== canvas.height) { shade.width = canvas.width; shade.height = canvas.height; }
   shc.setTransform(1, 0, 0, 1, 0, 0); shc.clearRect(0, 0, shade.width, shade.height);
@@ -1433,22 +1567,22 @@ function tick(t, initial) {
   if (cur === lastTickMin) return;
   const prev = lastTickMin; lastTickMin = cur;
   const crossed = m => (prev < cur ? (m > prev && m <= cur) : (m > prev || m <= cur));
-  if (crossed(hm(7, 55))) say(A.minitaku, 'おはよう！');
+  if (crossed(hm(7, 55))) say(A.minitaku, pick(['おはよう！今日も押していこう', 'おはよう。ネタはもう温めてある']));
   if (crossed(hm(7, 57))) { say(A.chibishiba, `${greetingOf(t)}！`); }
-  if (crossed(hm(8, 0))) say(A.rascalulu, '朝刊取ってくる！');
-  if (crossed(hm(8, 1))) { flashPaper(true); say(A.rascalulu, pick(linesFor('morning'))); }
-  if (crossed(hm(9, 0))) say(A.claude, 'お仕事開始！');
-  if (crossed(hm(10, 0))) say(A.chibishiba, pick(linesFor('meeting')));
-  if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch'))); say(A.rascalulu, 'お昼寝する…'); }
-  if (crossed(hm(15, 0))) say(A.chappy, pick(linesFor('snack')));
-  if (crossed(hm(18, 0))) say(A.obsidian, '今日の記録をしまうね');
-  if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night'))); say(A.rascalulu, 'おやすみ…'); }
-  if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, '忘れ物しちゃった…');
+  if (crossed(hm(8, 0))) say(A.rascalulu, pick(['朝刊取ってくる！', '未来を受け取りに行ってくる！']));
+  if (crossed(hm(8, 1))) { flashPaper(true); say(A.rascalulu, pick(linesFor('morning', 'rascalulu'))); }
+  if (crossed(hm(9, 0))) say(A.claude, pick(['お仕事開始。静かに燃えてる', 'さて、今日の山を登ろう']));
+  if (crossed(hm(10, 0))) say(A.chibishiba, pick(linesFor('meeting', 'chibishiba')));
+  if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch', 'minitaku'))); say(A.rascalulu, pick(['お昼寝する…しっぽ枕で', '充電タイム…zzz'])); }
+  if (crossed(hm(15, 0))) say(A.chappy, pick(linesFor('snack', 'chappy')));
+  if (crossed(hm(18, 0))) say(A.obsidian, pick(['今日の記録、棚にしまうね', '今日のぶん、索引つけて保管']));
+  if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night', 'claude'))); say(A.rascalulu, pick(['おやすみ…明日の朝刊が待ってる', 'ソファに沈みます…'])); }
+  if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, pick(['忘れ物しちゃった…しっぽだけ先に帰ってた', 'あっ、忘れ物…']));
   if (crossed(hm(0, 0))) { bgKey = ''; }
   for (const { p, m } of todaysPosts(t)) {
     if (crossed(m) && present('minitaku')) {
-      say(A.minitaku, pick(linesFor('post'))); hop(A.minitaku); hop(A.chibishiba);
-      addLocalChat('minitaku', `投稿の時間です：${[p.account, p.format].filter(Boolean).join(' ')}`);
+      say(A.minitaku, pick(linesFor('post', 'minitaku'))); hop(A.minitaku); hop(A.chibishiba);
+      addLocalChat('minitaku', `${[p.account, p.format].filter(Boolean).join(' ')}、投稿の時間。ボタンは任せて`);
     }
   }
   // ルーティンの時刻になったら、ラスカるる（るる）がひとこと言い、ルーティン欄が光る
@@ -1463,13 +1597,7 @@ function tick(t, initial) {
   if (Math.floor(t.min) !== renderRoutines.lastMin) renderRoutines(); // 1分ごとに「次」を見直す
 }
 
-// ひとりごとは7人で順番に。だれかが話している間は待ち、間をあけて次の人へ
-const OWN_LINES = {
-  rascalulu: ['朝刊、読んだ？', '連絡まとめておくね'], minitaku: ['次の投稿、どうしよう', '写真を選んでます'],
-  chibishiba: ['みんな、いい調子！', '今日もよろしく'], claude: ['コードを書いてます', 'ふむふむ'],
-  obsidian: ['資料を整理中', '棚をきれいにしておこう'], chappy: ['別の見方もあるよ', 'メモしておくね'],
-  gemini: ['調べもの中', '比べてみようかな'],
-};
+// ひとりごとは7人で順番に。だれかが話している間は待ち、間をあけて次の人へ（文はキャラごとの言い回しから）
 let chatterIdx = 0;
 function idleChatter(now, t) {
   if (now < idleAt) return;
@@ -1480,8 +1608,7 @@ function idleChatter(now, t) {
     const a = actors[(chatterIdx + k) % actors.length];
     if (!a.visible || a.path.length || a.pose === 'nap' || a.busy || a.alpha < 0.5) continue;
     chatterIdx = (chatterIdx + k + 1) % actors.length;
-    const own = kind === 'idle' && OWN_LINES[a.c.id] && Math.random() < 0.5;
-    say(a, pick(own ? OWN_LINES[a.c.id] : linesFor(kind)));
+    say(a, pick(linesFor(kind, a.c.id)));
     return;
   }
 }
@@ -1560,7 +1687,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
   world: { GX, GY, actors, byId: A, CAST, seatOf, FLOOR, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
-    isSeated, isNight, isDusk, isNightEmpty, skyColors, decorOf, weatherKey, getState: () => state,
+    isSeated, isNight, isDusk, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst } };
 preload().then(start);
 })();

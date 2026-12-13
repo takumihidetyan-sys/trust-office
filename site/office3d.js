@@ -28,7 +28,7 @@ export function mount(kit, host) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#efe4cf');
+  scene.background = new THREE.Color('#0f1a30');
 
   /* ---------- カメラ ---------- */
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
@@ -111,59 +111,63 @@ export function mount(kit, host) {
       c.fillRect(gx * PX, gy * PX, PX, PX);
     }
     const r = (x0, y0, x1, y1) => [x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX];
-    c.fillStyle = 'rgba(214,150,96,.22)'; c.fillRect(...r(8.75, 3.5, 19.25, 18));
-    c.strokeStyle = 'rgba(170,110,60,.35)'; c.lineWidth = 3; c.strokeRect(...r(8.75, 3.5, 19.25, 18));
-    c.strokeStyle = 'rgba(170,110,60,.25)'; c.lineWidth = 2; c.strokeRect(...r(9.25, 4, 18.75, 17.5));
-    c.setLineDash([10, 8]); c.strokeStyle = 'rgba(140,100,60,.5)'; c.lineWidth = 3;
+    c.fillStyle = 'rgba(44,201,181,.07)'; c.fillRect(...r(8.75, 3.5, 19.25, 18));
+    c.strokeStyle = 'rgba(44,201,181,.4)'; c.lineWidth = 3; c.strokeRect(...r(8.75, 3.5, 19.25, 18));
+    c.strokeStyle = 'rgba(44,201,181,.2)'; c.lineWidth = 2; c.strokeRect(...r(9.25, 4, 18.75, 17.5));
+    c.setLineDash([10, 8]); c.strokeStyle = 'rgba(125,200,225,.32)'; c.lineWidth = 3;
     const seg = (a, b) => { c.beginPath(); c.moveTo(a[0] * PX, a[1] * PX); c.lineTo(b[0] * PX, b[1] * PX); c.stroke(); };
     seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);
     seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);
     seg([18.75, 0], [18.75, 4.25]); seg([21, 6.9], [25, 6.9]);
     seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);
     c.setLineDash([]);
-    c.fillStyle = 'rgba(91,65,38,.55)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
+    c.fillStyle = 'rgba(190,235,240,.5)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
     [['会議室', 3.0, 7.4], ['休憩室', 3.0, 19.4], ['資料室・保管室', 21.9, 6.4], ['玄関', 23.4, 15.2]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
     // 玄関マット
-    c.fillStyle = '#b5835a'; c.fillRect(...r(23.3, 16.3, 24.8, 17.9));
+    c.fillStyle = '#1f6f68'; c.fillRect(...r(23.3, 16.3, 24.8, 17.9));
   });
   floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(GX, GY), mat('#fff', { map: floorTex }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(GX / 2, 0, GY / 2); floor.receiveShadow = true;
   scene.add(floor);
-  boxAt(-0.25, -0.25, GX + 0.25, GY + 0.25, 0.3, '#c99a62', -0.31, { cast: false }); // 床の厚み（床の面より少し下）
+  boxAt(-0.25, -0.25, GX + 0.25, GY + 0.25, 0.3, '#1a2745', -0.31, { cast: false }); // 床の厚み（床の面より少し下）
 
   /* ---------- 壁 ---------- */
   const WT = 0.25;
-  boxAt(-WT, -WT, GX + WT, WT, WALL_H, '#f4e8d2', 0);              // 奥の壁
-  boxAt(-WT, 0, WT, GY, WALL_H, '#eadcc2', 0);                     // 左の壁
-  boxAt(0, 0, GX, 0.06, 0.22, '#d6b48a', 0, { cast: false });       // 幅木
-  boxAt(0, 0, 0.06, GY, 0.22, '#c9a77c', 0, { cast: false });
-  boxAt(-WT, -WT, GX + WT, WT, 0.12, '#b98d5e', WALL_H);            // 壁の上のふち
-  boxAt(-WT, 0, WT, GY, 0.12, '#b98d5e', WALL_H);
+  boxAt(-WT, -WT, GX + WT, WT, WALL_H, '#24345a', 0);              // 奥の壁
+  boxAt(-WT, 0, WT, GY, WALL_H, '#1f2e50', 0);                     // 左の壁
+  boxAt(0, 0, GX, 0.06, 0.22, '#2c8c80', 0, { cast: false });       // 幅木（ティール）
+  boxAt(0, 0, 0.06, GY, 0.22, '#2c8c80', 0, { cast: false });
+  boxAt(-WT, -WT, GX + WT, WT, 0.12, '#3a5688', WALL_H);            // 壁の上のふち
+  boxAt(-WT, 0, WT, GY, 0.12, '#3a5688', WALL_H);
 
-  // 窓（空の色は時刻と天気で変わる）
-  const skyMats = [];
+  // 窓（大きな窓。外の景色は2Dと同じ絵：昼は青空、夜は福岡の夜景）
+  const WIN_Y = 0.7, WIN_H3 = 1.95;
+  const viewTexs = [];
+  let viewT = null;
   W.WINDOWS.forEach(([side, t0, len]) => {
-    const sky = new THREE.MeshBasicMaterial({ color: '#8fd0f2' });
-    skyMats.push(sky);
-    onWall(side, t0, len, 1.05, 1.35, sky);
+    const tex = canvasTex(Math.round(len * 110), Math.round(WIN_H3 * 110), (c, w, h) => { if (viewT) W.drawView(c, 0, 0, w, h, viewT); });
+    viewTexs.push(tex);
+    onWall(side, t0, len, WIN_Y, WIN_H3, new THREE.MeshBasicMaterial({ map: tex }));
     const frame = (a, b, w, h) => { // 窓わく（壁から少し出す）
-      const m = box(side === 'R' ? w : 0.08, h, side === 'R' ? 0.08 : w, '#ffffff', { cast: false });
+      const m = box(side === 'R' ? w : 0.06, h, side === 'R' ? 0.06 : w, '#e9f1fb', { cast: false });
       if (side === 'R') m.position.set(a, b, 0.05); else m.position.set(0.05, b, a);
       scene.add(m);
     };
-    frame(t0 + len / 2, 1.05, len + 0.16, 0.08); frame(t0 + len / 2, 2.4, len + 0.16, 0.08);
-    frame(t0, 1.72, 0.08, 1.35); frame(t0 + len, 1.72, 0.08, 1.35); frame(t0 + len / 2, 1.72, 0.06, 1.35); frame(t0 + len / 2, 1.72, len, 0.05);
-    const sill = box(side === 'R' ? len + 0.4 : 0.22, 0.07, side === 'R' ? 0.22 : len + 0.4, '#f7f1e6');
-    if (side === 'R') sill.position.set(t0 + len / 2, 1.0, 0.11); else sill.position.set(0.11, 1.0, t0 + len / 2);
+    const yc = WIN_Y + WIN_H3 / 2;
+    frame(t0 + len / 2, WIN_Y, len + 0.12, 0.07); frame(t0 + len / 2, WIN_Y + WIN_H3, len + 0.12, 0.07);
+    frame(t0, yc, 0.07, WIN_H3); frame(t0 + len, yc, 0.07, WIN_H3); frame(t0 + len / 3, yc, 0.04, WIN_H3); frame(t0 + len * 2 / 3, yc, 0.04, WIN_H3);
+    const sill = box(side === 'R' ? len + 0.3 : 0.18, 0.06, side === 'R' ? 0.18 : len + 0.3, '#3a5688');
+    if (side === 'R') sill.position.set(t0 + len / 2, WIN_Y - 0.05, 0.09); else sill.position.set(0.09, WIN_Y - 0.05, t0 + len / 2);
     scene.add(sill);
   });
 
   // 掲示板（朝刊を貼る場所）
   let boardHasToday = null;
   const boardTex = canvasTex(520, 120, (c, w, h) => {
-    c.fillStyle = '#c99a62'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#d9b47f'; c.fillRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#2c4370'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#22355a'; c.fillRect(4, 4, w - 8, h - 8);
+    c.strokeStyle = 'rgba(44,201,181,.6)'; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10);
     c.fillStyle = '#fffdf4'; c.fillRect(20, 16, 104, 84);
     c.fillStyle = '#24304f'; c.font = 'bold 20px sans-serif'; c.fillText('朝刊', 28, 40);
     c.fillStyle = boardHasToday ? '#7d8597' : '#d8d2c4';
@@ -172,7 +176,7 @@ export function mount(kit, host) {
     c.fillStyle = '#fff6d6'; c.fillRect(140, 20, 52, 44); c.fillStyle = '#e9f3ff'; c.fillRect(204, 28, 44, 52);
     c.fillStyle = '#5a8'; c.beginPath(); c.arc(166, 20, 4, 0, 7); c.fill();
     c.fillStyle = '#58a'; c.beginPath(); c.arc(226, 28, 4, 0, 7); c.fill();
-    c.fillStyle = '#5b4126'; c.font = 'bold 18px sans-serif'; c.fillText('掲示板', w - 76, h - 16);
+    c.fillStyle = '#8eeee0'; c.font = 'bold 18px sans-serif'; c.fillText('掲示板', w - 76, h - 16);
   });
   onWall('R', 7.75, 5.2, 1.15, 1.2, mat('#fff', { map: boardTex }));
 
@@ -180,7 +184,7 @@ export function mount(kit, host) {
   let clockMin = -1, clockT = null;
   const clockTex = canvasTex(128, 128, (c, w) => {
     c.clearRect(0, 0, w, w);
-    c.fillStyle = '#fff'; c.strokeStyle = '#5b4126'; c.lineWidth = 9;
+    c.fillStyle = '#f4f7fb'; c.strokeStyle = '#2cc9b5'; c.lineWidth = 9;
     c.beginPath(); c.arc(64, 64, 56, 0, 7); c.fill(); c.stroke();
     if (!clockT) return;
     const a1 = (clockT.h % 12 + clockT.mi / 60) / 12 * Math.PI * 2, a2 = clockT.mi / 60 * Math.PI * 2;
@@ -195,7 +199,7 @@ export function mount(kit, host) {
     c.clearRect(0, 0, w, 240);
     for (let row = 0; row < 3; row++) {
       const y = row * 80;
-      c.fillStyle = '#8a5a33'; c.fillRect(0, y + 64, w, 12);
+      c.fillStyle = '#3a5688'; c.fillRect(0, y + 64, w, 12);
       let x = 6, k = row * 7;
       while (x < w - 16) { const bw = 14 + (k * 7) % 12; c.fillStyle = ['#7b4a8f', '#c96f4a', '#4a7b8f', '#d9b44a', '#5f8f4a', '#8f4a5f'][k % 6]; c.fillRect(x, y + 14 + (k % 3) * 4, bw, 50 - (k % 3) * 4); x += bw + 3; k++; }
     }
@@ -213,7 +217,7 @@ export function mount(kit, host) {
   /* ---------- 家具 ---------- */
   // 会議テーブル（画面に対して横長。2Dと同じ位置・向き）
   const table = new THREE.Group();
-  const tbl = box(9.8 * Math.SQRT1_2, 0.42, 2.6 * Math.SQRT1_2, '#a8743f'); tbl.position.y = 0.21; table.add(tbl);
+  const tbl = box(9.8 * Math.SQRT1_2, 0.42, 2.6 * Math.SQRT1_2, '#e9edf2'); tbl.position.y = 0.21; table.add(tbl);
   table.position.set(W.MEET_C[0], 0, W.MEET_C[1]); table.rotation.y = Math.PI / 4;
   scene.add(table);
   const cake = new THREE.Group();
@@ -223,11 +227,11 @@ export function mount(kit, host) {
   cake.position.set(W.MEET_C[0], 0, W.MEET_C[1]); scene.add(cake);
 
   // ソファとローテーブル（休憩室）
-  boxAt(0.1, 14.75, 0.35, 4.2, 0.68, '#7ba05b');
-  boxAt(0.35, 14.75, 0.85, 4.2, SOFA_SEAT, '#8fb86b');
-  boxAt(0.35, 14.75, 0.85, 0.22, 0.5, '#7ba05b');
-  boxAt(0.35, 18.73, 0.85, 0.22, 0.5, '#7ba05b');
-  boxAt(3.75, 16.4, 0.7, 0.9, 0.24, '#c9a77c');
+  boxAt(0.1, 14.75, 0.35, 4.2, 0.68, '#2a8a80');
+  boxAt(0.35, 14.75, 0.85, 4.2, SOFA_SEAT, '#33a195');
+  boxAt(0.35, 14.75, 0.85, 0.22, 0.5, '#2a8a80');
+  boxAt(0.35, 18.73, 0.85, 0.22, 0.5, '#2a8a80');
+  boxAt(3.75, 16.4, 0.7, 0.9, 0.24, '#e9edf2');
   // ウォーターサーバー
   boxAt(3.9, 14.5, 0.55, 0.55, 0.7, '#f4f6f8');
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 16), mat('#78bef0', { transparent: true, opacity: 0.85, roughness: 0.3 }));
@@ -244,7 +248,7 @@ export function mount(kit, host) {
   boxAt(19.0, 8.25, 0.8, 0.8, 0.6, '#e9edf2');
   boxAt(19.55, 8.95, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
   // 資料室の書類棚（トロフィー置き場）
-  boxAt(20.25, 4.25, 3.6, 0.7, 0.9, '#b98d5e');
+  boxAt(20.25, 4.25, 3.6, 0.7, 0.9, '#3a5688');
   const trophies = new THREE.Group(); scene.add(trophies);
   let trophyN = -1;
   function setTrophies(n) {
@@ -259,8 +263,8 @@ export function mount(kit, host) {
     }
   }
   // 玄関のドア（右の端）
-  boxAt(24.9, 16.2, 0.12, 1.8, 2.35, '#8a5a33');
-  boxAt(24.84, 16.35, 0.1, 1.5, 2.2, '#a8743f');
+  boxAt(24.9, 16.2, 0.12, 1.8, 2.35, '#2c4370');
+  boxAt(24.84, 16.35, 0.1, 1.5, 2.2, '#3a5688');
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat('#e8c35a', { metalness: 0.4, roughness: 0.4 }));
   knob.position.set(24.78, 1.1, 16.6); scene.add(knob);
   // 季節の飾り（12月はクリスマスツリー）
@@ -359,20 +363,20 @@ export function mount(kit, host) {
   const signEls = new Map();
 
   /* ---------- 時刻で変わるもの（1分に1回） ---------- */
-  const skyCol = new THREE.Color();
   let lastKey = '';
   function updateWorld(t, now) {
     const st = W.getState();
     const key = [t.h, t.mi, W.isNight(t), W.isDusk(t), W.weatherKey(), st.trophies, (st.newspaper || {}).date].join('|');
     if (key !== lastKey) {
       lastKey = key;
-      const [, sky] = W.skyColors(t);
-      skyCol.set(sky); skyMats.forEach(m => m.color.copy(skyCol));
+      if (!viewT || Math.floor(t.min / 5) !== Math.floor(viewT.min / 5) || t.ymd !== viewT.ymd || key.split('|').slice(2, 5).join() !== (viewT.k || '')) {
+        viewT = Object.assign({}, t, { k: key.split('|').slice(2, 5).join() }); viewTexs.forEach(x => x.redraw());
+      }
       const night = W.isNight(t), dusk = W.isDusk(t) || t.min >= 18.5 * 60;
-      hemi.intensity = night ? 0.55 : dusk ? 1.45 : 2.0;
+      hemi.intensity = night ? 0.75 : dusk ? 1.6 : 2.2;
       sun.intensity = night ? 0.18 : dusk ? 1.2 : 2.2;
       sun.color.set(dusk && !night ? '#ffd2a0' : '#fff6e8');
-      scene.background.set(night ? '#2a2f45' : '#efe4cf');
+      scene.background.set(night ? '#0a1224' : '#0f1a30');
       const has = (st.newspaper || {}).date === t.ymd && t.min >= 8 * 60 + 1;
       if (has !== boardHasToday) { boardHasToday = has; boardTex.redraw(); }
       if (t.mi !== clockMin) { clockMin = t.mi; clockT = t; clockTex.redraw(); }
