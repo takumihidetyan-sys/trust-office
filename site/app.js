@@ -1392,6 +1392,7 @@ function drawShade(t) {
 
 /* ---------- 毎フレーム ---------- */
 let lastFrame = performance.now(), lastTickMin = null, idleAt = performance.now() + 6000;
+let view3d = false; // 3D表示に切り替えているか（view-switch.js が決める）
 function step(a, dt) {
   if (!a.path.length) return;
   const tgt = a.path[0];
@@ -1489,10 +1490,20 @@ function frame(now) {
   const dtAll = Math.min(1.5, Math.max(0, (now - lastFrame) / 1000)); lastFrame = now;
   const dt = Math.min(0.1, dtAll);
   const t = jst(nowMs());
-  const key = [canvas.width, scale, t.ymd, t.h, Math.floor(t.mi / 5), weatherKey(), state.trophies, (state.newspaper || {}).date, isNight(t), isDusk(t)].join('|');
-  if (key !== bgKey) { drawBackground(t); bgKey = key; }
   // 画面が裏に回ってコマ数が落ちても、歩く速さは時間どおりにする
   for (let left = dtAll; left > 0; left -= 0.1) { const d = Math.min(0.1, left); actors.forEach(a => step(a, d)); }
+  // 3D表示のときは、2Dの絵は描かない（人の動き・出来事・ひとりごとは同じように進める）
+  if (view3d) {
+    actors.forEach(a => { if (a.bubble && now > a.bubble.until) a.bubble = null; });
+    effects.signs = effects.signs.filter(s => now - s.t0 < s.ms);
+    effects.confetti.length = 0;
+    idleChatter(now, t);
+    maybeErrand(now, t);
+    requestAnimationFrame(frame);
+    return;
+  }
+  const key = [canvas.width, scale, t.ymd, t.h, Math.floor(t.mi / 5), weatherKey(), state.trophies, (state.newspaper || {}).date, isNight(t), isDusk(t)].join('|');
+  if (key !== bgKey) { drawBackground(t); bgKey = key; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bg, 0, 0);
@@ -1545,6 +1556,11 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
     renderChat(); renderTasks();
   },
-  setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); } };
+  setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
+  // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
+  setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
+  world: { GX, GY, actors, byId: A, CAST, seatOf, FLOOR, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
+    isSeated, isNight, isDusk, isNightEmpty, skyColors, decorOf, weatherKey, getState: () => state,
+    time: () => jst(nowMs()), jstOf: jst } };
 preload().then(start);
 })();

@@ -183,3 +183,30 @@ button.task-title:hover{background:#f4f1ea}
 .gear:hover{background:rgba(255,255,255,.1);color:#fff}
 @media (max-width:700px){.gear span{display:none}.gear{padding:3px 8px}}
 .ava.custom img{width:100%;height:100%;object-fit:cover;margin-top:0;border-radius:50%}
+
+/* ---------- 2D と 3D の切り替え（view-switch.js・office3d.js） ---------- */
+.view-wrap{position:relative}
+.viewswitch{position:absolute;top:8px;right:8px;z-index:5;display:flex;padding:3px;gap:2px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(36,48,79,.18)}
+.viewswitch button{font:inherit;font-size:13px;font-weight:800;min-width:44px;min-height:32px;padding:4px 12px;border:0;border-radius:999px;background:transparent;color:var(--ink-soft);cursor:pointer}
+.viewswitch button[aria-pressed="true"]{background:#24304f;color:#fff}
+.viewswitch button:focus-visible{outline:3px solid #e8873a;outline-offset:1px}
+.view-wrap[data-view="3d"] ~ .scroll-hint{display:none}
+.stage3d{position:relative;overflow:hidden;border-radius:var(--radius);border:2px solid var(--line);background:#efe4cf;aspect-ratio:1120/692}
+.stage3d[hidden]{display:none}
+.stage3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.stage3d canvas:active{cursor:grabbing}
+.stage3d.loading::after{content:'3Dを準備中…';position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-soft);font-size:14px;font-weight:700}
+.o3-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.o3-tag,.o3-bubble,.o3-badge,.o3-sign{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+.o3-tag{font-size:12px;font-weight:800;color:#fff;background:rgba(24,32,56,.94);border:1.5px solid rgba(255,255,255,.95);border-radius:999px;padding:2px 8px;line-height:1.4}
+.o3-tag::after{content:"";position:absolute;left:50%;top:100%;width:2px;margin-left:-1px;height:var(--lift,0px);background:rgba(36,48,79,.45);border-radius:1px}
+.o3-bubble{display:none;max-width:min(220px,60%);white-space:normal;line-break:strict;word-break:normal;font-size:13px;font-weight:700;color:#24304f;background:#fff;border:1px solid rgba(36,48,79,.35);border-radius:10px;padding:4px 9px;line-height:1.45;box-shadow:0 2px 6px rgba(36,48,79,.12)}
+.o3-bubble.show{display:block}
+.o3-bubble.zzz{background:transparent;border:0;box-shadow:none;color:rgba(90,110,200,.9);font-size:15px;padding:0}
+.o3-badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e8873a;color:#fff;border:1.5px solid #fff;font-size:12px;font-weight:800;line-height:17px;text-align:center}
+.o3-badge.late{background:#d23c3c}
+.o3-sign{color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px}
+.o3-home{position:absolute;left:8px;top:8px;z-index:4;font:inherit;font-size:12px;font-weight:700;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid rgba(36,48,79,.25);background:rgba(255,255,255,.92);color:#24304f;cursor:pointer}
+.o3-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:10px 14px;border-radius:10px;background:rgba(24,32,56,.92);color:#fff;font-size:13px;font-weight:700;text-align:center}
+.stage3d .toast{z-index:4}
+@media (max-width:560px){.stage3d{aspect-ratio:5/4}}
