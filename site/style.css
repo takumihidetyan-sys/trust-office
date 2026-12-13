@@ -672,3 +672,37 @@ html.is-day .rt-check{color:#0f7a47}
 /* 上の帯：あいさつにイベント名が付いても帯の高さを変えない（長いときは「…」で切る）。スマホでオフィスが上下しないように */
 .brand{flex:1 1 0;min-width:0}
 .greet{overflow:hidden;text-overflow:ellipsis}
+
+/* ================= 見た目の仕上げ（2026-12-14） ================= */
+/* 日本語は言葉のまとまりで折り返す（「下書/き」のような切れ方をなくす）。対応していないブラウザは今まで通り */
+.msg-text,.cal-list li,.daily-text,.np-body,.cc-desc,.cal-goto{word-break:auto-phrase;overflow-wrap:anywhere}
+
+/* ルーティン上の箱：見出しは小さい色文字、中身はふつうの文字色の太字。色付きの太字が2段並ばないように */
+.rt-now,.rt-next{display:grid;gap:1px;font-size:14px;font-weight:700;color:var(--ink)}
+.rt-k{font-size:12px;font-weight:800;letter-spacing:.04em;color:#8eeee0}
+.rt-next .rt-k{color:#ffd39a}
+.rt-v{line-height:1.45}
+.rt-now + .rt-next{padding-top:5px;border-top:1px dashed rgba(255,255,255,.12)}
+html.is-day .rt-now,html.is-day .rt-next{color:var(--ink)}
+html.is-day .rt-k{color:#0b7468}
+html.is-day .rt-next .rt-k{color:#a8550f}
+html.is-day .rt-now + .rt-next{border-top-color:rgba(23,35,61,.12)}
+
+/* タスク欄の見出し：1行目に見出しとログイン、2行目に件数の札 */
+.card h2:has(#taskTools){flex-wrap:wrap;row-gap:4px}
+.card h2:has(#taskTools)::after{content:"";flex-basis:100%;order:2}
+.card h2:has(#taskTools) small{order:3}
+
+/* 日報：数字のマスが奇数で1つだけ余るときは横いっぱいにし、空きマスを作らない。マスを少し詰めてチャットの場所を広げる */
+.daily-item:not(.wide):nth-child(odd):last-child,.daily-item:not(.wide):nth-child(odd):has(+ .daily-item.wide){grid-column:1 / -1}
+.daily-item{padding:5px 8px}
+.daily-ic{font-size:18px}
+.daily-val b{font-size:18px}
+
+/* 連携のしくみ：たたむ印を、点に見えない大きさの札にする */
+.flow-card summary h2::after{content:"たたむ";font-size:12px;font-weight:700;color:var(--ink-soft);border:1px solid var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.flow-card details:not([open]) summary h2::after{content:"ひらく"}
+
+/* AIチャット：上の端で吹き出しが途中で切れて見えないよう、上をうっすら消す */
+.chat{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px);mask-image:linear-gradient(to bottom,transparent 0,#000 16px)}
+.nw{white-space:nowrap}

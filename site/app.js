@@ -997,6 +997,13 @@ function applyState(next) {
 /* ---------- DOM ---------- */
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// 「A→B」のような作業名を、→ の後ろでだけ折り返す（「下書／き」のように言葉の途中で切れないように）。長すぎる区切りはふつうに折り返す
+function phraseFrag(text) {
+  const f = document.createDocumentFragment();
+  const segs = String(text).split(/(?<=→)/);
+  segs.forEach((seg, i) => { if (i) f.appendChild(document.createTextNode('\u200b')); if (segs.length > 1 && seg.length <= 14) f.appendChild(el('span', 'nw', seg)); else f.appendChild(document.createTextNode(seg)); });
+  return f;
+}
 const clockText = t => `${pad2(t.h)}:${pad2(t.mi)}`;
 function setSync(level, text) { $('syncDot').className = 'dot ' + level; $('sync').textContent = text; }
 
@@ -1283,10 +1290,12 @@ function renderRoutines() {
   const hourly = R.daily.filter(r => r.every === 'hour');
   const working = museWorkNow(t);
   const top = el('li', 'rt-summary');
-  if (working) top.appendChild(el('div', 'rt-now', `${working.kind.icon} いま作業中：${dispName(working.text)}`));
+  // 見出し（小さい色文字）と中身（ふつうの太字）に分け、色付きの太字が並ばないようにする
+  const kv = (cls, k, v) => { const d = el('div', cls); d.appendChild(el('span', 'rt-k', k)); d.appendChild(el('span', 'rt-v', v)); return d; };
+  if (working) top.appendChild(kv('rt-now', 'いま作業中', `${working.kind.icon} ${dispName(working.text)}`));
   if (next) {
     const j = jst(next.at), day = j.ymd === t.ymd ? '' : `${j.mo}/${j.d}（${WD[j.wd]}）`;
-    top.appendChild(el('div', 'rt-next', `次の作業：${day}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}（${untilText(next.at - now)}）`));
+    top.appendChild(kv('rt-next', `次の作業・${untilText(next.at - now)}`, `${day}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}`));
   }
   hourly.forEach(r => top.appendChild(el('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
   const lg = el('div', 'rt-legend'); lg.appendChild(el('span', null, '「頃」＝目安の時刻（前後30分ほどずれることがあります）')); lg.appendChild(el('span', null, '✓＝今日はもう時刻を過ぎた作業')); top.appendChild(lg);
@@ -1300,7 +1309,7 @@ function renderRoutines() {
     const past = isToday && !isNext && !isNow && m < t.min;
     const li = el('li', 'rt' + (isNext ? ' next' : '') + (isNow ? ' now' : '') + (past ? ' past' : '') + (isToday && k !== 'daily' ? ' today' : ''));
     li.appendChild(el('span', 'rt-when', todayList ? r.time + (r.approx ? '頃' : '') : whenOf(k, r)));
-    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(document.createTextNode(dispName(r.text)));
+    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(phraseFrag(dispName(r.text)));
     li.appendChild(what);
     if (isNow) li.appendChild(el('span', 'badge now', '作業中'));
     else if (isNext) li.appendChild(el('span', 'badge next', `次・${untilText(next.at - now)}`));
