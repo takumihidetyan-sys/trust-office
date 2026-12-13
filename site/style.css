@@ -599,3 +599,4 @@ html.is-night .char-card,html:not(.is-day) .char-card{background:rgba(14,24,44,.
 .o3-follow button{font:inherit;font-size:12px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:999px;min-height:30px;padding:2px 12px;cursor:pointer}
 .o3-follow button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 @media (max-width:640px){.o3-follow{top:auto;bottom:8px;font-size:13px}}
+.np-head{word-break:auto-phrase;text-wrap:balance}.np-note{word-break:auto-phrase;text-wrap:pretty}
