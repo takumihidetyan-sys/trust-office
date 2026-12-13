@@ -117,6 +117,10 @@ button.check:hover{border-color:var(--teal)}
 .tform.add input[type=date]{flex:0 1 150px}
 .tmsg{list-style:none;font-size:13px;font-weight:700;color:#7a4208;padding:2px 0 6px}
 .tforms .tform{padding:2px 0 8px}
+button.task-title{font:inherit;text-align:left;background:none;border:none;padding:1px 4px;margin:-1px -4px;border-radius:6px;color:inherit;cursor:text}
+button.task-title:hover{background:#f4f1ea}
+.tedit{flex:1;min-width:0;font:inherit;font-size:14px;border:1.5px solid var(--teal);border-radius:6px;padding:3px 6px}
+@media (max-width:700px){.tedit{font-size:16px}}
 .tforms:empty{display:none}
 .tmore{list-style:none;padding:6px 0 2px;text-align:center}
 .tlink{font:inherit;font-size:13px;font-weight:700;color:#3a5a9a;background:none;border:none;cursor:pointer;padding:2px 6px;border-radius:6px}

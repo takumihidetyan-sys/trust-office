@@ -70,3 +70,22 @@ Mac が5分ごとに `tools/office_sync.py` を動かし、次を読んで `site
 - メールアドレス・電話番号・URLらしきものが入った行は出さない
 
 手で試すとき：`python3 tools/office_sync.py --dry-run`（書き込まない）。ログは `~/Library/Logs/trust-office-sync.log`。
+
+## タスク（Supabase）
+右パネルの「タスク」は Supabase に保存する（朝刊・AIチャット・投稿予定は state.json のまま）。
+
+- 保存先：TRUST BBS (dev) の `office_tasks`（オフィス専用の表。BBS の表とはつながっていない）
+- だれでも一覧を見られる。追加・完了チェック・文の修正・削除は、ログインした人のうち名簿 `office_editors` に入っている人だけ（RLS で守る）
+- ログインは2人で使う共用アカウント1つ。一度ログインすると、その端末ではログインしたまま
+- 変化は Realtime ですぐ全員の画面に届き、担当のキャラが反応する。机の前には、まだ終わっていない件数が出る（期限切れがあると赤）
+- 表の作り方：`supabase/office_tasks.sql`
+- 画面の処理：`site/tasks.js`（設定は `site/config.js` の `supabase`。key は公開用の鍵で、ページに出してよいもの）
+
+### 共用アカウントの足し方
+1. Supabase の管理画面で TRUST BBS (dev) を開き、Authentication → Users → Add user → Create new user
+2. メールとパスワードを入れ、「Auto Confirm User」にチェックを入れて作る（メールとパスワードはリポに書かない）
+3. 作ったユーザーの User UID を名簿に入れる（SQL Editor で）：
+   `insert into public.office_editors(user_id) values ('<User UID>');`
+
+### 別のプロジェクトへ分けるとき
+新しいプロジェクトで `supabase/office_tasks.sql` を流し、タスクの行を移し、共用アカウントを作り直して名簿に入れ、`site/config.js` の url と key を書き換えてデプロイする。最後に TRUST BBS (dev) から `office_` の表と `office_private` スキーマを消す。

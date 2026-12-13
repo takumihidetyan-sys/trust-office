@@ -944,6 +944,17 @@ function deskDrawable(c, t) {
       ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 0);
       ctx.restore(); ctx.textAlign = 'left';
     }
+    // 机の前面に、まだ終わっていないタスクの数（tasks.js から。期限切れがあれば赤）
+    const tk = window.officeTasks && window.officeTasks.deskBadge ? window.officeTasks.deskBadge(c.id) : null;
+    if (tk && tk.open) {
+      const p = up(iso(gx + w * 0.5, gy + d), h * 0.5), txt = String(tk.open > 99 ? '99+' : tk.open);
+      ctx.save(); ctx.font = 'bold 12px sans-serif';
+      const bw = Math.max(18, ctx.measureText(txt).width + 10);
+      ctx.fillStyle = tk.late ? '#d23c3c' : '#e8873a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      roundRect(ctx, p.x - bw / 2, p.y - 9, bw, 18, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p.x, p.y + 0.5);
+      ctx.restore();
+    }
     // Claudeのランプ
     if (c.id === 'claude') {
       const p = iso(gx + w - 0.2, gy + 0.25);

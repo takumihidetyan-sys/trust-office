@@ -181,6 +181,20 @@
   }
   function reconnect() { live = false; if (ws) { try { ws.close(); } catch (e) { /* なにもしない */ } } }
 
+  // 文を直す：Enter か欄の外を押すと保存、Esc でやめる
+  function startEdit(li, title, tk) {
+    const inp = el('input', 'tedit'); inp.value = tk.body; inp.maxLength = 80; inp.setAttribute('aria-label', 'やることを直す');
+    li.replaceChild(inp, title); inp.focus(); inp.select();
+    let done = false;
+    const finish = save => {
+      if (done) return; done = true;
+      const text = inp.value.trim();
+      if (!save || !text || text === tk.body) { render(); return; }
+      act(() => api(`office_tasks?id=eq.${tk.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ body: text }) }), '直しました');
+    };
+    inp.onkeydown = ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') finish(false); };
+    inp.onblur = () => finish(true);
+  }
   function row(tk, inn) {
     const li = el('li', 'task' + (tk.done ? ' done' : '') + ((popped.get(tk.id) || 0) > Date.now() ? ' pop' : ''));
     const chk = el(inn ? 'button' : 'span', 'check', tk.done ? '✓' : '');
@@ -190,7 +204,12 @@
       chk.onclick = () => act(() => api(`office_tasks?id=eq.${tk.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ done: !tk.done, done_at: tk.done ? null : new Date().toISOString() }) }));
     }
     li.appendChild(chk);
-    li.appendChild(el('span', 'task-title', tk.body));
+    const title = el(inn && !tk.done ? 'button' : 'span', 'task-title', tk.body);
+    if (inn && !tk.done) {
+      title.type = 'button'; title.title = '押すと文を直せます'; title.classList.add('editable');
+      title.onclick = () => startEdit(li, title, tk);
+    }
+    li.appendChild(title);
     if (tk.due && !tk.done) li.appendChild(el('span', 'due' + (overdue(tk.due) ? ' late' : ''), overdue(tk.due) ? `${fmtDue(tk.due).replace('まで', '')}期限切れ` : fmtDue(tk.due)));
     li.appendChild(el('span', 'chip', nameOf(tk.assignee)));
     if (inn) {
@@ -217,6 +236,7 @@
       head.appendChild(b);
     }
     renderForms(box, inn);
+    if (document.activeElement && document.activeElement.classList.contains('tedit')) return; // 直している途中は消さない
 
     ul.textContent = '';
     if (msg) ul.appendChild(el('li', 'tmsg', msg));
@@ -247,7 +267,13 @@
     });
   }
 
-  window.officeTasks = { enabled: true, render, refresh, get live() { return live; } };
+  // 机に出す数（まだ終わっていない件数と、期限切れがあるか）
+  function deskBadge(id) {
+    if (!tasks) return null;
+    const mine = tasks.filter(t => !t.done && t.assignee === id);
+    return { open: mine.length, late: mine.some(t => overdue(t.due)) };
+  }
+  window.officeTasks = { enabled: true, render, refresh, deskBadge, get live() { return live; } };
   refresh();
   connect();
   let lastPoll = Date.now();
