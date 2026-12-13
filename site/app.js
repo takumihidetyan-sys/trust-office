@@ -29,7 +29,7 @@ let baseVirt = Date.now();
 let demoClock = null, demoSince = 0;
 // キャラの動きの速さ（1／1.5／2 倍）。歩く速さ・出来事の間合い・吹き出しの長さに効く。時計の進み方は変えない。端末に保存
 const PACES = [1, 1.5, 2];
-let PACE = (() => { try { const v = Number(localStorage.getItem('office-pace')); return PACES.includes(v) ? v : 1; } catch (e) { return 1; } })();
+let PACE = (() => { try { const v = Number(localStorage.getItem('office-pace')); return PACES.includes(v) ? v : 2; } catch (e) { return 2; } })(); // はじめは 2.0
 const realNowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
 const nowMs = () => (demoClock != null ? demoClock + (Date.now() - demoSince) : realNowMs());
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
