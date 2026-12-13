@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-13T09:15:00+09:00",
+  "updated_at": "2026-12-13T09:12:00+09:00",
   "newspaper": {
     "date": "2026-12-13",
     "headlines": [
@@ -18,8 +18,14 @@
       "id": "evt-20261213-002",
       "type": "note",
       "who": "claude",
-      "at": "2026-12-13T09:15:00+09:00",
+      "at": "2026-12-13T09:09:00+09:00",
       "text": "公開しました。動作を確認しています。"
+    },
+    {
+      "id": "evt-20261213-003",
+      "type": "done",
+      "at": "2026-12-13T09:12:00+09:00",
+      "label": "オフィス公開開発"
     }
   ],
   "chat": [
@@ -36,14 +42,14 @@
     }
   ],
   "status": {
-    "claude_working": true,
+    "claude_working": false,
     "moc_pending": 4
   },
   "tasks": [
     {
       "title": "オフィス公開開発",
       "who": "claude",
-      "status": "doing"
+      "status": "done"
     },
     {
       "title": "オフィスを見て、気づいたことを伝える",
@@ -112,5 +118,5 @@
     "area": "福岡",
     "condition": ""
   },
-  "trophies": 0
+  "trophies": 1
 }
