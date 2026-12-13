@@ -40,6 +40,13 @@
       <button class="paper-head" id="paperOpen" type="button" aria-haspopup="dialog" aria-controls="paperModal"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-count" id="paperCount"></span><span class="paper-go">開いて読む</span></button>
     </section>
     <div class="view-wrap">
+      <button type="button" class="demo-btn" id="demoBtn" aria-pressed="false" title="1日の流れ（出社→朝刊→会議→相談→昼休み→調査→完了→投稿→退社）を数分で見せます">▶ 1日デモ</button>
+      <div class="demo-cap" id="demoCap" hidden aria-live="polite">
+        <div class="demo-top"><span class="demo-step" id="demoStep"></span><button type="button" class="demo-stop" id="demoStop" aria-label="デモを止める">止める</button></div>
+        <div class="demo-title" id="demoTitle"></div>
+        <div class="demo-text" id="demoText"></div>
+        <div class="demo-bar" aria-hidden="true"><i id="demoBar"></i></div>
+      </div>
       <div class="viewswitch" role="group" aria-label="表示の切り替え">
         <button type="button" data-view="2d" aria-pressed="true">2D</button>
         <button type="button" data-view="3d" aria-pressed="false">3D</button>

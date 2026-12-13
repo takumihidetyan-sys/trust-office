@@ -25,7 +25,10 @@ let baseVirt = Date.now();
   if (t && /^\d{1,2}:\d{2}$/.test(t)) { [h, mi] = t.split(':').map(Number); }
   baseVirt = Date.UTC(y, mo, day, h, mi) - JST;
 })();
-const nowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
+// 1日デモの間は、デモの時計（場面の時刻から、ふつうの速さで進む）を使う
+let demoClock = null, demoSince = 0;
+const realNowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
+const nowMs = () => (demoClock != null ? demoClock + (Date.now() - demoSince) : realNowMs());
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 function jst(ms) {
   const d = new Date(ms + JST);
@@ -440,7 +443,7 @@ async function visit(a, toId, item, lines, replies) {
 let errandIdx = 0, errandRunning = 0, nextErrandAt = performance.now() + 6000;
 function maybeErrand(now, t) {
   // 同時に2人まで。だれかが席を立ち、歩いて、戻る様子がいつも見えるように
-  if (errandRunning >= 2 || playing || queue.length || now < nextErrandAt) return;
+  if (demo || errandRunning >= 2 || playing || queue.length || now < nextErrandAt) return;
   nextErrandAt = now + 9000 + Math.random() * 6000;
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
@@ -2064,5 +2067,79 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   world: { GX, GY, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
+/* ---------- 1日デモ（早回し）：ボタン1つで、1日の流れを数分で見せる ----------
+   場面ごとに時計をその時刻へ進め、出来事（朝刊・依頼書・相談など）を順に再生する。終わると本当の時刻に戻る */
+const DEMO = [
+  { at: '06:50', hold: 5, title: '6:50 出社前', text: 'まだだれも出社していません。保管室の{obsidian}だけが常駐しています' },
+  { at: '07:58', hold: 10, title: '7:00〜8:00 出社', text: 'みんなが玄関から出社して、それぞれの席に着きます' },
+  { at: '08:06', ev: { type: 'newspaper' }, title: '8:00 朝刊', text: '{rascalulu}が玄関で朝刊を受け取り、{minitaku}に手渡し。{minitaku}が掲示板に貼ります' },
+  { at: '09:30', ev: { type: 'moc', label: '（デモ）新しい画面' }, title: '依頼書が届く', text: '{obsidian}が保管室から依頼書を出して、{claude}に手渡します' },
+  { at: '10:05', hold: 10, title: '10:00 会議', text: 'みんなが会議室に集まって、今日の作戦を決めます' },
+  { at: '11:00', ev: { type: 'consult', label: '（デモ）投稿の案' }, title: '相談', text: '{minitaku}が{chappy}の机へ行って、案を相談します' },
+  { at: '12:20', hold: 9, title: '12:00 昼休み', text: 'お昼ごはんの時間。{rascalulu}は休憩室でお昼寝' },
+  { at: '14:00', ev: { type: 'research', label: '（デモ）競合の比較' }, title: '調査', text: '{gemini}が資料室で調べて、資料を{minitaku}に届けます' },
+  { at: '16:30', ev: { type: 'done', label: '（デモ）新しい画面' }, title: '依頼の完了', text: '関係者が{claude}の机に集まってお祝い。{obsidian}が完了書を保管します' },
+  { at: '19:00', ev: { type: 'post', label: '（デモ）カルーセル' }, title: '投稿', text: '{minitaku}が投稿ボタンを押し、{chibishiba}がほめます。外は夕方から夜へ' },
+  { at: '23:00', hold: 10, title: '夜', text: 'みんな退社。{claude}は夜勤、{rascalulu}は休憩室で眠ります。窓の外は夜景' },
+];
+let demo = null;
+function demoJump(hhmm) {
+  const real = jst(realNowMs());
+  const [h, m] = hhmm.split(':').map(Number);
+  demoClock = Date.UTC(real.y, real.mo - 1, real.d, h, m) - JST; demoSince = Date.now();
+  lastTickMin = h * 60 + m; // 飛ばした時刻のあいだの出来事は起こさない（場面ごとに再生する）
+  bgKey = '';
+  const t = jst(nowMs()); renderHeader(t); renderRoutines();
+}
+async function waitUntil(cond, maxMs) { const end = Date.now() + maxMs; while (Date.now() < end && !cond()) await wait(200); }
+function showDemoCap(i, step) {
+  $('demoStep').textContent = `1日デモ ${i + 1}/${DEMO.length}`;
+  $('demoTitle').textContent = step.title;
+  $('demoText').textContent = dispName(step.text);
+  $('demoBar').style.width = `${Math.round((i + 1) / DEMO.length * 100)}%`;
+  // スマホでは説明がオフィスの上に入るので、その高さだけ上のボタンを下げる
+  requestAnimationFrame(() => { const cap = $('demoCap'); const h = getComputedStyle(cap).position === 'static' ? cap.offsetHeight + 8 : 0; cap.parentNode.style.setProperty('--cap-h', h + 'px'); });
+}
+async function runDemo() {
+  if (demo) { stopDemo(); return; }
+  const tok = {};
+  demo = { tok, prevMode: lightMode };
+  lightMode = 'auto'; // デモのあいだは時刻どおりの朝・夜にする（保存はしない）
+  $('demoCap').hidden = false; $('demoBtn').textContent = '■ デモを止める'; $('demoBtn').setAttribute('aria-pressed', 'true');
+  document.documentElement.classList.add('demo-on');
+  await waitUntil(() => !playing && !queue.length, 30000); // 本物の出来事が再生中なら、終わってから
+  for (let i = 0; i < DEMO.length; i++) {
+    if (!demo || demo.tok !== tok) return;
+    const step = DEMO[i];
+    showDemoCap(i, step);
+    demoJump(step.at);
+    if (step.ev) {
+      await waitUntil(() => actors.every(a => a.busy || !a.path.length), 7000); // みんなが動き終わってから
+      if (!demo || demo.tok !== tok) return;
+      const e = Object.assign({ id: `demo-${i}`, at: new Date(nowMs()).toISOString() }, step.ev);
+      chatFromEvent(e).forEach(m => localChat.push({ at: e.at, who: m.who, to: m.to, text: m.text, demo: true }));
+      renderChat();
+      enqueue(e);
+      await wait(500);
+      await waitUntil(() => !playing && !queue.length, 45000);
+      await wait(1800);
+    } else await wait(step.hold * 1000);
+  }
+  if (demo && demo.tok === tok) stopDemo(true);
+}
+function stopDemo(done) {
+  if (!demo) return;
+  lightMode = demo.prevMode; demo = null;
+  demoClock = null; lastTickMin = Math.floor(jst(nowMs()).min); bgKey = '';
+  for (let i = localChat.length - 1; i >= 0; i--) if (localChat[i].demo) localChat.splice(i, 1);
+  $('demoCap').hidden = true; $('demoCap').parentNode.style.setProperty('--cap-h', '0px'); $('demoBtn').textContent = '▶ 1日デモ'; $('demoBtn').setAttribute('aria-pressed', 'false');
+  document.documentElement.classList.remove('demo-on');
+  const t = jst(nowMs()); renderHeader(t); renderRoutines(); renderChat();
+  toast(done ? '1日デモおわり。いまの時刻に戻ります' : 'デモを止めました。いまの時刻に戻ります');
+}
+$('demoBtn').addEventListener('click', runDemo);
+$('demoStop').addEventListener('click', () => stopDemo());
+if (qs.has('demo')) setTimeout(runDemo, 2500); // URL に ?demo を付けると、開いてすぐデモを始める
+
 preload().then(start);
 })();
