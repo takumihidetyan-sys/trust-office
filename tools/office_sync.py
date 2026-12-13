@@ -265,7 +265,7 @@ def build(state, warn):
     # 朝刊・天気
     news, weather = read_newspaper(warn)
     if news is not None:
-        if news['date'] and news['date'] != s.get('newspaper', {}).get('date') and t.hour * 60 + t.minute >= 8 * 60 + 5:
+        if news['date'] == t.strftime('%Y-%m-%d') and news['date'] != s.get('newspaper', {}).get('date') and t.hour * 60 + t.minute >= 8 * 60 + 5:
             # 8:05 以降に届いた朝刊は、ラスカるるが取りに行く動きを1回再生する（8:00 はページ側の時計で動く）
             add_event({'id': 'news-' + news['date'], 'type': 'newspaper', 'at': iso(t), 'label': ''})
         s['newspaper'] = news
