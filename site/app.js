@@ -27,6 +27,9 @@ let baseVirt = Date.now();
 })();
 // 1日デモの間は、デモの時計（場面の時刻から、ふつうの速さで進む）を使う
 let demoClock = null, demoSince = 0;
+// キャラの動きの速さ（1／1.5／2 倍）。歩く速さ・出来事の間合い・吹き出しの長さに効く。時計の進み方は変えない。端末に保存
+const PACES = [1, 1.5, 2];
+let PACE = (() => { try { const v = Number(localStorage.getItem('office-pace')); return PACES.includes(v) ? v : 1; } catch (e) { return 1; } })();
 const realNowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
 const nowMs = () => (demoClock != null ? demoClock + (Date.now() - demoSince) : realNowMs());
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -206,6 +209,7 @@ function museTarget(c, w, m) {
     default: return sit;
   }
 }
+const short12 = s => (s.length > 12 ? s.slice(0, 12) + '…' : s);
 const short16 = s => (s.length > 16 ? s.slice(0, 16) + '…' : s);
 
 /* ---------- 1日のタイムテーブル ---------- */
@@ -467,13 +471,14 @@ function walkTo(a, target) {
 
 /* ---------- 吹き出し・跳ねる ---------- */
 function say(a, text, ms = 3400) {
+  ms /= PACE;
   if (!a || !text) return;
   // 近くにいる人の吹き出しは消す（会話の吹き出しが重ならないように）
   actors.forEach(o => { if (o !== a && o.bubble && Math.hypot(o.x - a.x, o.y - a.y) < 2.8) o.bubble = null; });
   a.bubble = { text: dispName(text).slice(0, 40), until: performance.now() + ms };
 }
 function hop(a) { if (a) a.hopStart = performance.now(); }
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => new Promise(r => setTimeout(r, ms / PACE));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const hush = a => { if (a) a.bubble = null; };
 const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / null
@@ -1724,7 +1729,19 @@ function presenceOf(a) {
   if (a.pose === 'nap' && !a.path.length) return { k: 'rest', label: '休憩中', col: '#9ab4ff' };
   if (atHome(a)) return { k: 'in', label: a.c.role || '在席', col: '#3ddc97' };
   const w = a.c.id === 'rascalulu' ? museWorkNow(jst(nowMs())) : null;
-  return { k: 'away', label: w ? '作業で離席' : '離席中', col: '#f0a040' };
+  return { k: 'away', label: w ? '作業で離席' : awayLabel(a), col: '#f0a040' };
+}
+// 席を離れているときに、なにをしているか（名札の下に出す）
+function awayLabel(a) {
+  const k = String(a.key || '');
+  if (a.errand || a.borrowed) return '用事中';
+  if (k.startsWith('party-')) { const sp = specialOf(sceneT(jst(nowMs()))); return sp ? sp.title.replace(/^週末の|^週はじめの/, '') : 'イベント中'; }
+  if (k === 'meet') return '会議中';
+  if (k === 'lunch') return 'お昼ごはん';
+  if (k.startsWith('snack')) return 'おやつ配り';
+  if (k.startsWith('news')) return '朝刊の配達';
+  if (k === 'seat' || k === 'archive') return '戻る途中';
+  return '離席中';
 }
 let hovered = null, hoverUntil = 0; // ホバー（スマホはタップ）で強調するキャラ
 function plates(now) {
@@ -1744,7 +1761,8 @@ function plates(now) {
     const dotR = fs * 0.32;
     const w = ctx.measureText(text).width + 14 + dotR * 2 + 5, h = fs * 1.6;
     // 名前の下の小さな札（在席なら役割、離れているなら状態）
-    const sub = st.k === 'in' ? (a.c.role || '在席') : st.label;
+    const mw = a.c.id === 'rascalulu' && a.visible ? museWorkNow(jst(nowMs())) : null;
+    const sub = mw ? `${mw.kind.icon} ${short12(dispName(mw.text))}` : st.k === 'in' ? (a.c.role || '在席') : st.label;
     const fs2 = Math.max(10.5, fs * 0.8);
     ctx.save(); ctx.font = `bold ${fs2}px sans-serif`; const sw = ctx.measureText(sub).width + 12; ctx.restore();
     const sh = fs2 * 1.45;
@@ -1761,25 +1779,13 @@ function plates(now) {
     // 役割・状態の札
     const sx = Math.max(2, Math.min(SW - sw - 2, sp.x - sw / 2)), sy = y + h - 2;
     ctx.font = `bold ${fs2}px sans-serif`;
-    ctx.fillStyle = st.k === 'in' ? 'rgba(20,32,56,.92)' : st.k === 'away' ? 'rgba(240,160,64,.92)' : 'rgba(60,70,90,.92)';
+    ctx.fillStyle = mw ? 'rgba(240,160,64,.95)' : st.k === 'in' ? 'rgba(20,32,56,.92)' : st.k === 'away' ? 'rgba(240,160,64,.92)' : 'rgba(60,70,90,.92)';
     roundRect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill();
-    ctx.fillStyle = st.k === 'in' ? '#a9e6dc' : st.k === 'away' ? '#2a1700' : '#e7eef9';
+    ctx.fillStyle = mw ? '#2a1700' : st.k === 'in' ? '#a9e6dc' : st.k === 'away' ? '#2a1700' : '#e7eef9';
     ctx.fillText(sub, sx + sw / 2, sy + sh / 2 + 0.5);
     ctx.restore();
     a.plateHit = { x0: x, x1: x + w, y0: y, y1: sy + sh };
     if (here) a.plateH = h + sh + 4; // 吹き出しはラベルの上に
-  }
-  // Muse（るる）の作業中は、ラスカるるの足もとに「作業中」の札を出す
-  const ra = A.rascalulu, w = ra && ra.visible && ra.alpha > 0.5 ? museWorkNow(jst(nowMs())) : null;
-  if (w) {
-    const p = iso(ra.x, ra.y), fs2 = Math.max(11.5, 11 / scale);
-    ctx.save(); ctx.font = `bold ${fs2}px sans-serif`;
-    const txt = `${w.kind.icon} 作業中：${short16(w.text)}`, tw = ctx.measureText(txt).width + 14, th = fs2 * 1.6;
-    const x = Math.max(2, Math.min(SW - tw - 2, p.x - tw / 2)), y = p.y + 8;
-    ctx.fillStyle = 'rgba(240,160,64,.95)'; ctx.strokeStyle = 'rgba(255,230,190,.95)'; ctx.lineWidth = 1.2;
-    roundRect(ctx, x, y, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2a1700'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + tw / 2, y + th / 2 + 0.5);
-    ctx.restore();
   }
 }
 // ポインターの位置にいるキャラを探す（いちばん手前の人）
@@ -2045,7 +2051,7 @@ function step(a, dt) {
   if (!a.path.length) return;
   const tgt = a.path[0];
   const dx = tgt[0] - a.x, dy = tgt[1] - a.y, dd = Math.hypot(dx, dy);
-  const sp = 3.0 * Math.min(SPEED, 4) * dt;
+  const sp = 3.0 * Math.min(SPEED, 4) * PACE * dt;
   const sx = (dx - dy); if (Math.abs(sx) > 0.01) a.face = sx >= 0 ? 1 : -1;
   a.walkPhase += dt * 11;
   if (dd <= sp) { a.x = tgt[0]; a.y = tgt[1]; a.path.shift(); }
@@ -2228,7 +2234,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   toast: text => toast(text),
   world: { GX, GY, PLANTS, COPIER, DESK_CAST, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
-    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
+    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} ${short12(dispName(w.text))}` : ''; } } };
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
 // 「どんなキャラ？」はオフィスでの設定。チャッピー＝ChatGPT、ジェミたん＝Gemini は名前からの対応（違えばここを直す）
 const CHAR_INFO = {
@@ -2609,6 +2615,15 @@ function stopDemo(done) {
   toast(done ? '1日デモおわり。いまの時刻に戻ります' : 'デモを止めました。いまの時刻に戻ります');
 }
 $('demoBtn').addEventListener('click', runDemo);
+// 速さの切り替え（1.0／1.5／2.0）
+function setPace(v) {
+  if (!PACES.includes(v)) return;
+  PACE = v;
+  try { localStorage.setItem('office-pace', String(v)); } catch (e) {}
+  document.querySelectorAll('#speedSw button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.pace) === v)));
+}
+document.querySelectorAll('#speedSw button').forEach(b => b.addEventListener('click', () => { setPace(Number(b.dataset.pace)); toast(`速さ ${b.textContent} 倍`); }));
+setPace(PACE);
 $('demoStop').addEventListener('click', () => stopDemo());
 if (qs.has('demo')) setTimeout(runDemo, 2500); // URL に ?demo を付けると、開いてすぐデモを始める
 

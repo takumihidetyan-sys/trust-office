@@ -45,6 +45,7 @@ export function mount(kit, host) {
   // 部屋の角（床と壁の上）がぜんぶ画面に入る距離を探す
   const CORNERS = [];
   for (const x of [0, GX]) for (const z of [0, GY]) for (const y of [0, WALL_H]) if (!(y && x && z)) CORNERS.push(new THREE.Vector3(x, y, z)); // 手前の角には壁がない
+  CORNERS.push(new THREE.Vector3(0, WALL_H + 2.6, 0)); // 奥の角（会議室）の上に、名札と吹き出しが入るすき間を空ける
   // 「正面」：部屋の角がぜんぶ入り、画面のまん中に来るように、見る点と距離を何度か直す
   function home() {
     const tg = CENTER.clone(); let d = 40;
@@ -538,12 +539,27 @@ export function mount(kit, host) {
     // 手前（画面の下）から置き、重なった名札は上へずらす
     items.sort((p, q) => q.y0 - p.y0 || p.x - q.x);
     const placed = [];
+    const hitAt = (it, x, y) => placed.find(o => Math.abs(o.x - x) < (o.w + it.w) / 2 + GAP && y > o.y - o.h - GAP && y - it.h < o.y + GAP);
+    const TOP = 48; // 画面の上の端（速さ・2D/3D のボタンの段）より上には出さない
     items.forEach(it => {
-      for (let n = 0; n < 12; n++) {
-        const hit = placed.find(o => Math.abs(o.x - it.x) < (o.w + it.w) / 2 + GAP && it.y > o.y - o.h - GAP && it.y - it.h < o.y + GAP);
-        if (!hit) break;
-        it.y = hit.y - hit.h - GAP;
+      // まず上へ1〜2段ずらす。それでも重なる・上にはみ出すときは、左右へずらす（大勢が集まったときに名札が縦に長く積み上がらないように）
+      let y = it.y0, ok = false;
+      for (let n = 0; n < 3; n++) {
+        const hit = hitAt(it, it.x, y);
+        if (!hit) { ok = y - it.h >= TOP; break; }
+        y = hit.y - hit.h - GAP;
       }
+      if (ok) { it.y = y; placed.push(it); return; }
+      const half = it.w / 2 + 2;
+      for (const yy of [it.y0, it.y0 - it.h - GAP]) {
+        if (yy - it.h < TOP && yy !== it.y0) continue;
+        for (let k = 1; k <= 8 && !ok; k++) for (const sgn of [1, -1]) {
+          const x = Math.max(half, Math.min(w - half, it.x + sgn * k * (it.w * 0.5 + GAP)));
+          if (!hitAt(it, x, yy)) { it.x = x; it.y = yy; ok = true; break; }
+        }
+        if (ok) break;
+      }
+      if (!ok) it.y = Math.max(it.h + TOP, y);
       placed.push(it);
     });
     items.forEach(({ A, x, y, y0, h: th }) => {
