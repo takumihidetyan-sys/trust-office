@@ -39,21 +39,22 @@ const parseHM = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); re
 const pad2 = n => String(n).padStart(2, '0');
 
 /* ---------- 座標（アイソメトリック） ---------- */
-const GX = 20, GY = 16, HW = 24, HH = 12, WALL = 96;
-const SW = 904, SH = 584;
+// 2026-12-13：部屋を 20×16 → 25×20 マスに広げた（家具と人の大きさはそのまま、間をあけた）
+const GX = 25, GY = 20, HW = 24, HH = 12, WALL = 96;
+const SW = (GX + GY) * HW + 40, SH = WALL + 28 + (GX + GY) * HH + 28;
 const X0 = GY * HW + 20, Y0 = WALL + 28;
 const SPR = 1.2; // スプライトの表示倍率（論理px）
 const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
 
 /* ---------- キャスト ---------- */
 const CAST = [
-  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [10, 8], arrive: hm(7, 30), color: '#e8873a' },
-  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [5.5, 7.5], arrive: hm(7, 55), color: '#2f5fa8' },
-  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [9, 4], arrive: hm(7, 57), color: '#3a3a3a' },
-  { id: 'claude', name: 'Claude', role: '開発', desk: [6.5, 11.5], arrive: hm(7, 0), color: '#d97a3a' },
-  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [13.5, 4.5], arrive: hm(7, 10), color: '#7550c8' },
-  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [11, 13], arrive: hm(7, 20), color: '#555' },
-  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [14.5, 9.5], arrive: hm(7, 25), color: '#6a6ee8' },
+  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [12.5, 10], arrive: hm(7, 30), color: '#e8873a' },
+  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [6.9, 9.4], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [11.25, 5], arrive: hm(7, 57), color: '#3a3a3a' },
+  { id: 'claude', name: 'Claude', role: '開発', desk: [8.1, 14.4], arrive: hm(7, 0), color: '#d97a3a' },
+  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [16.9, 5.6], arrive: hm(7, 10), color: '#7550c8' },
+  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [13.75, 16.25], arrive: hm(7, 20), color: '#555' },
+  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [18.1, 11.9], arrive: hm(7, 25), color: '#6a6ee8' },
 ];
 const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
 const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
@@ -61,21 +62,22 @@ const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || n
 
 const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
 const exitOf = c => { const s = seatOf(c); return [s[0] + 1.15, s[1] - 1.15]; };
-const DOOR_IN = [18.7, 13.7], DOOR_OUT = [20.9, 13.7];
-const BOARD_SPOT = [8.7, 1.25];
-const ARCHIVE_SPOT = [17.2, 1.75];
+const DOOR_IN = [23.7, 17.1], DOOR_OUT = [25.9, 17.1];
+const BOARD_SPOT = [10.4, 1.25];
+const ARCHIVE_SPOT = [21.6, 2.3];
 // 会議室：画面に対して横長のテーブルを置き、奥の列3人・手前の列4人で並ぶ。
 // (s, d) は「奥行き（gx+gy）」と「左右（gx-gy）」。左右を3以上ずらして顔が重ならないようにする
 const sd = (s, d) => [(s + d) / 2, (s - d) / 2];
-const MEET_S = 6.7;               // テーブル中央の奥行き
+const MEET_S = 8.4;               // テーブル中央の奥行き
 const MEET_C = sd(MEET_S, 0);
 const MEET_SPOTS = {
-  minitaku: sd(4.4, -3.3), chibishiba: sd(4.4, 0), rascalulu: sd(4.4, 3.3),
-  claude: sd(9.2, -4.8), chappy: sd(9.2, -1.6), obsidian: sd(9.2, 1.6), gemini: sd(9.2, 4.8),
+  minitaku: sd(5.6, -4.1), chibishiba: sd(5.6, 0), rascalulu: sd(5.6, 4.1),
+  claude: sd(11.3, -6), chappy: sd(11.3, -2), obsidian: sd(11.3, 2), gemini: sd(11.3, 6),
 };
 const meetSpot = c => MEET_SPOTS[c.id] || MEET_C;
-const BREAK = [[2.2, 12.3], [2.2, 13.5], [2.2, 14.7]];
-const NAP = [1.15, 13.6];
+const WINDOWS = [['R', 1.4, 4.5], ['L', 12.4, 4.0]]; // 窓（壁・始まり・長さ）
+const BREAK = [[2.2, 15.4], [2.2, 16.9], [2.2, 18.4]];
+const NAP = [1.15, 17.0];
 
 /* ---------- 画像 ---------- */
 const sprites = {};
@@ -226,7 +228,7 @@ const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：pa
 // 机や場所の上に、少しのあいだ札を出す（投稿完了・伸びた など）
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-const CAKE_SPOT = sd(MEET_S + 1.7, 0.9);   // 会議テーブルの手前（ケーキを置きに行く場所）
+const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function linesFor(kind) {
   const L = state.lines && Array.isArray(state.lines[kind]) && state.lines[kind].filter(s => typeof s === 'string' && s.trim()).length ? state.lines[kind] : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
@@ -670,10 +672,10 @@ function onWall(c, side, t, fn) {
 const wallLen = n => n * HW; // 壁に沿った横幅（画面のx）
 
 function zoneOf(gx, gy) {
-  if (gx < 6.5 && gy < 6.5) return 'meet';
-  if (gx < 4 && gy >= 11.5) return 'break';
-  if (gx >= 15 && gy < 5.5) return 'archive';
-  if (gx >= 16 && gy >= 11.5) return 'entrance';
+  if (gx < 8.1 && gy < 8.1) return 'meet';
+  if (gx < 5 && gy >= 14.4) return 'break';
+  if (gx >= 18.75 && gy < 6.9) return 'archive';
+  if (gx >= 20 && gy >= 14.4) return 'entrance';
   return 'office';
 }
 const FLOOR = {
@@ -692,15 +694,15 @@ function drawBackground(t) {
     poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FLOOR[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
-  poly(c, [iso(7.0, 2.8), iso(15.4, 2.8), iso(15.4, 14.4), iso(7.0, 14.4)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
-  poly(c, [iso(7.4, 3.2), iso(15.0, 3.2), iso(15.0, 14.0), iso(7.4, 14.0)], null, 'rgba(170,110,60,.25)', 1);
+  poly(c, [iso(8.75, 3.5), iso(19.25, 3.5), iso(19.25, 18), iso(8.75, 18)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
+  poly(c, [iso(9.25, 4), iso(18.75, 4), iso(18.75, 17.5), iso(9.25, 17.5)], null, 'rgba(170,110,60,.25)', 1);
   // 部屋の境目（点線）
   c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(140,100,60,.45)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
-  seg([6.5, 0], [6.5, 4.6]); seg([0, 6.5], [4.4, 6.5]);           // 会議室
-  seg([0, 11.5], [2.6, 11.5]); seg([4, 13.6], [4, 16]);                      // 休憩室
-  seg([15, 0], [15, 3.4]); seg([16.8, 5.5], [20, 5.5]);              // 資料室
-  seg([16, 11.5], [16, 12.6]); seg([17.5, 11.5], [20, 11.5]);        // 玄関
+  seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);           // 会議室
+  seg([0, 14.4], [3.25, 14.4]); seg([5, 17], [5, 20]);              // 休憩室
+  seg([18.75, 0], [18.75, 4.25]); seg([21, 6.9], [25, 6.9]);        // 資料室
+  seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);      // 玄関
   c.restore();
   // 壁
   const L0 = iso(0, 0), L1 = iso(0, GY), R1 = iso(GX, 0);
@@ -711,10 +713,9 @@ function drawBackground(t) {
   poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], '#b98d5e');
 
   // 窓（奥右の壁：会議室の上／奥左の壁：オフィスの横）
-  drawWindow(c, 'R', 0.9, 4.0, t);
-  drawWindow(c, 'L', 9.9, 3.6, t);
+  WINDOWS.forEach(([side, t0, len]) => drawWindow(c, side, t0, len, t));
   // 掲示板（朝刊を貼る場所）
-  onWall(c, 'R', 6.2, w => {
+  onWall(c, 'R', 7.75, w => {
     const W = wallLen(5.2);
     w.fillStyle = '#c99a62'; w.fillRect(0, -88, W, 58);
     w.fillStyle = '#d9b47f'; w.fillRect(3, -85, W - 6, 52);
@@ -730,7 +731,7 @@ function drawBackground(t) {
     w.fillStyle = '#5b4126'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
   });
   // 時計
-  onWall(c, 'R', 12.6, w => {
+  onWall(c, 'R', 15.75, w => {
     w.fillStyle = '#fff'; w.strokeStyle = '#5b4126'; w.lineWidth = 2;
     w.beginPath(); w.arc(12, -64, 10, 0, 7); w.fill(); w.stroke();
     const a1 = (t.h % 12 + t.mi / 60) / 12 * Math.PI * 2, a2 = t.mi / 60 * Math.PI * 2;
@@ -739,14 +740,14 @@ function drawBackground(t) {
     w.lineWidth = 1; w.beginPath(); w.moveTo(12, -64); w.lineTo(12 + Math.sin(a2) * 8, -64 - Math.cos(a2) * 8); w.stroke();
   });
   // 休憩室のポスター
-  onWall(c, 'L', 15.2, w => {
+  onWall(c, 'L', 19.2, w => {
     w.fillStyle = '#fff6e6'; w.fillRect(6, -78, 34, 40); w.strokeStyle = '#c9a77c'; w.strokeRect(6, -78, 34, 40);
     w.fillStyle = '#e8873a'; w.beginPath(); w.arc(23, -62, 9, 0, 7); w.fill();
     w.fillStyle = '#5b4126'; w.font = 'bold 7px sans-serif'; w.fillText('きゅうけい', 7, -42);
   });
   // 資料室の壁の棚
-  onWall(c, 'R', 15.4, w => {
-    const W = wallLen(4.3);
+  onWall(c, 'R', 19.25, w => {
+    const W = wallLen(5.0);
     for (let row = 0; row < 3; row++) {
       const y = -86 + row * 24;
       w.fillStyle = '#8a5a33'; w.fillRect(0, y + 18, W, 4);
@@ -756,10 +757,10 @@ function drawBackground(t) {
   });
 
   // 部屋の名前
-  label(c, '会議室', up(iso(0, 5.2), 70)); // 壁の札（床だと会議中にキャラで隠れるため）
-  label(c, '休憩室', iso(3.4, 15.6));
-  label(c, '資料室・保管室', iso(19.6, 4.6));
-  label(c, '玄関', iso(19.8, 11.9));
+  label(c, '会議室', up(iso(0, 6.6), 70)); // 壁の札（床だと会議中にキャラで隠れるため）
+  label(c, '休憩室', iso(4.3, 19.5));
+  label(c, '資料室・保管室', iso(24.4, 5.9));
+  label(c, '玄関', iso(24.7, 14.9));
 }
 function label(c, text, p) {
   const fs = Math.max(10, 9.5 / scale);
@@ -840,7 +841,7 @@ function drawWeatherFx(now) {
   const wk = weatherKey();
   if (wk !== 'rain' && wk !== 'snow') return;
   const tt = now / 1000;
-  [['R', 0.9, 4.0], ['L', 9.9, 3.6]].forEach(([side, t0, len]) => onWall(ctx, side, t0, w => {
+  WINDOWS.forEach(([side, t0, len]) => onWall(ctx, side, t0, w => {
     const W = wallLen(len), top = -84, H = 50;
     w.save(); w.beginPath(); w.rect(0, top, W, H); w.clip();
     if (wk === 'rain') {
@@ -904,7 +905,7 @@ function staticDrawables(t) {
   const list = [];
   // 会議テーブル
   list.push({ depth: MEET_C[0] + MEET_C[1], draw: () => {
-    prismSD(ctx, MEET_S - 1.1, MEET_S + 1.1, -3.9, 3.9, 15, '#a8743f', '#7a5028');
+    prismSD(ctx, MEET_S - 1.3, MEET_S + 1.3, -4.9, 4.9, 15, '#a8743f', '#7a5028');
     if (performance.now() < effects.cakeUntil || state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
       const p = iso(MEET_C[0], MEET_C[1]);
       ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 9, p.y - 26, 18, 10); ctx.fillStyle = '#f39ab0'; ctx.fillRect(p.x - 9, p.y - 28, 18, 4);
@@ -912,65 +913,65 @@ function staticDrawables(t) {
     }
   } });
   // ソファとローテーブル（休憩室）
-  list.push({ depth: 0.6 + 13.4, draw: () => {
-    box(ctx, 0.1, 11.8, 0.35, 3.4, 26, '#7ba05b', '#5f8a45', '#527a3b');
-    box(ctx, 0.35, 11.8, 0.85, 3.4, 12, '#8fb86b', '#6f9a50', '#628c46');
+  list.push({ depth: 0.6 + 16.8, draw: () => {
+    box(ctx, 0.1, 14.75, 0.35, 4.2, 26, '#7ba05b', '#5f8a45', '#527a3b');
+    box(ctx, 0.35, 14.75, 0.85, 4.2, 12, '#8fb86b', '#6f9a50', '#628c46');
   } });
-  list.push({ depth: 3.3 + 13.5, draw: () => box(ctx, 3.0, 13.1, 0.7, 0.9, 9, '#c9a77c', '#a8865a', '#987650') });
+  list.push({ depth: 4.1 + 16.85, draw: () => box(ctx, 3.75, 16.4, 0.7, 0.9, 9, '#c9a77c', '#a8865a', '#987650') });
   // 観葉植物
-  [[16.2, 10.6], [5.9, 0.5], [0.5, 10.6]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+  [[24.4, 10.5], [7.4, 0.5], [0.5, 13.25]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     box(ctx, x - 0.2, y - 0.2, 0.4, 0.4, 10, '#c96f4a', '#a8573a', '#984a30');
     const p = iso(x, y); ctx.fillStyle = '#4f9a4f';
     [[0, -24, 8], [-6, -18, 6], [6, -18, 6]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, r, 0, 7); ctx.fill(); });
   } }));
   // コピー機（資料室の手前）
-  list.push({ depth: 15.6 + 7.0, draw: () => {
-    box(ctx, 15.2, 6.6, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
-    const p = iso(15.6, 7.0); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
+  list.push({ depth: 19.4 + 8.65, draw: () => {
+    box(ctx, 19.0, 8.25, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
+    const p = iso(19.4, 8.65); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
   } });
   // ウォーターサーバー（休憩室）
-  list.push({ depth: 3.4 + 11.9, draw: () => {
-    box(ctx, 3.1, 11.6, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
-    const p = iso(3.375, 11.875); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
+  list.push({ depth: 4.2 + 14.8, draw: () => {
+    box(ctx, 3.9, 14.5, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
+    const p = iso(4.175, 14.775); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
   } });
   // 資料室の書類棚（トロフィー置き場）
-  list.push({ depth: 17.5 + 3.8, draw: () => {
-    box(ctx, 16.2, 3.4, 3.0, 0.7, 34, '#b98d5e', '#9a7048', '#8a6038');
+  list.push({ depth: 22.0 + 4.6, draw: () => {
+    box(ctx, 20.25, 4.25, 3.6, 0.7, 34, '#b98d5e', '#9a7048', '#8a6038');
     const n = Math.min(state.trophies || 0, 12);
     for (let i = 0; i < n; i++) {
-      const p = iso(16.45 + i * 0.24, 3.75);
+      const p = iso(20.5 + i * 0.28, 4.6);
       ctx.fillStyle = '#e8b923'; ctx.fillRect(p.x - 3, p.y - 34 - 10, 6, 6); ctx.fillRect(p.x - 1, p.y - 34 - 4, 2, 3); ctx.fillRect(p.x - 3, p.y - 34 - 2, 6, 2);
     }
-    if ((state.trophies || 0) > 12) { const p = iso(19.3, 3.75); ctx.fillStyle = '#5b4126'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
+    if ((state.trophies || 0) > 12) { const p = iso(23.7, 4.6); ctx.fillStyle = '#5b4126'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
   } });
   // 玄関のドアと玄関マット
-  list.push({ depth: 19 + 13.7 - 0.5, draw: () => poly(ctx, [iso(18.3, 12.9), iso(19.8, 12.9), iso(19.8, 14.5), iso(18.3, 14.5)], '#b5835a') });
-  list.push({ depth: 20 + 13.7 + 0.6, draw: () => {
-    const a = iso(20, 12.8), b = iso(20, 14.6);
+  list.push({ depth: 24 + 17.1 - 0.5, draw: () => poly(ctx, [iso(23.3, 16.3), iso(24.8, 16.3), iso(24.8, 17.9), iso(23.3, 17.9)], '#b5835a') });
+  list.push({ depth: 25 + 17.1 + 0.6, draw: () => {
+    const a = iso(25, 16.2), b = iso(25, 18.0);
     poly(ctx, [a, b, up(b, 66), up(a, 66)], '#8a5a33', '#5b3a1e', 1.5);
-    poly(ctx, [iso(20, 13.0), iso(20, 14.4), up(iso(20, 14.4), 60), up(iso(20, 13.0), 60)], '#a8743f');
-    const k = iso(20, 13.25); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
+    poly(ctx, [iso(25, 16.4), iso(25, 17.8), up(iso(25, 17.8), 60), up(iso(25, 16.4), 60)], '#a8743f');
+    const k = iso(25, 16.65); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
   } });
   const deco = decorOf(t), wk = weatherKey();
-  if (wk === 'rain') list.push({ depth: 19.2 + 15.3, draw: () => {
-    box(ctx, 19.0, 15.1, 0.4, 0.4, 12, '#4a7b8f', '#3a6577', '#30586a');
-    const p = iso(19.2, 15.3); ctx.strokeStyle = '#e66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 2, p.y - 26); ctx.stroke();
+  if (wk === 'rain') list.push({ depth: 24.0 + 18.9, draw: () => {
+    box(ctx, 23.8, 18.7, 0.4, 0.4, 12, '#4a7b8f', '#3a6577', '#30586a');
+    const p = iso(24.0, 18.9); ctx.strokeStyle = '#e66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 2, p.y - 26); ctx.stroke();
   } });
-  if (deco === 'xmas') list.push({ depth: 14.6 + 1.2, draw: () => {
-    const p = iso(14.4, 1.0);
+  if (deco === 'xmas') list.push({ depth: 18.2 + 1.2, draw: () => {
+    const p = iso(18.0, 1.0);
     ctx.fillStyle = '#7a5232'; ctx.fillRect(p.x - 2, p.y - 8, 4, 8);
     ctx.fillStyle = '#2f7d4a';
     [[0, -46, 7], [0, -36, 11], [0, -24, 15]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.moveTo(p.x + dx, p.y + dy - r); ctx.lineTo(p.x + dx + r, p.y + dy + 6); ctx.lineTo(p.x + dx - r, p.y + dy + 6); ctx.closePath(); ctx.fill(); });
     ctx.fillStyle = '#ffd95a'; ctx.beginPath(); ctx.arc(p.x, p.y - 54, 3, 0, 7); ctx.fill();
     [['#e33', -6, -30], ['#39f', 5, -22], ['#fc3', -8, -16], ['#e33', 7, -36]].forEach(([col, dx, dy]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, 2, 0, 7); ctx.fill(); });
   } });
-  if (deco === 'newyear') [[19.6, 12.4], [19.6, 15.0]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+  if (deco === 'newyear') [[24.5, 15.5], [24.5, 18.75]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
     const p = iso(x, y); ctx.fillStyle = '#3f8a4a';
     [-4, 0, 4].forEach((dx, i) => ctx.fillRect(p.x + dx - 1.5, p.y - 28 + i * 3, 3, 26 - i * 3));
     ctx.fillStyle = '#c96f4a'; ctx.fillRect(p.x - 7, p.y - 6, 14, 6);
   } }));
-  if (deco === 'halloween') list.push({ depth: 18.6 + 12.4, draw: () => { const p = iso(18.6, 12.4); ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a00'; ctx.fillRect(p.x - 4, p.y - 8, 2, 2); ctx.fillRect(p.x + 2, p.y - 8, 2, 2); } });
-  if (deco === 'tanabata') list.push({ depth: 4.4 + 11.4, draw: () => { const p = iso(4.4, 11.4); ctx.fillStyle = '#5a9a4a'; ctx.fillRect(p.x - 1.5, p.y - 60, 3, 60); ['#f6c', '#6cf', '#fc6'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(p.x + (i % 2 ? 4 : -10), p.y - 50 + i * 12, 5, 9); }); } });
+  if (deco === 'halloween') list.push({ depth: 23.25 + 15.5, draw: () => { const p = iso(23.25, 15.5); ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a00'; ctx.fillRect(p.x - 4, p.y - 8, 2, 2); ctx.fillRect(p.x + 2, p.y - 8, 2, 2); } });
+  if (deco === 'tanabata') list.push({ depth: 5.5 + 14.25, draw: () => { const p = iso(5.5, 14.25); ctx.fillStyle = '#5a9a4a'; ctx.fillRect(p.x - 1.5, p.y - 60, 3, 60); ['#f6c', '#6cf', '#fc6'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(p.x + (i % 2 ? 4 : -10), p.y - 50 + i * 12, 5, 9); }); } });
   return list;
 }
 
@@ -1115,7 +1116,7 @@ function step(a, dt) {
   if (!a.path.length) return;
   const tgt = a.path[0];
   const dx = tgt[0] - a.x, dy = tgt[1] - a.y, dd = Math.hypot(dx, dy);
-  const sp = 2.6 * Math.min(SPEED, 4) * dt;
+  const sp = 3.0 * Math.min(SPEED, 4) * dt;
   const sx = (dx - dy); if (Math.abs(sx) > 0.01) a.face = sx >= 0 ? 1 : -1;
   a.walkPhase += dt * 11;
   if (dd <= sp) { a.x = tgt[0]; a.y = tgt[1]; a.path.shift(); }
