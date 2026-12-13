@@ -88,7 +88,8 @@
       const f = el('form', 'tform add');
       const body = el('input'); body.placeholder = 'やること（80字まで）'; body.maxLength = 80; body.required = true; body.setAttribute('aria-label', 'やること');
       const who = el('select'); who.setAttribute('aria-label', '担当');
-      CAST.forEach(c => { const o = el('option', null, c.name); o.value = c.id; who.appendChild(o); });
+      CAST.forEach(c => { const o = el('option', null, nameOf(c.id)); o.value = c.id; who.appendChild(o); });
+      who.classList.add('twho');
       who.value = localStorage.getItem('trust-office-last-who') || 'minitaku';
       const due = el('input'); due.type = 'date'; due.setAttribute('aria-label', '期限（なくてもよい）'); due.title = '期限（なくてもよい）';
       const go = el('button', 'tbtn primary', '追加'); go.type = 'submit';
@@ -149,6 +150,8 @@
     const inn = S.loggedIn;
     let box = $('taskForms');
     if (!box) { box = el('div', 'tforms'); box.id = 'taskForms'; ul.parentNode.insertBefore(box, ul); }
+    // 担当の選び先は、設定画面の名前にそろえる（名前があとから読み込まれても直す）
+    box.querySelectorAll('select.twho option').forEach(o => { const n = nameOf(o.value); if (o.textContent !== n) o.textContent = n; });
     const head = $('taskTools'), note = $('taskNote');
     const open = tasks ? tasks.filter(t => !t.done) : [];
     // 数え方：タスク欄で足したものの残り＋MOCの未着手の依頼書（自動で数える）
