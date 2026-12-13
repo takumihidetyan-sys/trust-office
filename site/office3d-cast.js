@@ -325,7 +325,7 @@ function gemini() {
 // 本体と同じ順番・名前・役割
 export const CAST = [
   { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', make: rascalulu },
-  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', make: minitaku },
+  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', make: minitaku },
   { id: 'chibishiba', name: 'ちびしば', role: '代表', make: chibishiba },
   { id: 'claude', name: 'Claude', role: '開発', make: claude },
   { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', make: obsidian },

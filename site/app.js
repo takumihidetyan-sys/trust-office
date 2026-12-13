@@ -52,7 +52,7 @@ const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
 /* ---------- キャスト ---------- */
 const CAST = [
   { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [12.5, 10], arrive: hm(7, 30), color: '#e8873a' },
-  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [6.9, 9.4], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', desk: [6.9, 9.4], arrive: hm(7, 55), color: '#2f5fa8' },
   { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [11.25, 5], arrive: hm(7, 57), color: '#3a3a3a' },
   { id: 'claude', name: 'Claude', role: '開発', desk: [8.1, 14.4], arrive: hm(7, 0), color: '#d97a3a' },
   { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [16.9, 5.6], arrive: hm(7, 10), color: '#7550c8' },
@@ -1259,7 +1259,6 @@ function drawBackground(t) {
   label(c, '会議室', up(iso(0, 6.6), 70)); // 壁の札（床だと会議中にキャラで隠れるため）
   label(c, '休憩室', iso(4.3, 19.5));
   label(c, '資料室・保管室', iso(24.4, 5.9));
-  label(c, '玄関', iso(24.7, 14.9));
 }
 function label(c, text, p) {
   const fs = Math.max(12, 11.5 / scale);
@@ -2075,8 +2074,8 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
 // 「どんなキャラ？」はオフィスでの設定。チャッピー＝ChatGPT、ジェミたん＝Gemini は名前からの対応（違えばここを直す）
 const CHAR_INFO = {
-  rascalulu: { what: 'Muse（るる）のキャラ。毎朝のAIニュースのまとめや、決まった時刻の定期作業をこなすAIアシスタント', does: '朝刊を玄関で受け取って届ける／連絡を仕分ける／ルーティン（定期作業）をこなす', link: ['minitaku', 'obsidian'], linkText: '朝刊を{minitaku}に手渡す。保管の作業は{obsidian}のいる保管室で' },
-  minitaku: { what: 'チームの投稿係のキャラ', does: 'SNS投稿の判断と、投稿ボタンを押す係。朝刊を掲示板に貼る', link: ['chappy', 'gemini'], linkText: '迷ったら{chappy}に相談し、数字は{gemini}に確かめてもらう' },
+  rascalulu: { what: 'Museのキャラ。毎朝AIニュースを発行し、決まった時刻の定期作業をこなすAIアシスタント', does: '朝刊を玄関で受け取って届ける／連絡を仕分ける／ルーティン（定期作業）をこなす', link: ['minitaku', 'obsidian'], linkText: '朝刊を{minitaku}に手渡す。保管の作業は{obsidian}のいる保管室で' },
+  minitaku: { what: 'AIやDXの推進を担うキャラ', does: 'AI・DXの推進役。新しいAIの使い方を考えて判断する／朝刊を掲示板に貼り出す', link: ['chappy', 'gemini'], linkText: '迷ったら{chappy}に相談し、数字は{gemini}に確かめてもらう' },
   chibishiba: { what: 'チームの代表のキャラ', does: '会議で方針を決める。みんなの仕事を見て回り、ほめる', link: ['minitaku', 'claude'], linkText: '{minitaku}や{claude}の様子を見に行く' },
   claude: { what: 'Anthropic のAI「Claude」のキャラ。このオフィスでは Claude Code として開発を担当', does: '依頼書を受け取り、コードを書いて画面で確かめ、レポートを書いて完了させる', link: ['obsidian'], linkText: '依頼書は{obsidian}から受け取り、完了書は{obsidian}が保管する' },
   obsidian: { what: 'ノートアプリ「Obsidian」のキャラ。資料室・保管室に常駐', does: 'MOCフォルダの依頼書・完了書・レポートを保管し、依頼書を{claude}に届ける', link: ['claude'], linkText: '依頼書を{claude}に手渡し、完了書を受け取って保管する' },
@@ -2089,7 +2088,7 @@ function nowDoing(a) {
   if (st.k === 'off') out.push('退社しています（不在）');
   else {
     const w = a.c.id === 'rascalulu' ? museWorkNow(t) : null;
-    if (w) out.push(`${w.kind.icon} るるの作業中：${dispName(w.text)}`);
+    if (w) out.push(`${w.kind.icon} Museの作業中：${dispName(w.text)}`);
     else if (a.borrowed) out.push('できごとの対応中（受け渡し・相談・お祝いなど）');
     else if (a.errand) out.push('用事で席を外しています');
     else if (k === 'meet') out.push('会議室で会議中');
@@ -2142,9 +2141,9 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && cardId &
 /* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
 const FLOW = [
   { k: 'moc', title: '依頼の流れ', types: ['moc', 'done'], nodes: [
-    { icon: '📝', label: '依頼書', sub: 'るるが書く' }, { id: 'obsidian', sub: '保管・受け渡し' }, { id: 'claude', sub: '開発' }, { icon: '✅', label: '完了書', sub: '保管される' }] },
+    { icon: '📝', label: '依頼書', sub: 'Museが書く' }, { id: 'obsidian', sub: '保管・受け渡し' }, { id: 'claude', sub: '開発' }, { icon: '✅', label: '完了書', sub: '保管される' }] },
   { k: 'news', title: '朝刊の流れ（毎朝8:00）', types: ['newspaper'], nodes: [
-    { icon: '📰', label: 'AIニュース', sub: 'Museが作る' }, { id: 'rascalulu', sub: '受け取る' }, { id: 'minitaku', sub: '貼り出す' }, { icon: '📌', label: '掲示板', sub: '朝刊' }] },
+    { icon: '📰', label: 'AIニュース', sub: 'Museが発行' }, { id: 'rascalulu', sub: '受け取る' }, { id: 'minitaku', sub: '貼り出す' }, { icon: '📌', label: '掲示板', sub: '朝刊' }] },
   { k: 'team', title: '相談・調査・投稿', types: ['consult', 'research', 'post', 'boost'], nodes: [
     { id: 'gemini', sub: '調べて届ける' }, { id: 'minitaku', sub: '判断する' }, { id: 'chappy', sub: '相談にのる', both: true }, { icon: '📱', label: 'SNS投稿', sub: '公開する', from: 1 }] },
 ];

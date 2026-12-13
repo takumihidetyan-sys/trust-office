@@ -124,7 +124,7 @@ export function mount(kit, host) {
     seg([20, 14.4], [20, 15.75]); seg([21.9, 14.4], [25, 14.4]);
     c.setLineDash([]);
     c.fillStyle = floorDay ? 'rgba(20,80,100,.45)' : 'rgba(190,235,240,.5)'; c.font = `bold ${PX * 0.62}px sans-serif`; c.textAlign = 'center';
-    [['会議室', 3.0, 7.4], ['休憩室', 3.0, 19.4], ['資料室・保管室', 21.9, 6.4], ['玄関', 23.4, 15.2]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
+    [['会議室', 3.0, 7.4], ['休憩室', 3.0, 19.4], ['資料室・保管室', 21.9, 6.4]].forEach(([s, x, y]) => c.fillText(s, x * PX, y * PX));
     // 玄関マット
     c.fillStyle = '#1f6f68'; c.fillRect(...r(23.3, 16.3, 24.8, 17.9));
   });
