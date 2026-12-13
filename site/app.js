@@ -2825,7 +2825,7 @@ $('ccFollow').addEventListener('click', () => {
 // キャラの下には設定画面の「役割」をそのまま出す（図と設定で書き方が食い違わないように）。各キャラは図に1回だけ出す
 const FLOW = [
   { k: 'moc', title: '依頼の流れ：依頼書を受け渡して開発する', types: ['moc', 'start', 'done'], nodes: [
-    { icon: '📝', label: '依頼書', sub: '{rascalulu}が運ぶ' }, { id: 'obsidian' }, { icon: '✋', label: '承認待ち', sub: '代表が確認' }, { id: 'claude' }, { icon: '✅', label: '完了書', sub: '棚にしまう' }] },
+    { icon: '📝', label: '依頼書', sub: '{rascalulu}が\u200b運ぶ' }, { id: 'obsidian' }, { icon: '✋', label: '承認待ち', sub: '代表が確認' }, { id: 'claude' }, { icon: '✅', label: '完了書', sub: '棚にしまう' }] },
   { k: 'news', title: '朝刊の流れ（毎朝8:00）：受け取って掲示板へ', types: ['newspaper'], nodes: [
     { icon: '📰', label: 'AIニュース', sub: 'Museが発行' }, { id: 'rascalulu' }, { icon: '📌', label: '掲示板', sub: '貼り出す' }] },
   { k: 'team', title: '相談・調査・投稿：調べて、相談して、投稿する', types: ['consult', 'research', 'post', 'boost'], nodes: [

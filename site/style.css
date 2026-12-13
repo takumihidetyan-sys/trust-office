@@ -773,3 +773,5 @@ html:not(.is-day) .mem.away .mem-tx small{color:#ffd39a}
 .msg-text{line-break:strict}
 /* 自動の言葉の区切りが使えないブラウザ（Safari など）では、文節ごとの塊（.ph）の間だけで折り返す */
 .msg-text .ph{white-space:nowrap}
+/* 連携図の小さな説明：英字の名前（Rascalulu など）を途中で折らない */
+.flow-node small{overflow-wrap:normal;word-break:normal;line-break:strict}
