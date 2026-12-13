@@ -274,19 +274,33 @@ const rawNight = t => t.min >= hm(22, 0) || t.min < hm(6, 30);
 const rawDusk = t => t.min >= hm(17, 0) && t.min < hm(18, 30);
 const isNight = t => lightMode === 'night' || (lightMode === 'auto' && rawNight(t));
 const isDusk = t => lightMode === 'auto' && rawDusk(t);
-// 窓の外が暗いか（夕方以降と夜明け前）
-const isDark = t => lightMode === 'night' || (lightMode === 'auto' && (rawNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0)));
-// 場面の時刻：手動で朝にしたら、みんなが出社している時間（9:30）として動く。夜にしたら、退社後（23:00）として動く
-// 時計・ルーティン・朝刊など「本当の時刻」で決まるものは、そのまま本当の時刻を使う
-const withMin = (t, m) => Object.assign({}, t, { min: m, h: Math.floor(m / 60), mi: m % 60 });
-function sceneT(t) {
-  if (lightMode === 'day' && !(t.min >= hm(8, 5) && t.min < hm(18, 0))) return withMin(t, hm(9, 30));
-  if (lightMode === 'night' && !(t.min >= hm(22, 30) || t.min < hm(7, 0))) return withMin(t, hm(23, 0));
-  return t;
-}
+const fmtHM = m => `${Math.floor(m / 60)}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+// 自動の切り替え時刻（v8 依頼書の例「次は7:00に朝」「次は18:30に夜」どおり。7:00 は出社タイムの始まり）
+const DAY_START = hm(7, 0), NIGHT_START = hm(18, 30);
+const isDarkAuto = t => t.min >= NIGHT_START || t.min < DAY_START;
+// 窓の外が暗いか（夜の表示か）
+const isDark = t => lightMode === 'night' || (lightMode === 'auto' && isDarkAuto(t));
 // 自動のとき、次に朝／夜へ切り替わる時刻
-const nextAutoSwitch = t => (isDarkAuto(t) ? { at: '6:00', to: '朝' } : { at: '18:30', to: '夜' });
-const isDarkAuto = t => rawNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0);
+const nextAutoSwitch = t => (isDarkAuto(t) ? { at: fmtHM(DAY_START), to: '朝' } : { at: fmtHM(NIGHT_START), to: '夜' });
+// 場面の時刻：手動の朝・夜で、本当の時刻がその場面に合わないときは、朝は 9:30、夜は 23:00 から時間が進む
+//   （朝は 8:05〜18:00、夜は 22:30〜7:00 の中をくり返す。切り替えた時刻から、本当の時計と同じ速さで進む）
+// 時計・ルーティン・朝刊など「本当の時刻」で決まるものは、そのまま本当の時刻を使う
+const withMin = (t, m) => Object.assign({}, t, { min: m, h: Math.floor(m / 60), mi: Math.floor(m % 60) });
+const SCENE_WIN = { day: { a: hm(8, 5), b: hm(18, 0), start: hm(9, 30) }, night: { a: hm(22, 30), b: hm(7, 0), start: hm(23, 0) } };
+const inWin = (w, m) => (w.a < w.b ? m >= w.a && m < w.b : m >= w.a || m < w.b);
+let manualClock = null; // { mode, at }：場面の時計が動き始めた時刻
+function sceneT(t) {
+  if (lightMode === 'auto') return t;
+  const w = SCENE_WIN[lightMode];
+  if (!manualClock || manualClock.mode !== lightMode) {
+    if (inWin(w, t.min)) return t; // 本当の時刻が合っているあいだは、本当の時刻
+    manualClock = { mode: lightMode, at: nowMs() };
+  }
+  const len = (w.b - w.a + 1440) % 1440;
+  const el = Math.max(0, (nowMs() - manualClock.at) / 60000);
+  const off = ((w.start - w.a + 1440) % 1440 + el) % len;
+  return withMin(t, (w.a + off) % 1440);
+}
 function seasonOf(t) { const m = t.mo; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; }
 function decorOf(t) {
   const { mo, d } = t;
@@ -792,6 +806,7 @@ function setLight(m) {
   if (m === lightMode) return;
   lightMode = m;
   try { localStorage.setItem('office-light', lightMode); } catch (e) { /* 保存できなくても動く */ }
+  manualClock = null; lastTickMin = Math.floor(sceneT(jst(nowMs())).min); // 場面の時刻が飛ぶので、そのあいだの出来事は起こさない
   bgKey = ''; applyLight(jst(nowMs())); renderHeader(jst(nowMs()));
   toast(lightMode === 'auto' ? '時刻に合わせて、朝と夜を自動で切り替えます' : lightMode === 'day' ? '朝モード：みんなが出社してきます' : '夜モード：退社の時間です');
 }
@@ -1943,10 +1958,12 @@ function tick(t, initial) {
     }
   }
   // 時刻で起きる出来事（分が変わったとき）
-  if (initial) { lastTickMin = Math.floor(t.min); return; }
-  const cur = Math.floor(t.min);
+  if (initial) { lastTickMin = Math.floor(sceneT(t).min); return; }
+  const cur = Math.floor(sceneT(t).min); // 手動の朝・夜では、場面の時刻で出来事が起きる
   if (cur === lastTickMin) return;
   const prev = lastTickMin; lastTickMin = cur;
+  // 手動の場面がひと回りして始めに戻ったときは、そのあいだの出来事を起こさない
+  if (lightMode !== 'auto' && prev != null && Math.min((cur - prev + 1440) % 1440, (prev - cur + 1440) % 1440) > 5) return;
   const crossed = m => (prev < cur ? (m > prev && m <= cur) : (m > prev || m <= cur));
   if (crossed(hm(7, 55))) say(A.minitaku, pick(['おはよう！今日も押していこう', 'おはよう。ネタはもう温めてある']));
   if (crossed(hm(7, 57))) { say(A.chibishiba, `${greetingOf(t)}！`); }
@@ -2305,7 +2322,6 @@ function renderDaily(t) {
 }
 
 /* ---------- 季節・曜日のイベント：その時間はみんなで集まる ---------- */
-const fmtHM = m => `${Math.floor(m / 60)}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
 const PARTY_BREAK = { minitaku: [4.7, 17.0], chibishiba: [4.14, 18.17], claude: [2.87, 18.46], rascalulu: [1.85, 17.65], chappy: [1.85, 16.35], gemini: [2.87, 15.54], obsidian: [4.14, 15.83] }; // 休憩室で輪になる
 function partySpot(c, sp) {
   if (sp.where === 'meet') return meetSpot(c);
@@ -2466,7 +2482,7 @@ async function runDemo() {
 function stopDemo(done) {
   if (!demo) return;
   lightMode = demo.prevMode; demo = null;
-  demoClock = null; lastTickMin = Math.floor(jst(nowMs()).min); bgKey = '';
+  demoClock = null; manualClock = null; lastTickMin = Math.floor(sceneT(jst(nowMs())).min); bgKey = '';
   for (let i = localChat.length - 1; i >= 0; i--) if (localChat[i].demo) localChat.splice(i, 1);
   $('demoCap').hidden = true; $('demoCap').parentNode.style.setProperty('--cap-h', '0px'); $('demoBtn').textContent = '▶ 1日デモ'; $('demoBtn').setAttribute('aria-pressed', 'false');
   document.documentElement.classList.remove('demo-on');
