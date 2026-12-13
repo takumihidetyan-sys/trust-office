@@ -51,15 +51,16 @@ const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
 
 /* ---------- キャスト ---------- */
 const CAST = [
-  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [16, 13], arrive: hm(7, 30), color: '#e8873a' },
-  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', desk: [10.4, 12.4], arrive: hm(7, 55), color: '#2f5fa8' },
-  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [14.75, 8], arrive: hm(7, 57), color: '#3a3a3a' },
-  { id: 'claude', name: 'Claude', role: '開発', desk: [11.6, 17.4], arrive: hm(7, 0), color: '#d97a3a' },
-  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [20.4, 8.6], arrive: hm(7, 10), color: '#7550c8' },
-  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [17.25, 19.25], arrive: hm(7, 20), color: '#555' },
-  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [21.6, 14.9], arrive: hm(7, 25), color: '#6a6ee8' },
+  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [16.5, 13], arrive: hm(7, 30), color: '#e8873a' },
+  { id: 'minitaku', name: 'ミニたく', role: 'AI・DX推進', desk: [9.2, 12.2], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [14.9, 6.5], arrive: hm(7, 57), color: '#3a3a3a' },
+  { id: 'claude', name: 'Claude', role: '開発', desk: [10.8, 18.7], arrive: hm(7, 0), color: '#d97a3a' },
+  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [27.05, 4.6], noDesk: true, arrive: hm(7, 10), color: '#7550c8' }, // 机はなし（保管庫の書類棚がObsidianくんの場所。desk は棚の位置）
+  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [18.1, 21.1], arrive: hm(7, 20), color: '#555' },
+  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [23.8, 15.5], arrive: hm(7, 25), color: '#6a6ee8' },
 ];
 const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
+const DESK_CAST = CAST.filter(c => !c.noDesk); // 机のあるキャラ
 const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
 // 設定画面（Supabase）から来るもの：チャットのアイコン、ルーティン
 const ICONS = {};
@@ -68,9 +69,13 @@ const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || n
 
 const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
 const exitOf = c => { const s = seatOf(c); return [s[0] + 1.15, s[1] - 1.15]; };
+// だれかの所へ行くときに立つ場所（Obsidianくんは机がないので、保管庫の書類棚の前）
+const visitSpot = c => (c.id === 'obsidian' ? ARCHIVE_VISIT : exitOf(c));
 const DOOR_IN = [28.7, 21.1], DOOR_OUT = [30.9, 21.1];
 const BOARD_SPOT = [10.4, 1.25];
 const ARCHIVE_SPOT = [26.6, 2.3];
+const ARCHIVE_VISIT = [26.6, 6.0]; // Obsidianくんに用事があるときに立つ場所（保管庫の書類棚の前）
+const COPIER = [26.0, 9.0];       // コピー機（左奥の角）
 // 会議室：画面に対して横長のテーブルを置き、奥の列3人・手前の列4人で並ぶ。
 // (s, d) は「奥行き（gx+gy）」と「左右（gx-gy）」。左右を3以上ずらして顔が重ならないようにする
 const sd = (s, d) => [(s + d) / 2, (s - d) / 2];
@@ -246,7 +251,7 @@ function desired(c, t, real = t) {
     const order = ['minitaku', 'chibishiba', 'claude', 'rascalulu', 'obsidian', 'gemini', 'chappy'];
     const i = Math.floor(m - hm(15, 0));
     const who = BY[order[i]];
-    return { key: 'snack' + i, pos: who.id === 'chappy' ? seatOf(c) : who.id === 'obsidian' ? [ARCHIVE_SPOT[0] - 0.9, ARCHIVE_SPOT[1] + 0.4] : exitOf(who), visible: true, pose: 'stand' };
+    return { key: 'snack' + i, pos: who.id === 'chappy' ? seatOf(c) : visitSpot(who), visible: true, pose: 'stand' };
   }
   // Obsidianくんは資料室・保管室が居場所（用事のときだけ出てきて、終わったら戻る）
   if (c.id === 'obsidian') return { key: 'archive', pos: ARCHIVE_SPOT, visible: true, pose: 'stand' };
@@ -329,10 +334,109 @@ const isSeated = a => a.visible && !a.path.length && a.pose === 'sit' && dist([a
 // ふだんの居場所（Obsidianくんは保管室、ほかは自分の席）
 const homeOf = c => (c.id === 'obsidian' ? ARCHIVE_SPOT : seatOf(c));
 const atHome = a => (a.c.id === 'obsidian' ? a.visible && !a.path.length && dist([a.x, a.y], ARCHIVE_SPOT) < 0.2 : isSeated(a));
+/* ---------- 机・家具をよけて歩く（細かいマス目で道を探す） ---------- */
+const NAV = 0.25, NAV_M = 0.32;                      // マスの細かさ・体の半径ぶんの余白
+const NAV_W = Math.ceil((GX + 1.6) / NAV), NAV_H = Math.ceil(GY / NAV);
+let OBST = [];                                       // 通れない四角 [x0, y0, x1, y1]（余白こみ）
+function buildObstacles() {
+  const L = [], r = (x0, y0, x1, y1) => L.push([x0 - NAV_M, y0 - NAV_M, x1 + NAV_M, y1 + NAV_M]);
+  DESK_CAST.forEach(c => { const boss = c.id === 'chibishiba', w = boss ? 2.2 : 1.8, d = boss ? 1.4 : 1.25; r(c.desk[0] - w / 2, c.desk[1] - d / 2, c.desk[0] + w / 2, c.desk[1] + d / 2); });
+  r(0.1, 18.75, 0.95, 22.95);   // ソファ
+  r(3.75, 20.4, 4.45, 21.3);    // ローテーブル
+  r(3.9, 18.5, 4.45, 19.05);    // ウォーターサーバー
+  r(25.25, 4.25, 28.85, 4.95);  // 保管庫の書類棚
+  r(COPIER[0] - 0.4, COPIER[1] - 0.4, COPIER[0] + 0.4, COPIER[1] + 0.4); // コピー機
+  PLANTS.forEach(([x, y]) => r(x - 0.22, y - 0.22, x + 0.22, y + 0.22));
+  OBST = L;
+}
+const MEET_SD = [MEET_C[0] + MEET_C[1], MEET_C[0] - MEET_C[1]];
+function blockedAt(x, y) {
+  const inDoor = x > GX - 1.6 && y > 20.25 && y < 21.95; // 玄関の出入り口
+  if (x < 0.35 || y < 0.35 || y > GY - 0.35 || x > (inDoor ? GX + 1.5 : GX - 0.35)) return true;
+  // 会議テーブル（斜めに置いた長いテーブル）
+  if (Math.abs(x + y - MEET_SD[0]) < 1.3 + 0.45 && Math.abs(x - y - MEET_SD[1]) < 4.9 + 0.45) return true;
+  for (const o of OBST) if (x > o[0] && x < o[2] && y > o[1] && y < o[3]) return true;
+  return false;
+}
+let NAV_GRID = null;
+function navGrid() {
+  if (NAV_GRID) return NAV_GRID;
+  buildObstacles();
+  NAV_GRID = new Uint8Array(NAV_W * NAV_H);
+  for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) NAV_GRID[j * NAV_W + i] = blockedAt((i + 0.5) * NAV, (j + 0.5) * NAV) ? 1 : 0;
+  return NAV_GRID;
+}
+const cellOf = p => [Math.max(0, Math.min(NAV_W - 1, Math.floor(p[0] / NAV))), Math.max(0, Math.min(NAV_H - 1, Math.floor(p[1] / NAV)))];
+const cellPt = (i, j) => [(i + 0.5) * NAV, (j + 0.5) * NAV];
+function lineFree(p, q) {
+  const n = Math.ceil(dist(p, q) / 0.08);
+  for (let k = 0; k <= n; k++) { const t = n ? k / n : 0; if (blockedAt(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)) return false; }
+  return true;
+}
+// いちばん近い通れるマス（机に寄った場所から歩き出すとき・机の前で止まるとき）
+function nearestFree(p) {
+  const g = navGrid(), [ci, cj] = cellOf(p);
+  if (!g[cj * NAV_W + ci]) return [ci, cj];
+  for (let r = 1; r < 16; r++) {
+    let best = null, bd = 1e9;
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+      if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || g[j * NAV_W + i]) continue;
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+      const d = dist(cellPt(i, j), p); if (d < bd) { bd = d; best = [i, j]; }
+    }
+    if (best) return best;
+  }
+  return [ci, cj];
+}
+// p から q への道（曲がり角の点の並び。最後は q）
+function findPath(p, q) {
+  navGrid(); // 机の四角を先に用意する
+  if (lineFree(p, q)) return [q.slice()];
+  const g = navGrid(), [si, sj] = nearestFree(p), [gi, gj] = nearestFree(q);
+  const N = NAV_W * NAV_H, start = sj * NAV_W + si, goal = gj * NAV_W + gi;
+  const gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const heap = []; const push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i) { const u = (i - 1) >> 1; if (heap[u][0] <= heap[i][0]) break; [heap[u], heap[i]] = [heap[i], heap[u]]; i = u; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const h = k => { const dx = Math.abs(k % NAV_W - gi), dy = Math.abs(((k / NAV_W) | 0) - gj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+  gs[start] = 0; push(h(start), start);
+  let found = false;
+  while (heap.length) {
+    const [, k] = pop();
+    if (done[k]) continue; done[k] = 1;
+    if (k === goal) { found = true; break; }
+    const i = k % NAV_W, j = (k / NAV_W) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= NAV_W || nj >= NAV_H) continue;
+      const nk = nj * NAV_W + ni;
+      if (g[nk] || done[nk]) continue;
+      if (di && dj && (g[j * NAV_W + ni] || g[nj * NAV_W + i])) continue; // 角をかすめない
+      const ng = gs[k] + (di && dj ? 1.414 : 1);
+      if (ng < gs[nk]) { gs[nk] = ng; from[nk] = k; push(ng + h(nk), nk); }
+    }
+  }
+  if (!found) return [q.slice()];
+  const cells = [];
+  for (let k = goal; k !== -1; k = from[k]) cells.push(cellPt(k % NAV_W, (k / NAV_W) | 0));
+  cells.reverse();
+  // 見通せるところは、まっすぐ歩く（曲がり角だけ残す）
+  const out = [];
+  let cur = p, idx = 0;
+  if (!lineFree(p, cells[0])) { out.push(cells[0]); cur = cells[0]; }
+  while (idx < cells.length) {
+    if (lineFree(cur, q)) break;
+    let far = idx;
+    for (let k = cells.length - 1; k > idx; k--) if (lineFree(cur, cells[k])) { far = k; break; }
+    out.push(cells[far]); cur = cells[far]; idx = far + 1;
+  }
+  out.push(q.slice());
+  return out;
+}
 function routeTo(a, target, { visible = true } = {}) {
   const pts = [];
   const here = [a.x, a.y];
-  const fromSeat = a.key === 'seat' || a.key === 'forgot' || a.key === 'muse-desk';
+  const fromSeat = !a.c.noDesk; // 席にいるかは場所で決める（行き先の key は先に変わっていることがある）
   if (!a.visible) { // 玄関から入ってくる
     a.x = DOOR_OUT[0]; a.y = DOOR_OUT[1]; a.alpha = 0; a.visible = true;
     pts.push(DOOR_IN.slice());
@@ -346,7 +450,16 @@ function routeTo(a, target, { visible = true } = {}) {
     pts.push(target.slice());
     a.leaving = false;
   }
-  a.path = pts;
+  // 点と点のあいだは、机や家具をよけた道にする（席に出入りする一歩はそのまま）
+  const out = [];
+  let cur = [a.x, a.y];
+  for (const q of pts) {
+    // 自分の席と、席を立った一歩先のあいだだけは、まっすぐ（椅子を引いて立つ動き）
+    const s0 = seatOf(a.c), e0 = exitOf(a.c), seatStep = !a.c.noDesk && ((dist(cur, s0) < 0.3 && dist(q, e0) < 0.05) || (dist(cur, e0) < 0.3 && dist(q, s0) < 0.05));
+    if (seatStep) out.push(q); else out.push(...findPath(cur, q));
+    cur = q;
+  }
+  a.path = out;
 }
 function walkTo(a, target) {
   return new Promise(res => { routeTo(a, target); a.onArrive = res; });
@@ -455,7 +568,7 @@ async function visit(a, toId, item, lines, replies) {
   const b = A[toId];
   if (!b || !present(toId)) return;
   if (item) hold(a, item);
-  await walkTo(a, exitOf(b.c));
+  await walkTo(a, visitSpot(b.c));
   if (item) hold(a, null);
   say(a, pick(lines)); await wait(1700);
   if (present(toId) && !b.path.length) { say(b, pick(replies)); hop(b); await wait(1800); }
@@ -1216,8 +1329,8 @@ function drawBackground(t) {
     poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FL[z][(gx + gy) % 2]);
   }
   // オフィス中央のラグ
-  poly(c, [iso(12.25, 6.5), iso(22.75, 6.5), iso(22.75, 21), iso(12.25, 21)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
-  poly(c, [iso(12.75, 7), iso(22.25, 7), iso(22.25, 20.5), iso(12.75, 20.5)], null, 'rgba(44,201,181,.18)', 1);
+  poly(c, [iso(8.4, 4.6), iso(24.75, 4.6), iso(24.75, 22.6), iso(8.4, 22.6)], 'rgba(44,201,181,.07)', 'rgba(44,201,181,.35)', 1.5);
+  poly(c, [iso(8.9, 5.1), iso(24.25, 5.1), iso(24.25, 22.1), iso(8.9, 22.1)], null, 'rgba(44,201,181,.18)', 1);
   // 部屋の境目（点線）
   c.save(); c.setLineDash([5, 4]); c.strokeStyle = day ? 'rgba(30,110,130,.28)' : 'rgba(125,200,225,.28)'; c.lineWidth = 1.5;
   const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
@@ -1404,6 +1517,18 @@ function drawWeatherFx(now) {
 }
 
 /* 家具・キャラ（奥から順に描く） */
+function drawTaskBadge(id, p) {
+  const tk = window.officeTasks && window.officeTasks.deskBadge ? window.officeTasks.deskBadge(id) : null;
+  if (!tk || !tk.open) return;
+  const txt = String(tk.open > 99 ? '99+' : tk.open);
+  ctx.save(); ctx.font = 'bold 12px sans-serif';
+  const bw = Math.max(18, ctx.measureText(txt).width + 10);
+  ctx.fillStyle = tk.late ? '#d23c3c' : '#e8873a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  roundRect(ctx, p.x - bw / 2, p.y - 9, bw, 18, 9); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p.x, p.y + 0.5);
+  ctx.restore();
+}
+
 function deskDrawable(c, t) {
   const boss = c.id === 'chibishiba';
   const [cx, cy] = c.desk, w = boss ? 2.2 : 1.8, d = boss ? 1.4 : 1.25, h = boss ? 20 : 18;
@@ -1436,16 +1561,7 @@ function deskDrawable(c, t) {
       ctx.restore(); ctx.textAlign = 'left';
     }
     // 机の前面に、まだ終わっていないタスクの数（tasks.js から。期限切れがあれば赤）
-    const tk = window.officeTasks && window.officeTasks.deskBadge ? window.officeTasks.deskBadge(c.id) : null;
-    if (tk && tk.open) {
-      const p = up(iso(gx + w * 0.5, gy + d), h * 0.5), txt = String(tk.open > 99 ? '99+' : tk.open);
-      ctx.save(); ctx.font = 'bold 12px sans-serif';
-      const bw = Math.max(18, ctx.measureText(txt).width + 10);
-      ctx.fillStyle = tk.late ? '#d23c3c' : '#e8873a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-      roundRect(ctx, p.x - bw / 2, p.y - 9, bw, 18, 9); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p.x, p.y + 0.5);
-      ctx.restore();
-    }
+    drawTaskBadge(c.id, up(iso(gx + w * 0.5, gy + d), h * 0.5));
     // Claudeのランプ
     if (c.id === 'claude') {
       const p = iso(gx + w - 0.2, gy + 0.25);
@@ -1718,9 +1834,9 @@ function staticDrawables(t) {
     [[0, -24, 8], [-6, -18, 6], [6, -18, 6]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, r, 0, 7); ctx.fill(); });
   } }));
   // コピー機（資料室の手前）
-  list.push({ depth: 24.4 + 8.65, draw: () => {
-    box(ctx, 24.0, 8.25, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
-    const p = iso(24.4, 8.65); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
+  list.push({ depth: COPIER[0] + COPIER[1], draw: () => {
+    box(ctx, COPIER[0] - 0.4, COPIER[1] - 0.4, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
+    const p = iso(COPIER[0], COPIER[1]); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
   } });
   // ウォーターサーバー（休憩室）
   list.push({ depth: 4.2 + 18.8, draw: () => {
@@ -2056,7 +2172,8 @@ function frame(now) {
   base(ctx);
   const list = staticDrawables(t);
   list.push(bossRugDrawable());
-  CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); list.push(chairArmsDrawable(c)); });
+  DESK_CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); list.push(chairArmsDrawable(c)); });
+  list.push({ depth: 27.05 + 4.95, draw: () => drawTaskBadge('obsidian', up(iso(27.05, 4.95), 17)) });
   actors.forEach(a => list.push(actorDrawable(a, now)));
   list.sort((p, q2) => p.depth - q2.depth).forEach(d => { base(ctx); d.draw(); });
   drawShade(t);
@@ -2095,7 +2212,7 @@ function start() {
   setInterval(fetchState, Math.max(15000, CFG.pollMs || 60000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
 }
-if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)), incident: id => enqueue({ id: 'inc-test-' + id, type: 'incident', inc: INCIDENTS.find(x => x.id === id) }), incidentOf: () => incidentOf(jst(nowMs())) };
+if (qs.has('debug')) window.__office = { findPath, blockedAt, actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)), incident: id => enqueue({ id: 'inc-test-' + id, type: 'incident', inc: INCIDENTS.find(x => x.id === id) }), incidentOf: () => incidentOf(jst(nowMs())) };
 // タスク欄（tasks.js）に渡すもの
 window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
@@ -2109,7 +2226,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   openCard: id => openCard(id),
   pet: id => petChar(id),
   toast: text => toast(text),
-  world: { GX, GY, PLANTS, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
+  world: { GX, GY, PLANTS, COPIER, DESK_CAST, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */

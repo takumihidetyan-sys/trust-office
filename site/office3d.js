@@ -113,9 +113,9 @@ export function mount(kit, host) {
       c.fillRect(gx * PX, gy * PX, PX, PX);
     }
     const r = (x0, y0, x1, y1) => [x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX];
-    c.fillStyle = 'rgba(44,201,181,.07)'; c.fillRect(...r(12.25, 6.5, 22.75, 21));
-    c.strokeStyle = 'rgba(44,201,181,.4)'; c.lineWidth = 3; c.strokeRect(...r(12.25, 6.5, 22.75, 21));
-    c.strokeStyle = 'rgba(44,201,181,.2)'; c.lineWidth = 2; c.strokeRect(...r(12.75, 7, 22.25, 20.5));
+    c.fillStyle = 'rgba(44,201,181,.07)'; c.fillRect(...r(8.4, 4.6, 24.75, 22.6));
+    c.strokeStyle = 'rgba(44,201,181,.4)'; c.lineWidth = 3; c.strokeRect(...r(8.4, 4.6, 24.75, 22.6));
+    c.strokeStyle = 'rgba(44,201,181,.2)'; c.lineWidth = 2; c.strokeRect(...r(8.9, 5.1, 24.25, 22.1));
     c.setLineDash([10, 8]); c.strokeStyle = 'rgba(125,200,225,.32)'; c.lineWidth = 3;
     const seg = (a, b) => { c.beginPath(); c.moveTo(a[0] * PX, a[1] * PX); c.lineTo(b[0] * PX, b[1] * PX); c.stroke(); };
     seg([8.1, 0], [8.1, 5.75]); seg([0, 8.1], [5.5, 8.1]);
@@ -255,8 +255,8 @@ export function mount(kit, host) {
     });
   });
   // コピー機
-  boxAt(24.0, 8.25, 0.8, 0.8, 0.6, '#e9edf2');
-  boxAt(24.55, 8.95, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
+  boxAt(W.COPIER[0] - 0.4, W.COPIER[1] - 0.4, 0.8, 0.8, 0.6, '#e9edf2');
+  boxAt(W.COPIER[0] + 0.15, W.COPIER[1] + 0.3, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
   // 資料室の書類棚（トロフィー置き場）
   boxAt(25.25, 4.25, 3.6, 0.7, 0.9, '#3a5688');
   const trophies = new THREE.Group(); scene.add(trophies);
@@ -293,7 +293,7 @@ export function mount(kit, host) {
 
   // 机と椅子（7人分）
   const desks = {};
-  W.CAST.forEach(c => {
+  W.DESK_CAST.forEach(c => { // 机のあるキャラだけ（Obsidianくんは保管庫の書類棚が居場所）
     const g = new THREE.Group(); g.position.set(c.desk[0], 0, c.desk[1]); scene.add(g);
     const boss = c.id === 'chibishiba';
     const DW = boss ? 2.2 : DESK_W, DD = boss ? 1.4 : DESK_D;
@@ -428,6 +428,7 @@ export function mount(kit, host) {
     // 画面とランプ
     W.CAST.forEach(c => {
       const d = desks[c.id], a = W.byId[c.id];
+      if (!d) return;
       const on = a && a.visible && !W.isNightEmpty(t);
       d.screenMat.emissive.set(on ? '#7fd4c1' : '#000000'); d.screenMat.color.set(on ? '#7fd4c1' : '#3b4a6b');
       if (d.lamp) {
@@ -464,7 +465,7 @@ export function mount(kit, host) {
       let x = a.x, y = 0, z = a.y;
       { // 席の近くでは、机の左右の真ん中へ寄せる（椅子と同じ位置に座るように）
         const [sx, sz] = W.seatOf(a.c), d = Math.hypot(a.x - sx, a.y - sz);
-        const k = seated ? 1 : Math.max(0, 1 - d / 1.2);
+        const k = a.c.noDesk ? 0 : seated ? 1 : Math.max(0, 1 - d / 1.2);
         x += (a.c.desk[0] - sx) * k;
         if (!seated) z -= SEAT_BACK * k;
       }
