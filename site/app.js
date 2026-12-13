@@ -27,9 +27,11 @@ let baseVirt = Date.now();
 })();
 // 1日デモの間は、デモの時計（場面の時刻から、ふつうの速さで進む）を使う
 let demoClock = null, demoSince = 0;
-// キャラの動きの速さ（1／1.5／2 倍）。歩く速さ・出来事の間合い・吹き出しの長さに効く。時計の進み方は変えない。端末に保存
-const PACES = [1, 1.5, 2];
-let PACE = (() => { try { const v = Number(localStorage.getItem('office-pace')); return PACES.includes(v) ? v : 2; } catch (e) { return 2; } })(); // はじめは 2.0
+// キャラの動きの速さ（ボタンは 1.0／1.5／2.0）。歩く速さ・出来事の間合い・吹き出しの長さに効く。時計の進み方は変えない。端末に保存
+// ボタンの 1.0 は、もとの動き（2026-12-14 より前）の2倍の速さ。1.5 は3倍、2.0 は4倍
+const PACES = [1, 1.5, 2], PACE_BASE = 2;
+let paceSel = (() => { try { const v = Number(localStorage.getItem('office-pace-v2')); return PACES.includes(v) ? v : 1; } catch (e) { return 1; } })();
+let PACE = paceSel * PACE_BASE;
 const realNowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
 const nowMs = () => (demoClock != null ? demoClock + (Date.now() - demoSince) : realNowMs());
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -471,7 +473,7 @@ function walkTo(a, target) {
 
 /* ---------- 吹き出し・跳ねる ---------- */
 function say(a, text, ms = 3400) {
-  ms /= PACE;
+  ms /= Math.min(PACE, 2.5); // 吹き出しは読める長さを残す
   if (!a || !text) return;
   // 近くにいる人の吹き出しは消す（会話の吹き出しが重ならないように）
   actors.forEach(o => { if (o !== a && o.bubble && Math.hypot(o.x - a.x, o.y - a.y) < 2.8) o.bubble = null; });
@@ -2618,12 +2620,12 @@ $('demoBtn').addEventListener('click', runDemo);
 // 速さの切り替え（1.0／1.5／2.0）
 function setPace(v) {
   if (!PACES.includes(v)) return;
-  PACE = v;
-  try { localStorage.setItem('office-pace', String(v)); } catch (e) {}
+  paceSel = v; PACE = v * PACE_BASE;
+  try { localStorage.setItem('office-pace-v2', String(v)); } catch (e) {}
   document.querySelectorAll('#speedSw button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.pace) === v)));
 }
 document.querySelectorAll('#speedSw button').forEach(b => b.addEventListener('click', () => { setPace(Number(b.dataset.pace)); toast(`速さ ${b.textContent} 倍`); }));
-setPace(PACE);
+setPace(paceSel);
 $('demoStop').addEventListener('click', () => stopDemo());
 if (qs.has('demo')) setTimeout(runDemo, 2500); // URL に ?demo を付けると、開いてすぐデモを始める
 
