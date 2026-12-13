@@ -372,6 +372,7 @@ async function runQueue() {
   playing = true;
   while (queue.length) {
     const e = queue.shift();
+    flowPulse(e.type);
     try { await playEvent(e); } catch (err) { console.warn(err); }
   }
   playing = false;
@@ -1659,6 +1660,7 @@ canvas.addEventListener('pointermove', ev => {
   canvas.style.cursor = a ? 'pointer' : '';
 });
 canvas.addEventListener('pointerleave', () => { hovered = null; canvas.style.cursor = ''; });
+canvas.addEventListener('click', ev => { const a = actorAt(...toLogical(ev)); if (a) openCard(a.c.id); });
 canvas.addEventListener('pointerdown', ev => {
   if (ev.pointerType !== 'touch') return;
   const a = actorAt(...toLogical(ev));
@@ -1950,6 +1952,7 @@ function tick(t, initial) {
   if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch', 'minitaku'))); say(A.rascalulu, pick(['お昼寝する…しっぽ枕で', '充電タイム…zzz'])); }
   if (crossed(hm(15, 0))) say(A.chappy, pick(linesFor('snack', 'chappy')));
   if (crossed(hm(18, 0))) say(A.obsidian, pick(['今日の記録、棚にしまうね', '今日のぶん、索引つけて保管']));
+  if (crossed(hm(22, 0)) && !demo) { const n = dailyCounts(t); addLocalChat('rascalulu', `今日の日報：投稿${n.post}本・完了${n.done}件・相談${n.consult}回・調査${n.research}回。おつかれさま！`); }
   if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night', 'claude'))); say(A.rascalulu, pick(['おやすみ…明日の朝刊が待ってる', 'ソファに沈みます…'])); }
   if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, pick(['忘れ物しちゃった…しっぽだけ先に帰ってた', 'あっ、忘れ物…']));
   if (crossed(hm(0, 0))) { bgKey = ''; }
@@ -2042,7 +2045,8 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); }, 500);
+  renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {
     const tt = jst(nowMs());
@@ -2059,14 +2063,154 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
   applyCharacters(rows) {
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
-    renderChat(); renderTasks(); renderRoutines(); renderPaper();
+    renderChat(); renderTasks(); renderRoutines(); renderPaper(); renderFlow(); cardKey = ''; dailyKey = '';
   },
   setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
+  openCard: id => openCard(id),
   world: { GX, GY, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
+/* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
+// 「どんなキャラ？」はオフィスでの設定。チャッピー＝ChatGPT、ジェミたん＝Gemini は名前からの対応（違えばここを直す）
+const CHAR_INFO = {
+  rascalulu: { what: 'Muse（るる）のキャラ。毎朝のAIニュースのまとめや、決まった時刻の定期作業をこなすAIアシスタント', does: '朝刊を玄関で受け取って届ける／連絡を仕分ける／ルーティン（定期作業）をこなす', link: ['minitaku', 'obsidian'], linkText: '朝刊を{minitaku}に手渡す。保管の作業は{obsidian}のいる保管室で' },
+  minitaku: { what: 'チームの投稿係のキャラ', does: 'SNS投稿の判断と、投稿ボタンを押す係。朝刊を掲示板に貼る', link: ['chappy', 'gemini'], linkText: '迷ったら{chappy}に相談し、数字は{gemini}に確かめてもらう' },
+  chibishiba: { what: 'チームの代表のキャラ', does: '会議で方針を決める。みんなの仕事を見て回り、ほめる', link: ['minitaku', 'claude'], linkText: '{minitaku}や{claude}の様子を見に行く' },
+  claude: { what: 'Anthropic のAI「Claude」のキャラ。このオフィスでは Claude Code として開発を担当', does: '依頼書を受け取り、コードを書いて画面で確かめ、レポートを書いて完了させる', link: ['obsidian'], linkText: '依頼書は{obsidian}から受け取り、完了書は{obsidian}が保管する' },
+  obsidian: { what: 'ノートアプリ「Obsidian」のキャラ。資料室・保管室に常駐', does: 'MOCフォルダの依頼書・完了書・レポートを保管し、依頼書を{claude}に届ける', link: ['claude'], linkText: '依頼書を{claude}に手渡し、完了書を受け取って保管する' },
+  chappy: { what: 'OpenAI のAI「ChatGPT」のキャラ', does: '相談役。別の角度からの意見や反対意見を出す。15時はおやつ係', link: ['minitaku'], linkText: '{minitaku}の相談にのる' },
+  gemini: { what: 'Google のAI「Gemini」のキャラ', does: '調査役。資料を調べて比べ、裏を取る', link: ['minitaku'], linkText: '調べた資料を{minitaku}に届ける' },
+};
+function nowDoing(a) {
+  const st = presenceOf(a), t = jst(nowMs()), k = a.key || '';
+  const out = [];
+  if (st.k === 'off') out.push('退社しています（不在）');
+  else {
+    const w = a.c.id === 'rascalulu' ? museWorkNow(t) : null;
+    if (w) out.push(`${w.kind.icon} るるの作業中：${dispName(w.text)}`);
+    else if (a.borrowed) out.push('できごとの対応中（受け渡し・相談・お祝いなど）');
+    else if (a.errand) out.push('用事で席を外しています');
+    else if (k === 'meet') out.push('会議室で会議中');
+    else if (k === 'lunch') out.push('お昼ごはん中');
+    else if (k === 'nap') out.push('休憩室で休んでいます');
+    else if (k.startsWith('snack')) out.push('みんなにおやつを配っています');
+    else if (k.startsWith('news')) out.push('朝刊の受け渡し中');
+    else if (k === 'archive') out.push('保管室で記録を管理しています');
+    else if (k === 'forgot') out.push('忘れ物を取りに来ています');
+    else if (st.k === 'in') out.push(`席で仕事中（${a.c.role || '在席'}）`);
+    else out.push(st.label);
+  }
+  const b = window.officeTasks && window.officeTasks.deskBadge ? window.officeTasks.deskBadge(a.c.id) : null;
+  if (b && b.open) out.push(`担当のタスク：残り${b.open}件${b.late ? '（期限切れあり）' : ''}`);
+  if (a.bubble && a.bubble.until > performance.now()) out.push(`いまのひとこと：「${a.bubble.text}」`);
+  return out;
+}
+let cardId = null, cardKey = '', cardOpener = null;
+function openCard(id) {
+  if (!A[id]) return;
+  cardId = id; cardKey = '';
+  if (document.activeElement && document.activeElement !== document.body) cardOpener = document.activeElement;
+  const box = $('charCard'); box.hidden = false;
+  refreshCard();
+  $('ccClose').focus({ preventScroll: true });
+}
+function closeCard() { if (!cardId) return; cardId = null; $('charCard').hidden = true; if (cardOpener && cardOpener.focus) cardOpener.focus({ preventScroll: true }); cardOpener = null; }
+function refreshCard() {
+  if (!cardId) return;
+  const a = A[cardId], c = a.c, info = CHAR_INFO[c.id] || {};
+  const st = presenceOf(a), now = nowDoing(a);
+  const key = [c.name, c.role, st.k, st.label, now.join('|')].join('#');
+  if (key === cardKey) return;
+  cardKey = key;
+  const ava = $('ccAva'); ava.textContent = ''; ava.appendChild(avatar(c.id));
+  $('ccName').textContent = c.name;
+  $('ccRole').textContent = c.role || '';
+  const s2 = $('ccState'); s2.textContent = st.label === c.role ? '在席' : st.label; s2.className = 'cc-state ' + st.k;
+  $('ccWhat').textContent = dispName(info.what || '未確認');
+  $('ccDoes').textContent = dispName(info.does || c.role || '未確認');
+  const ul = el('ul'); now.forEach(x => ul.appendChild(el('li', null, x)));
+  const nowBox = $('ccNow'); nowBox.textContent = ''; nowBox.appendChild(ul);
+  const lk = $('ccLink'); lk.textContent = '';
+  lk.appendChild(el('span', null, dispName(info.linkText || '')));
+  (info.link || []).forEach(id => { const b = el('button', 'cc-chip', nameOf(id)); b.type = 'button'; b.onclick = () => openCard(id); lk.appendChild(b); });
+}
+$('ccClose').addEventListener('click', closeCard);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && cardId && !$('paperModal').open) closeCard(); });
+
+/* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
+const FLOW = [
+  { k: 'moc', title: '依頼の流れ', types: ['moc', 'done'], nodes: [
+    { icon: '📝', label: '依頼書', sub: 'るるが書く' }, { id: 'obsidian', sub: '保管・受け渡し' }, { id: 'claude', sub: '開発' }, { icon: '✅', label: '完了書', sub: '保管される' }] },
+  { k: 'news', title: '朝刊の流れ（毎朝8:00）', types: ['newspaper'], nodes: [
+    { icon: '📰', label: 'AIニュース', sub: 'Museが作る' }, { id: 'rascalulu', sub: '受け取る' }, { id: 'minitaku', sub: '貼り出す' }, { icon: '📌', label: '掲示板', sub: '朝刊' }] },
+  { k: 'team', title: '相談・調査・投稿', types: ['consult', 'research', 'post', 'boost'], nodes: [
+    { id: 'gemini', sub: '調べて届ける' }, { id: 'minitaku', sub: '判断する' }, { id: 'chappy', sub: '相談にのる', both: true }, { icon: '📱', label: 'SNS投稿', sub: '公開する', from: 1 }] },
+];
+let flowNames = '';
+function renderFlow() {
+  const box = $('flow'); if (!box) return;
+  flowNames = CAST.map(c => c.name).join('|');
+  box.textContent = '';
+  FLOW.forEach(lane => {
+    const sec = el('div', 'flow-lane'); sec.dataset.k = lane.k;
+    sec.appendChild(el('div', 'flow-title', lane.title));
+    const row = el('div', 'flow-row');
+    lane.nodes.forEach((n, i) => {
+      if (i) row.appendChild(el('span', 'flow-arrow', n.both ? '⇄' : n.from != null ? '→' : '→'));
+      let node;
+      if (n.id) { node = el('button', 'flow-node who'); node.type = 'button'; node.appendChild(avatar(n.id)); node.appendChild(el('b', null, nameOf(n.id))); node.onclick = () => openCard(n.id); node.setAttribute('aria-label', `${nameOf(n.id)}の説明を見る`); }
+      else { node = el('span', 'flow-node'); node.appendChild(el('span', 'flow-ic', n.icon)); node.appendChild(el('b', null, n.label)); }
+      node.appendChild(el('small', null, dispName(n.sub)));
+      row.appendChild(node);
+    });
+    sec.appendChild(row); box.appendChild(sec);
+  });
+}
+function flowPulse(type) {
+  const lane = FLOW.find(l => l.types.includes(type)); if (!lane) return;
+  const sec = document.querySelector(`.flow-lane[data-k="${lane.k}"]`); if (!sec) return;
+  sec.classList.remove('live'); void sec.offsetWidth; sec.classList.add('live');
+  clearTimeout(sec._t); sec._t = setTimeout(() => sec.classList.remove('live'), 9000);
+}
+
+/* ---------- 今日の日報：夜（夜の表示のとき）に、今日の活動を数えて出す ---------- */
+function dailyCounts(t) {
+  const n = { post: 0, done: 0, consult: 0, research: 0, moc: 0, work: 0 };
+  if (demo) return Object.assign(n, demo.counts, { demo: true });
+  (state.events || []).forEach(e => { if (e.at && jst(Date.parse(e.at)).ymd === t.ymd && n[e.type] != null) n[e.type]++; });
+  const R = routinesOverride || state.routines || {};
+  const todays = [...(R.daily || []).filter(r => r.every !== 'hour'), ...(R.weekly || []).filter(r => String(r.weekday || '').startsWith(WD[t.wd])), ...(R.monthly || []).filter(r => r.day === t.d)].filter(r => parseHM(r.time) != null);
+  n.rtAll = todays.length; n.rtPast = todays.filter(r => parseHM(r.time) <= t.min).length;
+  n.tasks = window.officeTasks && window.officeTasks.doneOn ? window.officeTasks.doneOn(t.ymd) : null;
+  return n;
+}
+let dailyKey = '';
+function renderDaily(t) {
+  const card = $('dailyCard'); if (!card) return;
+  const show = isDark(t);
+  if (card.hidden === show) card.hidden = !show;
+  if (!show) return;
+  const n = dailyCounts(t);
+  const key = JSON.stringify([t.ymd, n, nameOf('rascalulu')]);
+  if (key === dailyKey) return;
+  dailyKey = key;
+  $('dailyDate').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）${n.demo ? '・デモ' : ''}`;
+  const grid = $('dailyGrid'); grid.textContent = '';
+  const item = (icon, label, val, unit) => { const li = el('li', 'daily-item'); li.appendChild(el('span', 'daily-ic', icon)); li.appendChild(el('span', 'daily-label', label)); const v = el('span', 'daily-val'); v.appendChild(el('b', null, String(val))); v.appendChild(document.createTextNode(unit)); li.appendChild(v); grid.appendChild(li); };
+  item('📱', '投稿', n.post, '本');
+  item('✅', '完了', n.done, '件');
+  item('💬', '相談', n.consult, '回');
+  item('🔍', '調査', n.research, '回');
+  item('📝', '届いた依頼書', n.moc, '件');
+  if (!n.demo && n.tasks != null) item('☑️', '終えたタスク', n.tasks, '件');
+  if (!n.demo) item('🕘', '過ぎた定期作業', `${n.rtPast}/${n.rtAll}`, '件');
+  $('dailyNote').textContent = n.demo
+    ? 'デモで起きたできごとを数えています（本物の記録ではありません）'
+    : `まとめ：${nameOf('rascalulu')}。できごと（できごと.md・依頼書・完了書）とタスク欄から数えています`;
+}
+
 /* ---------- 1日デモ（早回し）：ボタン1つで、1日の流れを数分で見せる ----------
    場面ごとに時計をその時刻へ進め、出来事（朝刊・依頼書・相談など）を順に再生する。終わると本当の時刻に戻る */
 const DEMO = [
@@ -2103,7 +2247,7 @@ function showDemoCap(i, step) {
 async function runDemo() {
   if (demo) { stopDemo(); return; }
   const tok = {};
-  demo = { tok, prevMode: lightMode };
+  demo = { tok, prevMode: lightMode, counts: { post: 0, done: 0, consult: 0, research: 0, moc: 0 } };
   lightMode = 'auto'; // デモのあいだは時刻どおりの朝・夜にする（保存はしない）
   $('demoCap').hidden = false; $('demoBtn').textContent = '■ デモを止める'; $('demoBtn').setAttribute('aria-pressed', 'true');
   document.documentElement.classList.add('demo-on');
@@ -2119,6 +2263,7 @@ async function runDemo() {
       const e = Object.assign({ id: `demo-${i}`, at: new Date(nowMs()).toISOString() }, step.ev);
       chatFromEvent(e).forEach(m => localChat.push({ at: e.at, who: m.who, to: m.to, text: m.text, demo: true }));
       renderChat();
+      if (demo.counts[e.type] != null) demo.counts[e.type]++;
       enqueue(e);
       await wait(500);
       await waitUntil(() => !playing && !queue.length, 45000);
@@ -2134,7 +2279,7 @@ function stopDemo(done) {
   for (let i = localChat.length - 1; i >= 0; i--) if (localChat[i].demo) localChat.splice(i, 1);
   $('demoCap').hidden = true; $('demoCap').parentNode.style.setProperty('--cap-h', '0px'); $('demoBtn').textContent = '▶ 1日デモ'; $('demoBtn').setAttribute('aria-pressed', 'false');
   document.documentElement.classList.remove('demo-on');
-  const t = jst(nowMs()); renderHeader(t); renderRoutines(); renderChat();
+  const t = jst(nowMs()); renderHeader(t); renderRoutines(); renderChat(); dailyKey = ''; renderDaily(t);
   toast(done ? '1日デモおわり。いまの時刻に戻ります' : 'デモを止めました。いまの時刻に戻ります');
 }
 $('demoBtn').addEventListener('click', runDemo);

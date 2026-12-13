@@ -146,7 +146,7 @@ export function mount(kit, host) {
   function setDayLook(day) {
     if (day === floorDay) return;
     floorDay = day; floorTex.redraw();
-    wallR.material.color.set(day ? '#f4f6f9' : '#24345a'); wallL.material.color.set(day ? '#e9edf2' : '#1f2e50');
+    wallR.material.color.set(day ? '#e8edf3' : '#24345a'); wallL.material.color.set(day ? '#dce3ec' : '#1f2e50');
     capR.material.color.set(day ? '#c6d2df' : '#3a5688'); capL.material.color.set(day ? '#c6d2df' : '#3a5688');
     slab.material.color.set(day ? '#b9c5d3' : '#1a2745');
   }
@@ -389,6 +389,7 @@ export function mount(kit, host) {
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; scene.add(blob);
     // 名札・吹き出し
     const tag = document.createElement('div'); tag.className = 'o3-tag'; labels.appendChild(tag);
+    tag.addEventListener('click', () => window.__officeKit && window.__officeKit.openCard && window.__officeKit.openCard(a.c.id)); // 名札を押すと説明カード
     const bubble = document.createElement('div'); bubble.className = 'o3-bubble'; labels.appendChild(bubble);
     return { a, m, holder, own, head, hipY, minZ: bb.min.z, carry, blob, tag, bubble, face: Math.PI / 4, ph: a.c.desk[0] * 1.7 + a.c.desk[1] };
   });
@@ -410,8 +411,8 @@ export function mount(kit, host) {
       }
       const night = W.isNight(t), dusk = W.isDusk(t) || (W.isDark(t) && !night), day = !W.isDark(t);
       setDayLook(day);
-      hemi.intensity = night ? 1.05 : dusk ? 1.6 : 2.5;
-      sun.intensity = night ? 0.3 : dusk ? 1.2 : 2.5;
+      hemi.intensity = night ? 1.05 : dusk ? 1.6 : 1.85; // 朝は白い壁・床が白っぽくならないよう、少し控えめ
+      sun.intensity = night ? 0.3 : dusk ? 1.2 : 1.9;
       sun.color.set(dusk && !night ? '#ffd2a0' : '#fff6e8');
       hemi.color.set(night ? '#ffd9b0' : '#fffaf0'); // 夜は暖かい間接照明の色
       scene.background.set(day ? '#dfe6ef' : night ? '#0a1224' : '#0f1a30');

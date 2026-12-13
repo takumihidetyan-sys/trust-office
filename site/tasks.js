@@ -200,7 +200,12 @@
     const mine = tasks.filter(t => !t.done && t.assignee === id);
     return { open: mine.length, late: mine.some(t => overdue(t.due)) };
   }
-  window.officeTasks = { enabled: true, render, refresh, deskBadge, get live() { return S.live; } };
+  // その日（日本時間 YYYY-MM-DD）に終えたタスクの数（日報用）
+  function doneOn(ymd) {
+    if (!tasks) return null;
+    return tasks.filter(t => t.done && t.done_at && new Date(Date.parse(t.done_at) + 9 * 3600e3).toISOString().slice(0, 10) === ymd).length;
+  }
+  window.officeTasks = { enabled: true, render, refresh, deskBadge, doneOn, get live() { return S.live; } };
   refresh();
   S.subscribe('office_tasks', () => refresh());
   S.onAuth(() => render());

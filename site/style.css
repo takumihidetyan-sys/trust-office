@@ -517,3 +517,63 @@ html.demo-on .toast{bottom:auto;top:56px}
 .demo-text,.demo-title{word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:640px){.demo-cap{position:static;width:auto;margin:0 0 8px}.view-wrap .demo-cap:not([hidden]) ~ .viewswitch{top:calc(8px + var(--cap-h,0px))}}
 .view-wrap .demo-btn{top:calc(8px + var(--cap-h,0px))}.view-wrap[data-view="3d"] .demo-btn{top:calc(48px + var(--cap-h,0px))}
+
+/* ================= キャラの説明カード ================= */
+.o3-tag{pointer-events:auto;cursor:pointer}
+.char-card{position:absolute;right:10px;top:56px;z-index:7;width:min(340px,calc(100% - 20px));max-height:calc(100% - 66px);overflow:auto;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);border:2px solid var(--teal);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.3)}
+html.is-night .char-card,html:not(.is-day) .char-card{background:rgba(14,24,44,.95)}
+.char-card[hidden]{display:none}
+.cc-close{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+.cc-close:focus-visible,.cc-chip:focus-visible,.flow-node.who:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.cc-head{display:flex;gap:10px;align-items:center;padding-right:36px}
+.cc-ava .ava{width:48px;height:48px}
+.cc-name{font-size:19px;font-weight:900;line-height:1.3}
+.cc-sub{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.cc-role{font-size:12px;font-weight:700;background:rgba(44,201,181,.16);color:var(--teal-ink);border-radius:999px;padding:1px 8px}
+.cc-state{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:rgba(123,135,156,.2)}
+.cc-state.in{background:rgba(61,220,151,.2)}.cc-state.away{background:rgba(240,160,64,.22)}.cc-state.rest{background:rgba(154,180,255,.22)}
+.cc-body{margin:10px 0 0}
+.cc-body dt{font-size:12px;font-weight:800;color:var(--ink-soft);margin-top:8px}
+.cc-body dd{margin:1px 0 0;font-size:14px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+.cc-body ul{margin:0;padding-left:1.1em}
+.cc-chip{font:inherit;font-size:12px;font-weight:700;margin:4px 4px 0 0;min-height:30px;padding:2px 10px;border-radius:999px;border:1px solid var(--teal);background:transparent;color:var(--teal-ink);cursor:pointer}
+.cc-chip::before{content:"→ "}
+@media (max-width:640px){.char-card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:70%}}
+
+/* ================= 連携のしくみ（図） ================= */
+.flow-card summary{list-style:none;cursor:pointer}
+.flow-card summary::-webkit-details-marker{display:none}
+.flow-card summary h2{margin:0}
+.flow-card summary h2::after{content:"▾";margin-left:auto;font-size:13px;color:var(--ink-soft)}
+.flow-card details:not([open]) summary h2::after{content:"▸"}
+.flow{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.flow-lane{border:1px solid var(--line);border-radius:12px;padding:6px 8px;transition:border-color .3s,box-shadow .3s}
+.flow-lane.live{border-color:var(--accent);box-shadow:0 0 0 2px rgba(240,160,64,.35)}
+.flow-title{font-size:12px;font-weight:800;color:var(--ink-soft);margin-bottom:4px}
+.flow-lane.live .flow-title::after{content:" ● いま動いています";color:var(--accent)}
+.flow-row{display:flex;align-items:stretch;gap:2px}
+.flow-arrow{align-self:center;font-size:14px;color:var(--ink-soft);flex:none}
+.flow-node{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;padding:4px 2px;border-radius:10px;font:inherit;color:var(--ink);background:rgba(125,200,225,.07);border:1px solid transparent}
+.flow-node.who{cursor:pointer}
+.flow-node.who:hover{border-color:var(--teal)}
+.flow-node .ava{width:28px;height:28px}
+.flow-ic{font-size:20px;line-height:28px}
+.flow-node b{font-size:12px;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.flow-node small{font-size:10.5px;line-height:1.3;color:var(--ink-soft);word-break:keep-all;overflow-wrap:anywhere}
+.flow-lane.live .flow-node{animation:flowHop 1.6s ease-in-out infinite}
+.flow-lane.live .flow-node:nth-child(3){animation-delay:.3s}.flow-lane.live .flow-node:nth-child(5){animation-delay:.6s}.flow-lane.live .flow-node:nth-child(7){animation-delay:.9s}
+@keyframes flowHop{0%,100%{background:rgba(125,200,225,.07)}30%{background:rgba(240,160,64,.22)}}
+@media (prefers-reduced-motion:reduce){.flow-lane.live .flow-node{animation:none}}
+
+/* ================= 今日の日報 ================= */
+.daily-card{border-color:rgba(240,160,64,.5)}
+.daily-card[hidden]{display:none}
+.daily-grid{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.daily-item{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:6px;align-items:center;background:rgba(240,160,64,.08);border-radius:10px;padding:6px 8px}
+.daily-ic{grid-row:1 / span 2;font-size:20px}
+.daily-label{font-size:12px;color:var(--ink-soft);line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.daily-val{font-size:13px}.daily-val b{font-size:20px;font-weight:900;margin-right:2px}
+.daily-note{margin:6px 0 0;font-size:12px;color:var(--ink-soft)}
+.flow-node .ava img{height:48px}.cc-ava .ava img{height:82px}
+.flow-node b{white-space:nowrap}
+@media (max-width:640px){.flow-row{gap:0}.flow-arrow{font-size:12px}.flow-node{padding:4px 1px}.flow-node b{font-size:11px;letter-spacing:-.02em}.flow-node small{font-size:10px}}

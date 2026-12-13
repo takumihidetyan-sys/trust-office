@@ -47,6 +47,16 @@
         <div class="demo-text" id="demoText"></div>
         <div class="demo-bar" aria-hidden="true"><i id="demoBar"></i></div>
       </div>
+      <div class="char-card" id="charCard" hidden role="dialog" aria-labelledby="ccName">
+        <button type="button" class="cc-close" id="ccClose" aria-label="説明カードを閉じる">×</button>
+        <div class="cc-head"><span class="cc-ava" id="ccAva"></span><div><div class="cc-name" id="ccName"></div><div class="cc-sub"><span class="cc-role" id="ccRole"></span><span class="cc-state" id="ccState"></span></div></div></div>
+        <dl class="cc-body">
+          <dt>どんなキャラ？</dt><dd id="ccWhat"></dd>
+          <dt>担当していること</dt><dd id="ccDoes"></dd>
+          <dt>いましていること</dt><dd id="ccNow"></dd>
+          <dt>つながり</dt><dd id="ccLink"></dd>
+        </dl>
+      </div>
       <div class="viewswitch" role="group" aria-label="表示の切り替え">
         <button type="button" data-view="2d" aria-pressed="true">2D</button>
         <button type="button" data-view="3d" aria-pressed="false">3D</button>
@@ -68,7 +78,18 @@
     <p class="office-foot"><span id="phase">いつものオフィス</span><span class="dot" id="syncDot" title="状態ファイルの取得状況"></span><span id="sync">読み込み中</span></p>
   </section>
 
-  <aside class="panel" aria-label="タスク・カレンダー・ルーティン・AIチャット">
+  <aside class="panel" aria-label="日報・連携のしくみ・タスク・カレンダー・ルーティン・AIチャット">
+    <section class="card daily-card" id="dailyCard" hidden>
+      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5M9 8h4"/></svg>今日の日報 <small id="dailyDate"></small></h2>
+      <ul class="daily-grid" id="dailyGrid"></ul>
+      <p class="daily-note" id="dailyNote"></p>
+    </section>
+    <section class="card flow-card">
+      <details id="flowBox" open>
+        <summary><h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.3 11 16.7 7M7.3 13l9.4 4"/></svg>連携のしくみ <small>キャラを押すと説明</small></h2></summary>
+        <div class="flow" id="flow"></div>
+      </details>
+    </section>
     <section class="card">
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>タスク <small id="taskNote">一覧の表示のみ</small><span class="ttools" id="taskTools"></span></h2>
       <ul class="tasks" id="tasks"></ul>
