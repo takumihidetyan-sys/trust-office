@@ -215,6 +215,8 @@ function walkTo(a, target) {
 function say(a, text, ms = 3400) { if (!a || !text) return; a.bubble = { text: String(text).slice(0, 40), until: performance.now() + ms }; }
 function hop(a) { if (a) a.hopStart = performance.now(); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const hush = a => { if (a) a.bubble = null; };
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function linesFor(kind) {
   const L = state.lines && Array.isArray(state.lines[kind]) && state.lines[kind].filter(s => typeof s === 'string' && s.trim()).length ? state.lines[kind] : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
@@ -266,7 +268,8 @@ async function playEvent(e) {
         await walkTo(A.obsidian, exitOf(BY.claude));
         say(A.obsidian, '依頼書です');
         await wait(1300);
-        say(A.claude, label ? `「${label.slice(0, 12)}」任せて` : '任せて');
+        hush(A.obsidian); // 吹き出しが重ならないよう、Claude が話す前に消す
+        say(A.claude, label ? `「${short(label, 16)}」任せて` : '任せて');
         await wait(1800);
       });
       break;
@@ -282,7 +285,7 @@ async function playEvent(e) {
       break;
     case 'done':
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
-      say(A.claude, label ? `「${label.slice(0, 12)}」完了！` : '完了！');
+      say(A.claude, label ? `「${short(label, 16)}」完了！` : '完了！');
       await wait(1200);
       say(A.rascalulu, 'おつかれさま！');
       if (present('obsidian')) await borrow(['obsidian'], async () => {
