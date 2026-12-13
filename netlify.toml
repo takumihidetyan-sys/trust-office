@@ -1,0 +1,19 @@
+# みんなのオフィス — Netlify の設定
+# ページは site/ の中だけを公開する（tools/ などは公開しない）。
+[build]
+  publish = "site"
+  command = ""
+  # state.json だけの更新では作り直さない（ページは GitHub から state.json を直接読む）
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)site/state.json'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/state.json"
+  [headers.values]
+    Cache-Control = "no-cache"

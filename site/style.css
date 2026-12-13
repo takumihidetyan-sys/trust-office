@@ -1,0 +1,115 @@
+:root{
+  --bg:#f6efe2;
+  --ink:#24304f;
+  --ink-soft:#5b6680;
+  --line:#e3d6bf;
+  --card:#fffdf8;
+  --teal:#14a79a;
+  --accent:#e8873a;
+  --radius:14px;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+  -webkit-text-size-adjust:100%;line-height:1.6;line-break:strict;word-break:normal;overflow-wrap:anywhere}
+img{image-rendering:pixelated;image-rendering:crisp-edges}
+
+/* ヘッダー */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
+  background:var(--ink);color:#fff}
+.brand{min-width:0}
+.top h1{margin:0;font-size:20px;letter-spacing:.04em;line-height:1.3}
+.greet{margin:0;font-size:13px;color:#d6def0}
+.now{text-align:right;flex:none}
+.clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.meta{font-size:12px;color:#d6def0;white-space:nowrap}
+.sep{margin:0 2px}
+
+/* 本体レイアウト：オフィス約7割・右パネル約3割 */
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,3fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto;align-items:start}
+.office{min-width:0}
+.stage-scroll{border-radius:var(--radius);border:2px solid var(--line);background:#efe4cf;overflow:hidden}
+.stage{position:relative;width:100%}
+#scene{display:block;width:100%;height:auto;image-rendering:pixelated}
+.office-foot{display:flex;align-items:center;gap:6px;margin:6px 4px 0;font-size:12px;color:var(--ink-soft)}
+.office-foot #phase{margin-right:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:#bbb;display:inline-block}
+.dot.ok{background:#2fb36b}.dot.warn{background:#e0a030}.dot.ng{background:#d65a5a}
+
+/* 朝刊ボード（読みやすさのためDOMで重ねる） */
+.paper{display:block;width:100%;margin:0 0 8px;
+  background:#fffdf4;border:2px solid #b98d5e;border-radius:10px;padding:6px 10px;
+  text-align:left;color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 3px 0 rgba(120,80,40,.25)}
+.paper-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.paper-title{background:var(--ink);color:#fff;border-radius:6px;padding:0 6px}
+.paper-date{color:var(--ink-soft);font-weight:400;font-size:12px}
+.paper-first{flex:1;min-width:0;font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper[aria-expanded="true"] .paper-first{visibility:hidden}
+.paper-toggle{margin-left:auto;transition:transform .2s}
+.paper[aria-expanded="true"] .paper-toggle{transform:rotate(180deg)}
+.paper-list{margin:4px 0 0;padding-left:1.6em;font-size:14px;line-height:1.6;display:none;columns:2 260px;column-gap:28px}
+.paper-list li{margin:1px 0}
+.paper[aria-expanded="true"] .paper-list{display:block}
+.paper.flash{animation:flash 1.2s ease 2}
+@keyframes flash{50%{box-shadow:0 0 0 6px rgba(232,135,58,.45)}}
+
+.toast{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);opacity:0;pointer-events:none;
+  background:rgba(36,48,79,.92);color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;white-space:nowrap;
+  transition:opacity .4s,transform .4s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 右パネル */
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.card h2{margin:0 0 6px;font-size:15px;display:flex;align-items:baseline;gap:8px}
+.card h2 small{font-size:11px;font-weight:400;color:var(--ink-soft)}
+.chat{list-style:none;margin:0;padding:0 2px 0 0;max-height:46vh;min-height:160px;overflow-y:auto;scroll-behavior:smooth}
+.msg{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:6px 0}
+.msg + .msg{border-top:1px dashed #efe4d2}
+.ava{width:34px;height:34px;border-radius:50%;background:#f3ead9;overflow:hidden;display:flex;align-items:flex-start;justify-content:center}
+.ava img{width:auto;height:58px;margin-top:-2px}
+.msg-head{display:flex;align-items:baseline;gap:6px;font-size:12px}
+.msg-who{font-weight:700}
+.msg-to{color:var(--ink-soft)}
+.msg-time{margin-left:auto;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.msg-text{margin-top:2px;background:#f4f1ea;border-radius:10px;padding:4px 9px;font-size:13px;line-height:1.6}
+.chat .empty,.tasks .empty,.posts .empty{color:var(--ink-soft);font-size:13px;padding:6px 0}
+
+.tasks,.posts{list-style:none;margin:0;padding:0}
+.task{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.task + .task,.post + .post{border-top:1px dashed #efe4d2}
+.check{width:18px;height:18px;border:2px solid var(--ink-soft);border-radius:4px;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.task.done .check{background:var(--teal);border-color:var(--teal)}
+.task.done .task-title{color:var(--ink-soft);text-decoration:line-through}
+.task-title{flex:1;min-width:0}
+.chip{font-size:11px;border-radius:999px;padding:0 7px;background:#eef1f7;color:var(--ink);white-space:nowrap}
+.chip.doing{background:#fff1dc;color:#9a5a14}
+
+.post{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:6px 0;font-size:13px}
+.post-when{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.post-when small{display:block;font-weight:400;font-size:11px;color:var(--ink-soft);text-align:center}
+.post-what{min-width:0}
+.post-what b{font-weight:700}
+.post-what span{color:var(--ink-soft);font-size:12px}
+.badge{font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;background:#eceef3;color:var(--ink-soft)}
+.badge.reserved{background:#dcf3ef;color:#0d6f66}
+.badge.posted{background:#2fb36b;color:#fff}
+.post.today .post-when{color:var(--accent)}
+
+/* スマホ */
+@media (max-width: 900px){
+  .layout{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
+  .chat{max-height:none;min-height:0}
+  .top h1{font-size:18px}
+  .clock{font-size:20px}
+}
+@media (max-width: 560px){
+  .stage-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .paper-list{font-size:13px}
+  .greet{font-size:12px}
+}
+@media (prefers-reduced-motion: reduce){
+  .paper.flash{animation:none}
+}

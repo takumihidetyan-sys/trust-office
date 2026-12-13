@@ -1,0 +1,41 @@
+{
+  "updated_at": "2026-12-13T09:00:00+09:00",
+  "newspaper": {
+    "date": "2026-12-13",
+    "headlines": [
+      "みんなのオフィスがオープンしました",
+      "朝刊は毎朝8:00にラスカるるが貼ります"
+    ]
+  },
+  "events": [
+    { "id": "evt-20261213-001", "type": "moc", "at": "2026-12-13T08:35:00+09:00", "label": "オフィス公開開発" }
+  ],
+  "chat": [
+    { "at": "2026-12-13T08:30:00+09:00", "who": "rascalulu", "to": "claude", "text": "オフィス公開開発をお願い。右側に会話欄も付けてね。" },
+    { "at": "2026-12-13T08:31:00+09:00", "who": "claude", "text": "了解。7人の席と会話欄から作ります。" }
+  ],
+  "status": {
+    "claude_working": true,
+    "moc_pending": 4
+  },
+  "tasks": [
+    { "title": "オフィス公開開発", "who": "claude", "status": "doing" },
+    { "title": "オフィスを見て、気づいたことを伝える", "who": "chibishiba", "status": "todo" },
+    { "title": "次に直すところを1つ決める", "who": "minitaku", "status": "todo" }
+  ],
+  "posts": [
+    { "weekday": "木", "time": "21:00", "account": "meguru", "platform": "Instagram", "format": "カルーセル", "status": "予定" },
+    { "weekday": "木", "time": "20:00", "account": "ちびたく", "platform": "Instagram", "format": "リール", "status": "予定" }
+  ],
+  "lines": {
+    "morning": ["今日もAIがすごい！", "朝刊とどいたよ", "おはよう！"],
+    "post": ["投稿したよ！", "届けー！"],
+    "idle": ["お茶でもどうぞ", "いい調子", "ふむふむ", "メモメモ", "ちょっと休憩"],
+    "lunch": ["いただきます", "お弁当おいしい"],
+    "snack": ["おやつどうぞ", "あまいものタイム"],
+    "meeting": ["会議始めるぞ", "今日の予定を確認しよう"],
+    "night": ["もう少しだけ…", "おつかれさま"]
+  },
+  "weather": { "area": "福岡", "condition": "" },
+  "trophies": 0
+}

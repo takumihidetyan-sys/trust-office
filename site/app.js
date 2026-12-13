@@ -1,0 +1,1116 @@
+/* みんなのオフィス — 眺めて楽しむオフィス（静的ページ）
+ * - 斜め上から見下ろすアイソメトリック描画（canvas）
+ * - 1日のタイムテーブル（日本時間）で7人が動く
+ * - state.json を60秒ごとに読み直し、新しいイベントIDで動きを再生
+ * デバッグ用: ?time=08:00 / ?date=2026-12-25 / ?speed=30 / ?replay=1 / ?local=1
+ */
+(() => {
+'use strict';
+
+const CFG = Object.assign({ owner: '', repo: '', branch: 'main', path: 'site/state.json', pollMs: 60000 }, window.OFFICE_CONFIG || {});
+const qs = new URLSearchParams(location.search);
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 時刻（日本時間） ---------- */
+const JST = 9 * 3600e3;
+const SPEED = Math.min(600, Math.max(1, Number(qs.get('speed')) || 1));
+const baseReal = Date.now();
+let baseVirt = Date.now();
+(() => {
+  const t = qs.get('time'), d = qs.get('date');
+  if (!t && !d) return;
+  const n = new Date(Date.now() + JST);
+  let y = n.getUTCFullYear(), mo = n.getUTCMonth(), day = n.getUTCDate(), h = n.getUTCHours(), mi = n.getUTCMinutes();
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { [y, mo, day] = d.split('-').map(Number); mo -= 1; }
+  if (t && /^\d{1,2}:\d{2}$/.test(t)) { [h, mi] = t.split(':').map(Number); }
+  baseVirt = Date.UTC(y, mo, day, h, mi) - JST;
+})();
+const nowMs = () => baseVirt + (Date.now() - baseReal) * SPEED;
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+function jst(ms) {
+  const d = new Date(ms + JST);
+  const y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, day = d.getUTCDate();
+  const h = d.getUTCHours(), mi = d.getUTCMinutes(), s = d.getUTCSeconds();
+  return { y, mo, d: day, h, mi, s, wd: d.getUTCDay(), min: h * 60 + mi + s / 60,
+    ymd: `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}` };
+}
+const hm = (h, m) => h * 60 + m;
+const parseHM = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? hm(+m[1], +m[2]) : null; };
+const pad2 = n => String(n).padStart(2, '0');
+
+/* ---------- 座標（アイソメトリック） ---------- */
+const GX = 20, GY = 16, HW = 24, HH = 12, WALL = 96;
+const SW = 904, SH = 584;
+const X0 = GY * HW + 20, Y0 = WALL + 28;
+const SPR = 1.2; // スプライトの表示倍率（論理px）
+const iso = (gx, gy) => ({ x: X0 + (gx - gy) * HW, y: Y0 + (gx + gy) * HH });
+
+/* ---------- キャスト ---------- */
+const CAST = [
+  { id: 'rascalulu', name: 'ラスカるる', role: '朝刊・連絡', desk: [8.5, 6.5], arrive: hm(7, 30), color: '#e8873a' },
+  { id: 'minitaku', name: 'ミニたく', role: '投稿・判断', desk: [4, 6], arrive: hm(7, 55), color: '#2f5fa8' },
+  { id: 'chibishiba', name: 'ちびしば', role: '代表', desk: [7.5, 2.5], arrive: hm(7, 57), color: '#3a3a3a' },
+  { id: 'claude', name: 'Claude', role: '開発', desk: [5, 10], arrive: hm(7, 0), color: '#d97a3a' },
+  { id: 'obsidian', name: 'Obsidianくん', role: '資料・保管', desk: [12, 3], arrive: hm(7, 10), color: '#7550c8' },
+  { id: 'chappy', name: 'チャッピー', role: '相談役', desk: [9.5, 11.5], arrive: hm(7, 20), color: '#555' },
+  { id: 'gemini', name: 'ジェミたん', role: '調査役', desk: [13, 8], arrive: hm(7, 25), color: '#6a6ee8' },
+];
+const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
+const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
+const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || null;
+
+const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
+const exitOf = c => { const s = seatOf(c); return [s[0] + 1.15, s[1] - 1.15]; };
+const DOOR_IN = [18.7, 13.7], DOOR_OUT = [20.9, 13.7];
+const BOARD_SPOT = [8.7, 1.25];
+const ARCHIVE_SPOT = [17.2, 1.75];
+const MEET_C = [2.75, 2.75];
+const meetSpot = i => { const a = Math.PI * 0.1 + i / CAST.length * Math.PI * 2; return [MEET_C[0] + Math.cos(a) * 2.35, MEET_C[1] + Math.sin(a) * 2.35]; };
+const BREAK = [[2.2, 12.3], [2.2, 13.5], [2.2, 14.7]];
+const NAP = [1.15, 13.6];
+
+/* ---------- 画像 ---------- */
+const sprites = {};
+for (const c of CAST) { const im = new Image(); im.src = `assets/sprites/${c.id}.png`; sprites[c.id] = im; }
+
+/* ---------- 状態 ---------- */
+const DEFAULT_LINES = {
+  morning: ['今日もAIがすごい！', '朝刊とどいたよ'],
+  post: ['投稿したよ！'],
+  idle: ['お茶でもどうぞ', 'いい調子', 'ふむふむ'],
+  lunch: ['いただきます'],
+  snack: ['おやつどうぞ'],
+  meeting: ['会議始めるぞ'],
+  night: ['もう少しだけ…'],
+};
+let state = { newspaper: { date: '', headlines: [] }, events: [], chat: [], status: {}, tasks: [], posts: [], lines: {}, weather: {}, trophies: 0 };
+let stateLoaded = false;
+const localChat = [];
+
+/* ---------- 動くもの ---------- */
+const actors = CAST.map(c => ({
+  c, x: 0, y: 0, path: [], alpha: 1, visible: true, face: 1, walkPhase: 0,
+  hopStart: -1e9, bubble: null, busy: false, key: null, pose: 'sit', leaving: false,
+}));
+const A = Object.fromEntries(actors.map(a => [a.c.id, a]));
+const effects = { confetti: [] };
+
+/* ---------- 1日のタイムテーブル ---------- */
+function forgotDay(t) { return t.d % 3 === 0; }
+function desired(c, t) {
+  const m = t.min;
+  const away = { key: 'away', pos: DOOR_OUT, visible: false, pose: 'stand' };
+  const home = { key: 'seat', pos: seatOf(c), visible: true, pose: 'sit' };
+  let present;
+  switch (c.id) {
+    case 'minitaku': present = m >= c.arrive && m < hm(22, 0); break;
+    case 'chibishiba': present = m >= c.arrive && m < hm(22, 2); break;
+    case 'claude': present = m >= c.arrive || m < hm(1, 0); break;
+    case 'rascalulu': present = m >= c.arrive || m < hm(1, 0) || (forgotDay(t) && m >= hm(2, 30) && m < hm(2, 33)); break;
+    case 'obsidian': present = m >= c.arrive && m < hm(22, 30); break;
+    case 'chappy': present = m >= c.arrive && m < hm(22, 5); break;
+    case 'gemini': present = m >= c.arrive && m < hm(22, 8); break;
+    default: present = true;
+  }
+  if (!present) return away;
+  if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
+  // 10:00 会議
+  if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(CAST.indexOf(c)), visible: true, pose: 'stand' };
+  // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
+  if (c.id === 'rascalulu') {
+    if (m >= hm(8, 0) && m < hm(8, 1)) return { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' };
+    if (m >= hm(8, 1) && m < hm(8, 3)) return { key: 'news-board', pos: BOARD_SPOT, visible: true, pose: 'stand' };
+  }
+  // 12:00 昼休み
+  if (m >= hm(12, 0) && m < hm(13, 0)) {
+    if (c.id === 'rascalulu') return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
+    if (c.id === 'minitaku' && m < hm(12, 40)) return { key: 'lunch', pos: BREAK[0], visible: true, pose: 'stand' };
+    if (c.id === 'chibishiba' && m < hm(12, 40)) return { key: 'lunch', pos: BREAK[1], visible: true, pose: 'stand' };
+  }
+  // 15:00 おやつ（チャッピーが配って回る）
+  if (c.id === 'chappy' && m >= hm(15, 0) && m < hm(15, 7)) {
+    const order = ['minitaku', 'chibishiba', 'claude', 'rascalulu', 'obsidian', 'gemini', 'chappy'];
+    const i = Math.floor(m - hm(15, 0));
+    const who = BY[order[i]];
+    return { key: 'snack' + i, pos: who.id === 'chappy' ? seatOf(c) : exitOf(who), visible: true, pose: 'stand' };
+  }
+  // Obsidianくんの資料室（整理・保管）
+  if (c.id === 'obsidian' && ((m >= hm(9, 0) && m < hm(9, 8)) || (m >= hm(18, 0) && m < hm(18, 10)) || m >= hm(22, 0)))
+    return { key: 'archive', pos: ARCHIVE_SPOT, visible: true, pose: 'stand' };
+  // 22:00 夜：ラスカるるは休憩室で寝る
+  if (c.id === 'rascalulu' && (m >= hm(22, 0) || m < hm(1, 0))) return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
+  return home;
+}
+
+function phaseOf(t) {
+  const m = t.min;
+  if (m < hm(7, 0) || m >= hm(25, 0)) return m < hm(1, 0) ? '夜ふかしタイム' : '深夜（みんな帰宅）';
+  if (m < hm(8, 0)) return '出社タイム';
+  if (m < hm(8, 5)) return '朝刊タイム';
+  if (m < hm(10, 0)) return 'お仕事中';
+  if (m < hm(10, 15)) return '会議中';
+  if (m < hm(12, 0)) return 'お仕事中';
+  if (m < hm(13, 0)) return '昼休み';
+  if (m >= hm(15, 0) && m < hm(15, 10)) return 'おやつタイム';
+  if (m < hm(18, 0)) return 'お仕事中';
+  if (m < hm(18, 15)) return '片付け';
+  if (m < hm(22, 0)) return '夕方のお仕事';
+  return '夜モード';
+}
+const isNight = t => t.min >= hm(22, 0) || t.min < hm(6, 30);
+const isDusk = t => t.min >= hm(17, 0) && t.min < hm(18, 30);
+function seasonOf(t) { const m = t.mo; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; }
+function decorOf(t) {
+  const { mo, d } = t;
+  if (mo === 12 && d <= 25) return 'xmas';
+  if ((mo === 12 && d >= 29) || (mo === 1 && d <= 7)) return 'newyear';
+  if (mo === 10 && d >= 20) return 'halloween';
+  if (mo === 7 && d <= 7) return 'tanabata';
+  return '';
+}
+function greetingOf(t) {
+  const h = t.h;
+  if (h >= 5 && h < 10) return 'おはようございます';
+  if (h >= 10 && h < 17) return 'こんにちは';
+  if (h >= 17 && h < 22) return 'おつかれさまです';
+  return '夜おそくまでおつかれさまです';
+}
+const WEATHER_JA = { sunny: '晴れ', clear: '晴れ', cloudy: 'くもり', rain: '雨', rainy: '雨', snow: '雪', snowy: '雪' };
+const weatherKey = () => { const c = String((state.weather || {}).condition || '').toLowerCase(); return c === 'clear' ? 'sunny' : c === 'rainy' ? 'rain' : c === 'snowy' ? 'snow' : c; };
+
+/* ---------- 歩く ---------- */
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function routeTo(a, target, { visible = true } = {}) {
+  const pts = [];
+  const here = [a.x, a.y];
+  const fromSeat = a.key === 'seat' || a.key === 'forgot';
+  if (!a.visible) { // 玄関から入ってくる
+    a.x = DOOR_OUT[0]; a.y = DOOR_OUT[1]; a.alpha = 0; a.visible = true;
+    pts.push(DOOR_IN.slice());
+  } else if (fromSeat && dist(here, seatOf(a.c)) < 0.3) {
+    pts.push(exitOf(a.c));
+  }
+  const toSeat = dist(target, seatOf(a.c)) < 0.05;
+  if (!visible) { pts.push(DOOR_IN.slice(), DOOR_OUT.slice()); a.leaving = true; }
+  else {
+    if (toSeat) pts.push(exitOf(a.c));
+    pts.push(target.slice());
+    a.leaving = false;
+  }
+  a.path = pts;
+}
+function walkTo(a, target) {
+  return new Promise(res => { routeTo(a, target); a.onArrive = res; });
+}
+
+/* ---------- 吹き出し・跳ねる ---------- */
+function say(a, text, ms = 3400) { if (!a || !text) return; a.bubble = { text: String(text).slice(0, 40), until: performance.now() + ms }; }
+function hop(a) { if (a) a.hopStart = performance.now(); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function linesFor(kind) {
+  const L = state.lines && Array.isArray(state.lines[kind]) && state.lines[kind].filter(s => typeof s === 'string' && s.trim()).length ? state.lines[kind] : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
+  return L.filter(s => typeof s === 'string' && s.trim());
+}
+
+/* ---------- イベント（state.json） ---------- */
+const queue = [];
+let playing = false;
+function enqueue(e) { queue.push(e); if (!playing) runQueue(); }
+async function runQueue() {
+  playing = true;
+  while (queue.length) {
+    const e = queue.shift();
+    try { await playEvent(e); } catch (err) { console.warn(err); }
+  }
+  playing = false;
+}
+const present = id => A[id] && A[id].visible && A[id].alpha > 0.5 && !A[id].leaving;
+async function borrow(ids, fn) {
+  const as = ids.map(id => A[id]).filter(a => a && a.visible && !a.leaving);
+  as.forEach(a => { a.busy = true; });
+  try { await fn(); } finally { as.forEach(a => { a.busy = false; a.key = null; }); }
+}
+async function playEvent(e) {
+  const label = e.label ? String(e.label).slice(0, 30) : '';
+  switch (e.type) {
+    case 'newspaper':
+      if (!present('rascalulu')) { flashPaper(true); break; }
+      await borrow(['rascalulu'], async () => {
+        say(A.rascalulu, '朝刊取ってくる！');
+        await walkTo(A.rascalulu, DOOR_IN);
+        await walkTo(A.rascalulu, BOARD_SPOT);
+        flashPaper(true);
+        say(A.rascalulu, pick(linesFor('morning')));
+        await wait(2500);
+      });
+      break;
+    case 'post':
+      say(A.minitaku, pick(linesFor('post'))); hop(A.minitaku); hop(A.chibishiba);
+      await wait(1800);
+      break;
+    case 'moc':
+      if (!present('obsidian') || !present('claude')) break;
+      await borrow(['obsidian'], async () => {
+        say(A.obsidian, '依頼書を取ってくるね');
+        await walkTo(A.obsidian, ARCHIVE_SPOT);
+        await wait(500);
+        await walkTo(A.obsidian, exitOf(BY.claude));
+        say(A.obsidian, '依頼書です');
+        await wait(1300);
+        say(A.claude, label ? `「${label.slice(0, 12)}」任せて` : '任せて');
+        await wait(1800);
+      });
+      break;
+    case 'dm':
+      if (!present('rascalulu')) break;
+      await borrow(['rascalulu'], async () => {
+        await walkTo(A.rascalulu, DOOR_IN);
+        say(A.rascalulu, 'お手紙が来たよ');
+        await walkTo(A.rascalulu, exitOf(BY.minitaku));
+        say(A.minitaku, 'ありがとう');
+        await wait(1800);
+      });
+      break;
+    case 'done':
+      actors.forEach(a => { if (present(a.c.id)) hop(a); });
+      say(A.claude, label ? `「${label.slice(0, 12)}」完了！` : '完了！');
+      await wait(1200);
+      say(A.rascalulu, 'おつかれさま！');
+      if (present('obsidian')) await borrow(['obsidian'], async () => {
+        await walkTo(A.obsidian, ARCHIVE_SPOT);
+        say(A.obsidian, '完了書をしまいました');
+        await wait(1800);
+      });
+      break;
+    case 'consult':
+      if (!present('chappy')) break;
+      await borrow(['minitaku'], async () => {
+        if (present('minitaku')) { await walkTo(A.minitaku, exitOf(BY.chappy)); say(A.minitaku, 'チャッピー、どう思う？'); }
+        await wait(1500);
+        say(A.chappy, '反対意見も出すね');
+        await wait(2000);
+      });
+      break;
+    case 'research':
+      if (!present('gemini')) break;
+      await borrow(['gemini'], async () => {
+        say(A.gemini, '調べてくる！');
+        await walkTo(A.gemini, ARCHIVE_SPOT);
+        await wait(900);
+        await walkTo(A.gemini, seatOf(BY.gemini));
+        say(A.gemini, '調査まとめたよ');
+        await wait(1600);
+      });
+      break;
+    case 'boost':
+      burst(160);
+      actors.forEach(a => { if (present(a.c.id)) hop(a); });
+      say(A.rascalulu, '伸びてる！');
+      await wait(2500);
+      break;
+    case 'milestone':
+      burst(90);
+      say(A.rascalulu, 'ケーキだよ！');
+      await wait(2200);
+      break;
+    default: {
+      const a = A[(castOf(e.who) || {}).id] || A.rascalulu;
+      say(a, e.text || label || 'おしらせ');
+      await wait(1500);
+    }
+  }
+}
+
+/* イベント → AIチャットの行 */
+const q = s => (s ? `「${s}」` : '');
+function chatFromEvent(e) {
+  if (Array.isArray(e.chat)) return e.chat.map(x => ({ who: x.who, to: x.to, text: x.text }));
+  const l = e.label ? String(e.label) : '';
+  switch (e.type) {
+    case 'newspaper': return [{ who: 'rascalulu', text: `朝刊を貼りました${l ? '：' + l : ''}` }];
+    case 'post': return [{ who: 'minitaku', text: `投稿しました${l ? '：' + l : ''}` }, { who: 'chibishiba', text: 'ナイス！' }];
+    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}を届けました` }, { who: 'claude', text: '受け取りました。取りかかります。' }];
+    case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: 'お手紙が届いたよ（中身はここには出しません）' }];
+    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}が完了しました` }, { who: 'obsidian', text: '完了書を棚にしまいました' }];
+    case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}について相談したい` }, { who: 'chappy', text: '反対意見も含めて整理するね' }];
+    case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}をまとめました` }];
+    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }];
+    case 'milestone': return [{ who: 'rascalulu', text: `節目です！${l ? l + '。' : ''}ケーキを用意しました` }];
+    default: return e.text ? [{ who: e.who || 'rascalulu', text: e.text }] : (l ? [{ who: e.who || 'rascalulu', text: l }] : []);
+  }
+}
+
+/* ---------- state.json の取得 ---------- */
+const SEEN_KEY = 'office.seen.v1';
+let seen = null;
+try { const s = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); if (Array.isArray(s)) seen = new Set(s); } catch (_) {}
+function saveSeen() { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-400))); } catch (_) {} }
+
+function sources() {
+  const list = [];
+  if (CFG.owner && CFG.repo && !qs.has('local')) {
+    list.push({ url: `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/${CFG.path}?ref=${encodeURIComponent(CFG.branch)}`,
+      init: { cache: 'no-cache', headers: { Accept: 'application/vnd.github.raw+json' } }, name: 'GitHub' });
+    list.push({ url: `https://raw.githubusercontent.com/${CFG.owner}/${CFG.repo}/${CFG.branch}/${CFG.path}?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'GitHub' });
+  }
+  list.push({ url: `state.json?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'ページ同梱' });
+  return list;
+}
+function sanitize(s) {
+  const o = (s && typeof s === 'object') ? s : {};
+  const arr = v => Array.isArray(v) ? v : [];
+  return {
+    updated_at: o.updated_at || '',
+    newspaper: { date: (o.newspaper && o.newspaper.date) || '', headlines: arr(o.newspaper && o.newspaper.headlines).filter(h => typeof h === 'string').slice(0, 8) },
+    events: arr(o.events).filter(e => e && e.id).slice(-200),
+    chat: arr(o.chat).filter(m => m && m.text).slice(-100),
+    status: (o.status && typeof o.status === 'object') ? o.status : {},
+    tasks: arr(o.tasks).filter(t => t && t.title).slice(0, 30),
+    posts: arr(o.posts).filter(p => p && (p.time || p.date)).slice(0, 30),
+    lines: (o.lines && typeof o.lines === 'object') ? o.lines : {},
+    weather: (o.weather && typeof o.weather === 'object') ? o.weather : {},
+    trophies: Math.max(0, Math.floor(Number(o.trophies) || 0)),
+  };
+}
+async function fetchState() {
+  let lastErr = null;
+  for (const src of sources()) {
+    try {
+      const r = await fetch(src.url, src.init);
+      if (!r.ok) { lastErr = new Error(src.name + ' ' + r.status); continue; }
+      const data = sanitize(await r.json());
+      applyState(data);
+      setSync(src.name === 'GitHub' ? 'ok' : (CFG.owner ? 'warn' : 'ok'), `${src.name}から取得 ${clockText(jst(Date.now()))}`);
+      return;
+    } catch (err) { lastErr = err; }
+  }
+  setSync('ng', '取得できませんでした（前回の状態で表示中）');
+  if (lastErr) console.warn(lastErr);
+}
+function applyState(next) {
+  const first = !stateLoaded;
+  state = next; stateLoaded = true;
+  if (seen === null || qs.has('replay')) {
+    if (seen === null) seen = new Set();
+    if (qs.has('replay') && first) state.events.forEach(e => enqueue(e));
+    state.events.forEach(e => seen.add(e.id));
+    saveSeen();
+  } else {
+    const fresh = state.events.filter(e => !seen.has(e.id));
+    fresh.forEach(e => { seen.add(e.id); enqueue(e); });
+    if (fresh.length) saveSeen();
+  }
+  renderPaper(); renderChat(); renderTasks(); renderPosts(); renderHeader(jst(nowMs()));
+  bgKey = '';
+}
+
+/* ---------- DOM ---------- */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clockText = t => `${pad2(t.h)}:${pad2(t.mi)}`;
+function setSync(level, text) { $('syncDot').className = 'dot ' + level; $('sync').textContent = text; }
+
+function renderHeader(t) {
+  $('clock').textContent = clockText(t);
+  $('date').textContent = `${t.mo}月${t.d}日（${WD[t.wd]}）`;
+  const w = WEATHER_JA[weatherKey()];
+  $('weather').textContent = `${(state.weather && state.weather.area) || '福岡'}・${w || '天気は未取得'}`;
+  $('greet').textContent = `${greetingOf(t)}、代表！`;
+  $('phase').textContent = phaseOf(t);
+}
+
+let paperOpen = null;
+function renderPaper() {
+  const t = jst(nowMs());
+  const np = state.newspaper || {};
+  const list = $('paperList'); list.textContent = '';
+  const hs = np.headlines || [];
+  hs.forEach(h => list.appendChild(el('li', null, h)));
+  if (!hs.length) list.appendChild(el('li', null, '朝刊は毎朝8:00に届きます'));
+  let label = '';
+  if (np.date) { const [, m, d] = np.date.split('-').map(Number); label = np.date === t.ymd ? '今日' : `${m}/${d}`; }
+  $('paperDate').textContent = label;
+  $('paperFirst').textContent = hs[0] || '';
+  if (paperOpen === null) setPaper(window.innerWidth > 900);
+}
+function setPaper(open) { paperOpen = open; $('paper').setAttribute('aria-expanded', String(open)); }
+function flashPaper(open) {
+  const p = $('paper');
+  if (open) setPaper(true);
+  p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
+}
+$('paper').addEventListener('click', () => setPaper(!paperOpen));
+
+function avatar(id) {
+  const c = castOf(id); const box = el('span', 'ava');
+  if (c) { const im = el('img'); im.src = `assets/sprites/${c.id}.png`; im.alt = ''; box.appendChild(im); }
+  return box;
+}
+const nameOf = who => (castOf(who) || {}).name || String(who || '');
+function fmtTime(iso) {
+  const ms = Date.parse(iso); if (!isFinite(ms)) return '';
+  const t = jst(ms), today = jst(nowMs());
+  return t.ymd === today.ymd ? clockText(t) : `${t.mo}/${t.d} ${clockText(t)}`;
+}
+function renderChat() {
+  const items = [];
+  state.chat.forEach(m => items.push({ at: m.at, who: m.who, to: m.to, text: m.text }));
+  state.events.forEach(e => chatFromEvent(e).forEach((m, i) => items.push({ at: e.at, who: m.who, to: m.to, text: m.text, k: i })));
+  localChat.forEach(m => items.push(m));
+  items.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.k || 0) - (b.k || 0));
+  const ol = $('chat'); const atBottom = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 40;
+  ol.textContent = '';
+  const shown = items.slice(-40);
+  if (!shown.length) ol.appendChild(el('li', 'empty', 'まだ会話はありません'));
+  shown.forEach(m => {
+    const li = el('li', 'msg');
+    li.appendChild(avatar(m.who));
+    const body = el('div');
+    const head = el('div', 'msg-head');
+    head.appendChild(el('span', 'msg-who', nameOf(m.who)));
+    if (m.to) head.appendChild(el('span', 'msg-to', `→ ${nameOf(m.to)}`));
+    head.appendChild(el('span', 'msg-time', fmtTime(m.at)));
+    body.appendChild(head);
+    body.appendChild(el('div', 'msg-text', String(m.text).slice(0, 140)));
+    li.appendChild(body);
+    ol.appendChild(li);
+  });
+  if (atBottom || !renderChat.done) { ol.scrollTop = ol.scrollHeight; renderChat.done = true; }
+}
+function addLocalChat(who, text, to) { localChat.push({ at: new Date(nowMs()).toISOString(), who, to, text }); if (localChat.length > 20) localChat.shift(); renderChat(); }
+
+const TASK_STATUS = { todo: '未着手', doing: '作業中', done: '完了', '未着手': '未着手', '作業中': '作業中', '完了': '完了' };
+function renderTasks() {
+  const ul = $('tasks'); ul.textContent = '';
+  if (!state.tasks.length) { ul.appendChild(el('li', 'empty', 'いまはタスクがありません')); return; }
+  state.tasks.forEach(tk => {
+    const st = TASK_STATUS[tk.status] || '未着手';
+    const li = el('li', 'task' + (st === '完了' ? ' done' : ''));
+    li.appendChild(el('span', 'check', st === '完了' ? '✓' : ''));
+    li.appendChild(el('span', 'task-title', tk.title));
+    if (tk.who) li.appendChild(el('span', 'chip', nameOf(tk.who)));
+    if (st === '作業中') li.appendChild(el('span', 'chip doing', '作業中'));
+    ul.appendChild(li);
+  });
+}
+function nextPostTime(p, t) {
+  const m = parseHM(p.time);
+  if (p.date) { const ms = Date.parse(`${p.date}T${p.time || '00:00'}:00+09:00`); return isFinite(ms) ? ms : null; }
+  const wd = WD.indexOf(String(p.weekday || '').replace('曜日', '').replace('曜', ''));
+  if (wd < 0 || m == null) return null;
+  const todayStart = Date.UTC(t.y, t.mo - 1, t.d) - JST;
+  let add = (wd - t.wd + 7) % 7;
+  if (add === 0 && t.min > m + 59) add = 7; // 今日の分は1時間後まで残す
+  return todayStart + add * 864e5 + m * 60e3;
+}
+function renderPosts() {
+  const ul = $('posts'); ul.textContent = '';
+  const t = jst(nowMs());
+  const rows = state.posts.map(p => ({ p, at: nextPostTime(p, t) })).filter(r => r.at != null).sort((a, b) => a.at - b.at).slice(0, 8);
+  if (!rows.length) { ul.appendChild(el('li', 'empty', '投稿予定はありません')); return; }
+  rows.forEach(({ p, at }) => {
+    const pt = jst(at), today = pt.ymd === t.ymd;
+    const li = el('li', 'post' + (today ? ' today' : ''));
+    const when = el('div', 'post-when', clockText(pt));
+    when.appendChild(el('small', null, today ? '今日' : `${pt.mo}/${pt.d}（${WD[pt.wd]}）`));
+    li.appendChild(when);
+    const what = el('div', 'post-what');
+    what.appendChild(el('b', null, p.account || ''));
+    what.appendChild(document.createTextNode(' '));
+    what.appendChild(el('span', null, [p.platform, p.format].filter(Boolean).join('・')));
+    li.appendChild(what);
+    const st = String(p.status || '予定');
+    li.appendChild(el('span', 'badge' + (st === '予約済み' ? ' reserved' : st === '投稿済み' ? ' posted' : ''), st));
+    ul.appendChild(li);
+  });
+}
+function todaysPosts(t) {
+  return state.posts.filter(p => {
+    if (p.date) return p.date === t.ymd;
+    return String(p.weekday || '').startsWith(WD[t.wd]);
+  }).map(p => ({ p, m: parseHM(p.time) })).filter(x => x.m != null);
+}
+
+function toast(text) {
+  const tt = $('toast'); tt.textContent = text; tt.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => tt.classList.remove('show'), 4200);
+}
+
+/* ---------- canvas ---------- */
+const canvas = $('scene');
+const ctx = canvas.getContext('2d');
+const stageEl = $('stage'), scrollEl = $('stageScroll');
+let scale = 1, dpr = 1;
+const bg = document.createElement('canvas');
+const bgc = bg.getContext('2d');
+let bgKey = '';
+
+function resize() {
+  const w = scrollEl.clientWidth;
+  const narrow = window.innerWidth <= 560;
+  scale = Math.max(narrow ? 0.6 : 0.3, w / SW);
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  const cssW = Math.round(SW * scale), cssH = Math.round(SH * scale);
+  stageEl.style.width = cssW + 'px';
+  canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  bg.width = canvas.width; bg.height = canvas.height;
+  bgKey = '';
+  if (cssW > w) scrollEl.scrollLeft = (cssW - w) / 2;
+}
+new ResizeObserver(() => resize()).observe(scrollEl);
+
+const base = c => c.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+function poly(c, pts, fill, stroke, lw = 1) {
+  c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+  c.closePath();
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+}
+const up = (p, h) => ({ x: p.x, y: p.y - h });
+function box(c, gx, gy, w, d, h, top, left, right, stroke = 'rgba(60,40,20,.35)') {
+  const A0 = iso(gx, gy), B0 = iso(gx + w, gy), C0 = iso(gx + w, gy + d), D0 = iso(gx, gy + d);
+  poly(c, [D0, C0, up(C0, h), up(D0, h)], left, stroke);
+  poly(c, [B0, C0, up(C0, h), up(B0, h)], right, stroke);
+  poly(c, [up(A0, h), up(B0, h), up(C0, h), up(D0, h)], top, stroke);
+}
+// 壁の上に平らに描く: side 'R' は奥右の壁（gy=0）、'L' は奥左の壁（gx=0）。(u,v) は壁の上の座標
+function onWall(c, side, t, fn) {
+  c.save(); base(c);
+  if (side === 'R') { const p = iso(t, 0); c.transform(1, 0.5, 0, 1, p.x, p.y); }
+  else { const p = iso(0, t); c.transform(1, -0.5, 0, 1, p.x, p.y); }
+  fn(c); c.restore();
+}
+const wallLen = n => n * HW; // 壁に沿った横幅（画面のx）
+
+function zoneOf(gx, gy) {
+  if (gx < 5 && gy < 5) return 'meet';
+  if (gx < 4 && gy >= 11.5) return 'break';
+  if (gx >= 15 && gy < 5.5) return 'archive';
+  if (gx >= 16 && gy >= 11.5) return 'entrance';
+  return 'office';
+}
+const FLOOR = {
+  office: ['#ead2a6', '#e4c999'], meet: ['#cbdbe8', '#c2d3e2'], break: ['#d3e6c3', '#c9ddb8'],
+  archive: ['#e0d6ee', '#d7cbe7'], entrance: ['#dcd8d0', '#d0cbc2'],
+};
+
+function drawBackground(t) {
+  const c = bgc;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, bg.width, bg.height);
+  base(c);
+  c.fillStyle = '#efe4cf'; c.fillRect(0, 0, SW, SH);
+  // 床
+  for (let gx = 0; gx < GX; gx++) for (let gy = 0; gy < GY; gy++) {
+    const z = zoneOf(gx + 0.5, gy + 0.5);
+    poly(c, [iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], FLOOR[z][(gx + gy) % 2]);
+  }
+  // オフィス中央のラグ
+  poly(c, [iso(5.8, 4.6), iso(14.4, 4.6), iso(14.4, 12.6), iso(5.8, 12.6)], 'rgba(214,150,96,.22)', 'rgba(170,110,60,.35)', 1.5);
+  poly(c, [iso(6.2, 5.0), iso(14.0, 5.0), iso(14.0, 12.2), iso(6.2, 12.2)], null, 'rgba(170,110,60,.25)', 1);
+  // 部屋の境目（点線）
+  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(140,100,60,.45)'; c.lineWidth = 1.5;
+  const seg = (a, b) => { const p = iso(...a), q2 = iso(...b); c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q2.x, q2.y); c.stroke(); };
+  seg([5, 0], [5, 3.2]); seg([0, 5], [3.0, 5]);           // 会議室
+  seg([0, 11.5], [2.6, 11.5]); seg([4, 13.6], [4, 16]);                      // 休憩室
+  seg([15, 0], [15, 3.4]); seg([16.8, 5.5], [20, 5.5]);              // 資料室
+  seg([16, 11.5], [16, 12.6]); seg([17.5, 11.5], [20, 11.5]);        // 玄関
+  c.restore();
+  // 壁
+  const L0 = iso(0, 0), L1 = iso(0, GY), R1 = iso(GX, 0);
+  poly(c, [L0, L1, up(L1, WALL), up(L0, WALL)], '#eadcc2', 'rgba(120,90,60,.5)');
+  poly(c, [L0, R1, up(R1, WALL), up(L0, WALL)], '#f4e8d2', 'rgba(120,90,60,.5)');
+  poly(c, [L0, L1, up(L1, 7), up(L0, 7)], '#c9a77c');
+  poly(c, [L0, R1, up(R1, 7), up(L0, 7)], '#d6b48a');
+  poly(c, [up(L1, WALL), up(L0, WALL), up(R1, WALL), up(R1, WALL + 5), up(L0, WALL + 5), up(L1, WALL + 5)], '#b98d5e');
+
+  // 窓（奥右の壁：会議室の上／奥左の壁：オフィスの横）
+  drawWindow(c, 'R', 0.9, 4.0, t);
+  drawWindow(c, 'L', 9.9, 3.6, t);
+  // 掲示板（朝刊を貼る場所）
+  onWall(c, 'R', 6.2, w => {
+    const W = wallLen(5.2);
+    w.fillStyle = '#c99a62'; w.fillRect(0, -88, W, 58);
+    w.fillStyle = '#d9b47f'; w.fillRect(3, -85, W - 6, 52);
+    const hasToday = (state.newspaper || {}).date === t.ymd && t.min >= hm(8, 1);
+    w.fillStyle = '#fffdf4'; w.fillRect(10, -80, 52, 42);
+    w.fillStyle = '#24304f'; w.font = 'bold 9px sans-serif'; w.fillText('朝刊', 14, -70);
+    w.fillStyle = hasToday ? '#7d8597' : '#d8d2c4';
+    for (let i = 0; i < 4; i++) w.fillRect(14, -64 + i * 6, 40 - (i % 2) * 10, 2);
+    w.fillStyle = '#e66'; w.beginPath(); w.arc(36, -80, 2.2, 0, 7); w.fill();
+    w.fillStyle = '#fff6d6'; w.fillRect(70, -78, 26, 22); w.fillStyle = '#e9f3ff'; w.fillRect(102, -74, 22, 26);
+    w.fillStyle = '#5a8'; w.beginPath(); w.arc(83, -78, 2, 0, 7); w.fill();
+    w.fillStyle = '#58a'; w.beginPath(); w.arc(113, -74, 2, 0, 7); w.fill();
+    w.fillStyle = '#5b4126'; w.font = 'bold 8px sans-serif'; w.fillText('掲示板', W - 34, -36);
+  });
+  // 時計
+  onWall(c, 'R', 12.6, w => {
+    w.fillStyle = '#fff'; w.strokeStyle = '#5b4126'; w.lineWidth = 2;
+    w.beginPath(); w.arc(12, -64, 10, 0, 7); w.fill(); w.stroke();
+    const a1 = (t.h % 12 + t.mi / 60) / 12 * Math.PI * 2, a2 = t.mi / 60 * Math.PI * 2;
+    w.strokeStyle = '#24304f'; w.lineWidth = 1.6;
+    w.beginPath(); w.moveTo(12, -64); w.lineTo(12 + Math.sin(a1) * 5, -64 - Math.cos(a1) * 5); w.stroke();
+    w.lineWidth = 1; w.beginPath(); w.moveTo(12, -64); w.lineTo(12 + Math.sin(a2) * 8, -64 - Math.cos(a2) * 8); w.stroke();
+  });
+  // 休憩室のポスター
+  onWall(c, 'L', 15.2, w => {
+    w.fillStyle = '#fff6e6'; w.fillRect(6, -78, 34, 40); w.strokeStyle = '#c9a77c'; w.strokeRect(6, -78, 34, 40);
+    w.fillStyle = '#e8873a'; w.beginPath(); w.arc(23, -62, 9, 0, 7); w.fill();
+    w.fillStyle = '#5b4126'; w.font = 'bold 7px sans-serif'; w.fillText('きゅうけい', 7, -42);
+  });
+  // 資料室の壁の棚
+  onWall(c, 'R', 15.4, w => {
+    const W = wallLen(4.3);
+    for (let row = 0; row < 3; row++) {
+      const y = -86 + row * 24;
+      w.fillStyle = '#8a5a33'; w.fillRect(0, y + 18, W, 4);
+      let x = 3; let k = row * 7;
+      while (x < W - 6) { const bw = 5 + (k * 7) % 5; w.fillStyle = ['#7b4a8f', '#c96f4a', '#4a7b8f', '#d9b44a', '#5f8f4a', '#8f4a5f'][k % 6]; w.fillRect(x, y + 4 + (k % 3), bw, 14 - (k % 3)); x += bw + 1; k++; }
+    }
+  });
+
+  // 部屋の名前
+  label(c, '会議室', iso(1.4, 5.0));
+  label(c, '休憩室', iso(3.4, 15.6));
+  label(c, '資料室・保管室', iso(19.6, 4.6));
+  label(c, '玄関', iso(19.8, 11.9));
+}
+function label(c, text, p) {
+  const fs = Math.max(10, 9.5 / scale);
+  c.font = `bold ${fs}px sans-serif`;
+  const w = c.measureText(text).width + 10;
+  c.fillStyle = 'rgba(255,255,255,.8)';
+  roundRect(c, p.x - w / 2, p.y - fs * 0.8, w, fs * 1.5, 6); c.fill();
+  c.fillStyle = '#7a5530'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(text, p.x, p.y - fs * 0.05);
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+function skyColors(t) {
+  if (isNight(t)) return ['#0c1430', '#1f2d55'];
+  if (t.min < hm(7, 30)) return ['#f6c39b', '#cfe3f3'];
+  if (isDusk(t)) return ['#f1a46b', '#f7d9a8'];
+  if (t.min >= hm(18, 30)) return ['#23305e', '#4a4f86'];
+  const wk = weatherKey();
+  if (wk === 'rain' || wk === 'cloudy' || wk === 'snow') return ['#a9b6c4', '#d5dde5'];
+  return ['#8fd0f2', '#dff3fc'];
+}
+function drawWindow(c, side, t0, len, t) {
+  onWall(c, side, t0, w => {
+    const W = wallLen(len), top = -84, H = 50;
+    w.save();
+    w.beginPath(); w.rect(0, top, W, H); w.clip();
+    const [s1, s2] = skyColors(t);
+    const g = w.createLinearGradient(0, top, 0, top + H); g.addColorStop(0, s1); g.addColorStop(1, s2);
+    w.fillStyle = g; w.fillRect(0, top, W, H);
+    const night = isNight(t) || t.min >= hm(18, 30);
+    const season = seasonOf(t), wk = weatherKey();
+    if (night) {
+      w.fillStyle = '#f5e9b8'; w.beginPath(); w.arc(W * 0.75, top + 14, 7, 0, 7); w.fill();
+      w.fillStyle = s1; w.beginPath(); w.arc(W * 0.75 + 3, top + 12, 6, 0, 7); w.fill();
+      w.fillStyle = '#fff';
+      for (let i = 0; i < 9; i++) w.fillRect((i * 37) % W, top + 4 + (i * 13) % 26, 1.5, 1.5);
+    } else if (wk !== 'rain' && wk !== 'cloudy' && wk !== 'snow') {
+      w.fillStyle = '#ffd95a'; w.beginPath(); w.arc(W * 0.8, top + 13, 7, 0, 7); w.fill();
+    }
+    // 季節の景色
+    const groundY = top + H - 8;
+    w.fillStyle = season === 'winter' ? '#eef3f7' : season === 'autumn' ? '#c9b37a' : '#9cc982';
+    if (night) w.fillStyle = '#26324f';
+    w.fillRect(0, groundY, W, 8);
+    const tx = W * 0.28;
+    w.fillStyle = night ? '#1a2238' : '#7a5232'; w.fillRect(tx - 2, groundY - 16, 4, 16);
+    const crown = { spring: '#f4b6c8', summer: '#4f9a4f', autumn: '#d9622b', winter: null }[season];
+    if (crown) {
+      w.fillStyle = night ? '#2c3a5e' : crown;
+      [[0, -22, 10], [-8, -16, 8], [8, -16, 8]].forEach(([dx, dy, r]) => { w.beginPath(); w.arc(tx + dx, groundY + dy, r, 0, 7); w.fill(); });
+    } else {
+      w.strokeStyle = night ? '#2c3a5e' : '#7a5232'; w.lineWidth = 1.5;
+      [[-7, -24], [7, -24], [0, -28]].forEach(([dx, dy]) => { w.beginPath(); w.moveTo(tx, groundY - 14); w.lineTo(tx + dx, groundY + dy); w.stroke(); });
+      w.fillStyle = '#fff'; w.fillRect(tx - 9, groundY - 25, 6, 2); w.fillRect(tx + 4, groundY - 25, 6, 2);
+    }
+    if (season === 'summer' && !night && wk !== 'rain') {
+      w.fillStyle = '#fff';
+      [[0.55, 18, 9], [0.63, 14, 11], [0.71, 19, 8]].forEach(([fx, dy, r]) => { w.beginPath(); w.arc(W * fx, top + H - dy - 6, r, 0, 7); w.fill(); });
+    }
+    if (wk === 'cloudy' || wk === 'rain' || wk === 'snow') {
+      w.fillStyle = night ? 'rgba(120,130,160,.6)' : 'rgba(255,255,255,.85)';
+      [[0.3, 10, 7], [0.4, 8, 9], [0.52, 11, 6], [0.7, 9, 8], [0.8, 11, 6]].forEach(([fx, dy, r]) => { w.beginPath(); w.arc(W * fx, top + dy, r, 0, 7); w.fill(); });
+    }
+    w.restore();
+    // 枠
+    w.strokeStyle = '#fff'; w.lineWidth = 3; w.strokeRect(0, top, W, H);
+    w.lineWidth = 2; w.beginPath(); w.moveTo(W / 2, top); w.lineTo(W / 2, top + H); w.stroke();
+    w.strokeStyle = '#b98d5e'; w.lineWidth = 1; w.strokeRect(-1.5, top - 1.5, W + 3, H + 3);
+    w.fillStyle = '#b98d5e'; w.fillRect(-4, top + H + 1, W + 8, 4);
+  });
+}
+// 雨・雪（窓の中だけ、毎フレーム）
+function drawWeatherFx(now) {
+  const wk = weatherKey();
+  if (wk !== 'rain' && wk !== 'snow') return;
+  const tt = now / 1000;
+  [['R', 0.9, 4.0], ['L', 9.9, 3.6]].forEach(([side, t0, len]) => onWall(ctx, side, t0, w => {
+    const W = wallLen(len), top = -84, H = 50;
+    w.save(); w.beginPath(); w.rect(0, top, W, H); w.clip();
+    if (wk === 'rain') {
+      w.strokeStyle = 'rgba(80,110,160,.7)'; w.lineWidth = 1;
+      for (let i = 0; i < 18; i++) { const x = (i * 11 + tt * 20) % W, y = top + ((i * 17 + tt * 90) % H); w.beginPath(); w.moveTo(x, y); w.lineTo(x - 2, y + 6); w.stroke(); }
+    } else {
+      w.fillStyle = '#fff';
+      for (let i = 0; i < 16; i++) { const x = (i * 13 + Math.sin(tt + i) * 4) % W, y = top + ((i * 19 + tt * 18) % H); w.beginPath(); w.arc(x, y, 1.4, 0, 7); w.fill(); }
+    }
+    w.restore();
+  }));
+}
+
+/* 家具・キャラ（奥から順に描く） */
+function deskDrawable(c, t) {
+  const [cx, cy] = c.desk, w = 1.8, d = 1.25, h = 18;
+  const gx = cx - w / 2, gy = cy - d / 2;
+  return { depth: cx + cy, draw: () => {
+    box(ctx, gx, gy, w, d, h, '#cf9c62', '#a8733f', '#8f5f31');
+    // モニター（机の左端・裏側が見える）
+    const m0 = iso(gx + 0.15, gy + 0.35), m1 = iso(gx + 0.7, gy + 0.35);
+    poly(ctx, [up(m0, h), up(m1, h), up(m1, h + 19), up(m0, h + 19)], '#2b3440', '#111');
+    poly(ctx, [up(m0, h + 2), up(m1, h + 2), up(m1, h + 4), up(m0, h + 4)], A[c.id] && A[c.id].visible && !isNightEmpty(t) ? '#7fd4c1' : '#3b4a6b');
+    // ちびしばの「代表」プレート
+    if (c.id === 'chibishiba') {
+      const p = iso(cx + 0.45, cy + 0.2);
+      ctx.save(); ctx.translate(p.x, p.y - h - 3);
+      ctx.fillStyle = '#d4a52c'; roundRect(ctx, -15, -9, 30, 13, 3); ctx.fill();
+      ctx.strokeStyle = '#8a6a12'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 1);
+      ctx.restore(); ctx.textAlign = 'left';
+    }
+    // Claudeのランプ
+    if (c.id === 'claude') {
+      const p = iso(gx + w - 0.2, gy + 0.25);
+      const on = A.claude.visible && (state.status.claude_working || isNight(t));
+      ctx.fillStyle = '#555'; ctx.fillRect(p.x - 1, p.y - h - 16, 2, 16);
+      ctx.fillStyle = on ? '#ffd36b' : '#8a8a8a'; ctx.beginPath(); ctx.arc(p.x, p.y - h - 17, 5, Math.PI, 0); ctx.fill();
+      if (on) { const g = ctx.createRadialGradient(p.x, p.y - h - 14, 1, p.x, p.y - h - 14, 26); g.addColorStop(0, 'rgba(255,214,110,.55)'); g.addColorStop(1, 'rgba(255,214,110,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - h - 14, 26, 0, 7); ctx.fill(); }
+    }
+  } };
+}
+const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
+function plates() {
+  const small = scale < 0.85;
+  const fs = Math.max(10, 9 / scale);
+  for (const c of CAST) {
+    const [cx, cy] = c.desk;
+    const p = iso(cx + 0.2, cy + 0.75);
+    const text = small ? c.name : `${c.name}｜${c.role}`;
+    ctx.font = `bold ${fs}px sans-serif`;
+    const w = ctx.measureText(text).width + 12;
+    ctx.fillStyle = 'rgba(36,48,79,.9)';
+    roundRect(ctx, p.x - w / 2, p.y + 2, w, fs * 1.55, fs * 0.75); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, p.x, p.y + 2 + fs * 0.8);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+}
+function staticDrawables(t) {
+  const list = [];
+  // 会議テーブル
+  list.push({ depth: MEET_C[0] + MEET_C[1], draw: () => {
+    box(ctx, MEET_C[0] - 0.8, MEET_C[1] - 0.8, 1.6, 1.6, 14, '#9a6a3e', '#7a5028', '#6a4420');
+    if (state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
+      const p = iso(MEET_C[0], MEET_C[1]);
+      ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 9, p.y - 26, 18, 10); ctx.fillStyle = '#f39ab0'; ctx.fillRect(p.x - 9, p.y - 28, 18, 4);
+      ctx.fillStyle = '#e33'; ctx.beginPath(); ctx.arc(p.x, p.y - 31, 2.5, 0, 7); ctx.fill();
+    }
+  } });
+  // ソファとローテーブル（休憩室）
+  list.push({ depth: 0.6 + 13.4, draw: () => {
+    box(ctx, 0.1, 11.8, 0.35, 3.4, 26, '#7ba05b', '#5f8a45', '#527a3b');
+    box(ctx, 0.35, 11.8, 0.85, 3.4, 12, '#8fb86b', '#6f9a50', '#628c46');
+  } });
+  list.push({ depth: 3.3 + 13.5, draw: () => box(ctx, 3.0, 13.1, 0.7, 0.9, 9, '#c9a77c', '#a8865a', '#987650') });
+  // 観葉植物
+  [[15.2, 10.4], [5.6, 0.5], [0.5, 10.6]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+    box(ctx, x - 0.2, y - 0.2, 0.4, 0.4, 10, '#c96f4a', '#a8573a', '#984a30');
+    const p = iso(x, y); ctx.fillStyle = '#4f9a4f';
+    [[0, -24, 8], [-6, -18, 6], [6, -18, 6]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, r, 0, 7); ctx.fill(); });
+  } }));
+  // コピー機（資料室の手前）
+  list.push({ depth: 15.6 + 7.0, draw: () => {
+    box(ctx, 15.2, 6.6, 0.8, 0.8, 22, '#e9edf2', '#c9d0d9', '#b7bfca');
+    const p = iso(15.6, 7.0); ctx.fillStyle = '#5cc28a'; ctx.fillRect(p.x + 4, p.y - 24, 4, 2);
+  } });
+  // ウォーターサーバー（休憩室）
+  list.push({ depth: 3.4 + 11.9, draw: () => {
+    box(ctx, 3.1, 11.6, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
+    const p = iso(3.375, 11.875); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
+  } });
+  // 資料室の書類棚（トロフィー置き場）
+  list.push({ depth: 17.5 + 3.8, draw: () => {
+    box(ctx, 16.2, 3.4, 3.0, 0.7, 34, '#b98d5e', '#9a7048', '#8a6038');
+    const n = Math.min(state.trophies || 0, 12);
+    for (let i = 0; i < n; i++) {
+      const p = iso(16.45 + i * 0.24, 3.75);
+      ctx.fillStyle = '#e8b923'; ctx.fillRect(p.x - 3, p.y - 34 - 10, 6, 6); ctx.fillRect(p.x - 1, p.y - 34 - 4, 2, 3); ctx.fillRect(p.x - 3, p.y - 34 - 2, 6, 2);
+    }
+    if ((state.trophies || 0) > 12) { const p = iso(19.3, 3.75); ctx.fillStyle = '#5b4126'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`×${state.trophies}`, p.x, p.y - 38); }
+  } });
+  // 玄関のドアと玄関マット
+  list.push({ depth: 19 + 13.7 - 0.5, draw: () => poly(ctx, [iso(18.3, 12.9), iso(19.8, 12.9), iso(19.8, 14.5), iso(18.3, 14.5)], '#b5835a') });
+  list.push({ depth: 20 + 13.7 + 0.6, draw: () => {
+    const a = iso(20, 12.8), b = iso(20, 14.6);
+    poly(ctx, [a, b, up(b, 66), up(a, 66)], '#8a5a33', '#5b3a1e', 1.5);
+    poly(ctx, [iso(20, 13.0), iso(20, 14.4), up(iso(20, 14.4), 60), up(iso(20, 13.0), 60)], '#a8743f');
+    const k = iso(20, 13.25); ctx.fillStyle = '#e8c35a'; ctx.beginPath(); ctx.arc(k.x, k.y - 30, 2, 0, 7); ctx.fill();
+  } });
+  const deco = decorOf(t), wk = weatherKey();
+  if (wk === 'rain') list.push({ depth: 19.2 + 15.3, draw: () => {
+    box(ctx, 19.0, 15.1, 0.4, 0.4, 12, '#4a7b8f', '#3a6577', '#30586a');
+    const p = iso(19.2, 15.3); ctx.strokeStyle = '#e66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x + 2, p.y - 26); ctx.stroke();
+  } });
+  if (deco === 'xmas') list.push({ depth: 14.6 + 1.2, draw: () => {
+    const p = iso(14.4, 1.0);
+    ctx.fillStyle = '#7a5232'; ctx.fillRect(p.x - 2, p.y - 8, 4, 8);
+    ctx.fillStyle = '#2f7d4a';
+    [[0, -46, 7], [0, -36, 11], [0, -24, 15]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.moveTo(p.x + dx, p.y + dy - r); ctx.lineTo(p.x + dx + r, p.y + dy + 6); ctx.lineTo(p.x + dx - r, p.y + dy + 6); ctx.closePath(); ctx.fill(); });
+    ctx.fillStyle = '#ffd95a'; ctx.beginPath(); ctx.arc(p.x, p.y - 54, 3, 0, 7); ctx.fill();
+    [['#e33', -6, -30], ['#39f', 5, -22], ['#fc3', -8, -16], ['#e33', 7, -36]].forEach(([col, dx, dy]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, 2, 0, 7); ctx.fill(); });
+  } });
+  if (deco === 'newyear') [[19.6, 12.4], [19.6, 15.0]].forEach(([x, y]) => list.push({ depth: x + y, draw: () => {
+    const p = iso(x, y); ctx.fillStyle = '#3f8a4a';
+    [-4, 0, 4].forEach((dx, i) => ctx.fillRect(p.x + dx - 1.5, p.y - 28 + i * 3, 3, 26 - i * 3));
+    ctx.fillStyle = '#c96f4a'; ctx.fillRect(p.x - 7, p.y - 6, 14, 6);
+  } }));
+  if (deco === 'halloween') list.push({ depth: 18.6 + 12.4, draw: () => { const p = iso(18.6, 12.4); ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6, 8, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a00'; ctx.fillRect(p.x - 4, p.y - 8, 2, 2); ctx.fillRect(p.x + 2, p.y - 8, 2, 2); } });
+  if (deco === 'tanabata') list.push({ depth: 4.4 + 11.4, draw: () => { const p = iso(4.4, 11.4); ctx.fillStyle = '#5a9a4a'; ctx.fillRect(p.x - 1.5, p.y - 60, 3, 60); ['#f6c', '#6cf', '#fc6'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(p.x + (i % 2 ? 4 : -10), p.y - 50 + i * 12, 5, 9); }); } });
+  return list;
+}
+
+function actorDrawable(a, now) {
+  return { depth: a.x + a.y, draw: () => {
+    const img = sprites[a.c.id];
+    if (!img.complete || !img.naturalWidth || a.alpha <= 0) return;
+    const p = iso(a.x, a.y);
+    const moving = a.path.length > 0;
+    let dy = 0;
+    if (moving && !reduceMotion) dy -= Math.abs(Math.sin(a.walkPhase)) * 3;
+    const ht = (now - a.hopStart) / 1000;
+    if (ht >= 0 && ht < 1.35 && !reduceMotion) dy -= Math.abs(Math.sin(ht / 0.45 * Math.PI)) * 12;
+    if (!moving && a.pose === 'sit' && !reduceMotion) dy -= (Math.sin(now / 900 + a.c.desk[0]) > 0.6 ? 1 : 0);
+    const w = Math.round(img.naturalWidth * SPR), h = Math.round(img.naturalHeight * SPR);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
+    ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(p.x), Math.round(p.y + dy));
+    if (a.pose === 'nap' && !moving) { ctx.rotate(-Math.PI / 2 * 0.9); ctx.translate(h * 0.15, w * 0.2); }
+    if (a.face < 0) ctx.scale(-1, 1);
+    ctx.drawImage(img, -Math.round(w / 2), -h, w, h);
+    ctx.restore();
+    a.headY = p.y + dy - (a.pose === 'nap' && !moving ? w * 0.6 : h) - 4;
+    a.headX = p.x;
+  } };
+}
+
+function drawBubbles(now) {
+  const fs = Math.max(11, 10.5 / scale);
+  ctx.font = `bold ${fs}px sans-serif`;
+  for (const a of actors) {
+    if (a.pose === 'nap' && !a.path.length && a.visible && a.alpha > 0.5) {
+      const z = (now / 600) % 3;
+      ctx.fillStyle = 'rgba(90,110,200,.85)'; ctx.font = `bold ${fs}px sans-serif`;
+      ctx.fillText('Z'.repeat(1 + Math.floor(z)), (a.headX || 0) + 14, (a.headY || 0) - 2 - z * 3);
+    }
+    if (!a.bubble || now > a.bubble.until || !a.visible || a.alpha < 0.3) { if (a.bubble && now > a.bubble.until) a.bubble = null; continue; }
+    const text = a.bubble.text;
+    const maxW = Math.max(130, 150 / Math.max(scale, 0.6));
+    const lines = wrap(text, maxW);
+    const lw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14;
+    const lh = fs * 1.4, bh = lines.length * lh + 8;
+    let x = (a.headX || 0) - lw / 2, y = (a.headY || 0) - bh - 8;
+    x = Math.max(4, Math.min(SW - lw - 4, x)); y = Math.max(4, y);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(36,48,79,.35)'; ctx.lineWidth = 1;
+    roundRect(ctx, x, y, lw, bh, 8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); const tx = Math.max(x + 10, Math.min(x + lw - 10, a.headX || 0));
+    ctx.moveTo(tx - 5, y + bh - 0.5); ctx.lineTo(tx + 5, y + bh - 0.5); ctx.lineTo(tx, y + bh + 7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#24304f'; ctx.textBaseline = 'top';
+    lines.forEach((l, i) => ctx.fillText(l, x + 7, y + 4 + i * lh + (lh - fs) / 2));
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+// 日本語の折り返し（行頭に句読点・閉じかっこを置かない）
+const NO_HEAD = '、。，．・：；！？!?）」』】〕〉》ー～…っゃゅょァィゥェォッャュョ';
+function wrap(text, maxW) {
+  const out = []; let line = '';
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxW && line) {
+      if (NO_HEAD.includes(ch)) { line += ch; out.push(line); line = ''; continue; }
+      out.push(line); line = ch;
+    } else line += ch;
+  }
+  if (line) out.push(line);
+  return out.slice(0, 3);
+}
+
+function burst(n) {
+  if (reduceMotion) return;
+  const cols = ['#e8873a', '#14a79a', '#f4b6c8', '#ffd95a', '#6a6ee8', '#2fb36b'];
+  for (let i = 0; i < n; i++) effects.confetti.push({ x: Math.random() * SW, y: -10 - Math.random() * 120, vx: (Math.random() - 0.5) * 40, vy: 60 + Math.random() * 80, r: Math.random() * 6, c: cols[i % cols.length], life: 6 });
+}
+function drawConfetti(dt) {
+  const L = effects.confetti;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const p = L[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; p.life -= dt;
+    if (p.life <= 0 || p.y > SH + 10) { L.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-3, -1.5, 6, 3); ctx.restore();
+  }
+}
+
+/* 夜のくらさ（Claudeの机のまわりだけ明るい） */
+const shade = document.createElement('canvas');
+const shc = shade.getContext('2d');
+function drawShade(t) {
+  let alpha = 0, col = '12,18,45';
+  if (isNight(t)) alpha = 0.58;
+  else if (t.min >= hm(18, 30)) alpha = 0.22;
+  else if (isDusk(t)) { alpha = 0.12; col = '230,120,40'; }
+  else if (t.min < hm(7, 0)) alpha = 0.3;
+  if (!alpha) return;
+  if (shade.width !== canvas.width || shade.height !== canvas.height) { shade.width = canvas.width; shade.height = canvas.height; }
+  shc.setTransform(1, 0, 0, 1, 0, 0); shc.clearRect(0, 0, shade.width, shade.height);
+  base(shc);
+  shc.globalCompositeOperation = 'source-over';
+  shc.fillStyle = `rgba(${col},${alpha})`; shc.fillRect(0, 0, SW, SH);
+  if (isNight(t) && A.claude.visible) {
+    shc.globalCompositeOperation = 'destination-out';
+    const p = iso(BY.claude.desk[0], BY.claude.desk[1]);
+    const g = shc.createRadialGradient(p.x, p.y - 30, 10, p.x, p.y - 30, 110);
+    g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    shc.fillStyle = g; shc.beginPath(); shc.arc(p.x, p.y - 30, 110, 0, 7); shc.fill();
+    shc.globalCompositeOperation = 'source-over';
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(shade, 0, 0); ctx.restore();
+}
+
+/* ---------- 毎フレーム ---------- */
+let lastFrame = performance.now(), lastTickMin = null, idleAt = performance.now() + 6000;
+function step(a, dt) {
+  if (!a.path.length) return;
+  const tgt = a.path[0];
+  const dx = tgt[0] - a.x, dy = tgt[1] - a.y, dd = Math.hypot(dx, dy);
+  const sp = 2.6 * Math.min(SPEED, 4) * dt;
+  const sx = (dx - dy); if (Math.abs(sx) > 0.01) a.face = sx >= 0 ? 1 : -1;
+  a.walkPhase += dt * 11;
+  if (dd <= sp) { a.x = tgt[0]; a.y = tgt[1]; a.path.shift(); }
+  else { a.x += dx / dd * sp; a.y += dy / dd * sp; }
+  // 玄関を出入りするときは薄くなる
+  const dDoor = a.x - DOOR_IN[0];
+  if (a.x > DOOR_IN[0] - 0.01 && a.y > 12) a.alpha = Math.max(0, Math.min(1, 1 - dDoor / (DOOR_OUT[0] - DOOR_IN[0])));
+  else a.alpha = Math.min(1, a.alpha + dt * 2);
+  if (!a.path.length) {
+    if (a.leaving) { a.visible = false; a.alpha = 0; a.leaving = false; }
+    a.face = 1;
+    if (a.onArrive) { const f = a.onArrive; a.onArrive = null; f(); }
+  }
+}
+
+function tick(t, initial) {
+  for (const a of actors) {
+    if (a.busy) continue;
+    const d = desired(a.c, t);
+    if (initial) {
+      a.x = d.pos[0]; a.y = d.pos[1]; a.visible = d.visible; a.alpha = d.visible ? 1 : 0; a.key = d.key; a.pose = d.pose; a.path = [];
+      continue;
+    }
+    if (d.key !== a.key) {
+      a.key = d.key; a.pose = d.pose;
+      if (!d.visible && !a.visible) continue;
+      routeTo(a, d.pos, { visible: d.visible });
+    }
+  }
+  // 時刻で起きる出来事（分が変わったとき）
+  if (initial) { lastTickMin = Math.floor(t.min); return; }
+  const cur = Math.floor(t.min);
+  if (cur === lastTickMin) return;
+  const prev = lastTickMin; lastTickMin = cur;
+  const crossed = m => (prev < cur ? (m > prev && m <= cur) : (m > prev || m <= cur));
+  if (crossed(hm(7, 55))) say(A.minitaku, 'おはよう！');
+  if (crossed(hm(7, 57))) { say(A.chibishiba, `${greetingOf(t)}！`); }
+  if (crossed(hm(8, 0))) say(A.rascalulu, '朝刊取ってくる！');
+  if (crossed(hm(8, 1))) { flashPaper(true); say(A.rascalulu, pick(linesFor('morning'))); }
+  if (crossed(hm(9, 0))) say(A.claude, 'お仕事開始！');
+  if (crossed(hm(10, 0))) say(A.chibishiba, pick(linesFor('meeting')));
+  if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch'))); say(A.rascalulu, 'お昼寝する…'); }
+  if (crossed(hm(15, 0))) say(A.chappy, pick(linesFor('snack')));
+  if (crossed(hm(18, 0))) say(A.obsidian, '今日の記録をしまうね');
+  if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night'))); say(A.rascalulu, 'おやすみ…'); }
+  if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, '忘れ物しちゃった…');
+  if (crossed(hm(0, 0))) { bgKey = ''; renderPosts(); }
+  for (const { p, m } of todaysPosts(t)) {
+    if (crossed(m) && present('minitaku')) {
+      say(A.minitaku, pick(linesFor('post'))); hop(A.minitaku); hop(A.chibishiba);
+      addLocalChat('minitaku', `投稿の時間です：${[p.account, p.format].filter(Boolean).join(' ')}`);
+    }
+  }
+  renderPosts();
+}
+
+function idleChatter(now, t) {
+  if (now < idleAt) return;
+  idleAt = now + 9000 + Math.random() * 9000;
+  const cand = actors.filter(a => a.visible && !a.path.length && !a.bubble && a.pose !== 'nap' && !a.busy);
+  if (!cand.length) return;
+  const kind = t.min >= hm(12, 0) && t.min < hm(13, 0) ? 'lunch' : isNight(t) ? 'night' : 'idle';
+  say(pick(cand), pick(linesFor(kind)));
+}
+
+function frame(now) {
+  const dtAll = Math.min(1.5, Math.max(0, (now - lastFrame) / 1000)); lastFrame = now;
+  const dt = Math.min(0.1, dtAll);
+  const t = jst(nowMs());
+  const key = [canvas.width, scale, t.ymd, t.h, Math.floor(t.mi / 5), weatherKey(), state.trophies, (state.newspaper || {}).date, isNight(t), isDusk(t)].join('|');
+  if (key !== bgKey) { drawBackground(t); bgKey = key; }
+  // 画面が裏に回ってコマ数が落ちても、歩く速さは時間どおりにする
+  for (let left = dtAll; left > 0; left -= 0.1) { const d = Math.min(0.1, left); actors.forEach(a => step(a, d)); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bg, 0, 0);
+  drawWeatherFx(now);
+  base(ctx);
+  const list = staticDrawables(t);
+  CAST.forEach(c => list.push(deskDrawable(c, t)));
+  actors.forEach(a => list.push(actorDrawable(a, now)));
+  list.sort((p, q2) => p.depth - q2.depth).forEach(d => { base(ctx); d.draw(); });
+  drawShade(t);
+  base(ctx);
+  plates();
+  drawBubbles(now);
+  drawConfetti(dt);
+  idleChatter(now, t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- はじまり ---------- */
+function start() {
+  resize();
+  const t = jst(nowMs());
+  tick(t, true);
+  renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderPosts();
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); }, 500);
+  requestAnimationFrame(frame);
+  fetchState().then(() => {
+    const tt = jst(nowMs());
+    toast(`${greetingOf(tt)}、代表！`);
+    if (present('chibishiba')) say(A.chibishiba, `${greetingOf(tt)}！`, 4200);
+    else if (present('claude')) say(A.claude, `${greetingOf(tt)}！`, 4200);
+  });
+  setInterval(fetchState, Math.max(15000, CFG.pollMs || 60000));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
+}
+if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue };
+start();
+})();

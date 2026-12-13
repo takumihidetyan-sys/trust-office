@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#24304f">
+<title>みんなのオフィス</title>
+<link rel="icon" href="assets/sprites/rascalulu.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>みんなのオフィス</h1>
+    <p class="greet" id="greet">ようこそ</p>
+  </div>
+  <div class="now">
+    <div class="clock" id="clock">--:--</div>
+    <div class="meta"><span id="date">----</span><span class="sep">・</span><span id="weather">福岡</span></div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="office" aria-label="オフィスの様子">
+    <button class="paper" id="paper" type="button" aria-expanded="false">
+      <span class="paper-head"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-toggle" aria-hidden="true">▾</span></span>
+      <ol class="paper-list" id="paperList"></ol>
+    </button>
+    <div class="stage-scroll" id="stageScroll">
+      <div class="stage" id="stage">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="office-foot"><span id="phase">いつものオフィス</span><span class="dot" id="syncDot" title="状態ファイルの取得状況"></span><span id="sync">読み込み中</span></p>
+  </section>
+
+  <aside class="panel" aria-label="AIチャット・タスク・投稿予定">
+    <section class="card chat-card">
+      <h2>AIチャット <small>表示のみ</small></h2>
+      <ol class="chat" id="chat"></ol>
+    </section>
+    <section class="card">
+      <h2>タスク <small>一覧の表示のみ</small></h2>
+      <ul class="tasks" id="tasks"></ul>
+    </section>
+    <section class="card">
+      <h2>投稿予定</h2>
+      <ul class="posts" id="posts"></ul>
+    </section>
+  </aside>
+</main>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
