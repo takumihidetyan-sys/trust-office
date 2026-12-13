@@ -19,7 +19,7 @@
   </div>
   <div class="now">
     <div class="clock" id="clock">--:--</div>
-    <div class="meta"><span id="date">----</span><span class="sep">・</span><span id="weather">福岡</span></div>
+    <div class="meta"><span id="date">----</span><span class="sep" id="weatherSep" hidden>・</span><span id="weather" hidden></span></div>
   </div>
 </header>
 
@@ -30,7 +30,7 @@
       <ol class="paper-list" id="paperList"></ol>
     </button>
     <div class="stage-scroll" id="stageScroll">
-      <div class="stage" id="stage">
+      <div class="stage loading" id="stage">
         <canvas id="scene" aria-hidden="true"></canvas>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </div>

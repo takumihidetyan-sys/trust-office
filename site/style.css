@@ -32,7 +32,12 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .office{min-width:0}
 .stage-scroll{border-radius:var(--radius);border:2px solid var(--line);background:#efe4cf;overflow:hidden}
 .stage{position:relative;width:100%}
-#scene{display:block;width:100%;height:auto;image-rendering:pixelated}
+#scene{display:block;width:100%;height:auto;image-rendering:pixelated;transition:opacity .35s ease}
+/* 読み込み中：絵がそろうまで隠し、枠の大きさだけ先に取っておく */
+.stage.loading{aspect-ratio:1120/692}
+.stage.loading #scene{opacity:0}
+.stage.loading::after{content:'オフィスを準備中…';position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-soft);font-size:14px}
+[hidden]{display:none!important}
 .office-foot{display:flex;align-items:center;gap:6px;margin:6px 4px 0;font-size:12px;color:var(--ink-soft)}
 .office-foot #phase{margin-right:auto}
 .scroll-hint{display:none;margin:4px 4px 0;font-size:12px;color:var(--ink-soft);text-align:center}
@@ -67,7 +72,7 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
 .card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:10px 12px}
 .card h2{margin:0 0 6px;font-size:15px;display:flex;align-items:baseline;gap:8px}
-.card h2 small{font-size:11px;font-weight:400;color:var(--ink-soft)}
+.card h2 small{font-size:12px;font-weight:400;color:var(--ink-soft)}
 .chat{list-style:none;margin:0;padding:0 2px 0 0;max-height:46vh;min-height:160px;overflow-y:auto;scroll-behavior:smooth}
 .msg{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:6px 0}
 .msg + .msg{border-top:1px dashed #efe4d2}
@@ -87,16 +92,16 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .task.done .check{background:var(--teal);border-color:var(--teal)}
 .task.done .task-title{color:var(--ink-soft);text-decoration:line-through}
 .task-title{flex:1;min-width:0}
-.chip{font-size:11px;border-radius:999px;padding:0 7px;background:#eef1f7;color:var(--ink);white-space:nowrap}
-.chip.doing{background:#fff1dc;color:#9a5a14}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#e2e7f2;color:#1f2a44;white-space:nowrap}
+.chip.doing{background:#ffe2b8;color:#7a4208}
 
 .post{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:6px 0;font-size:13px}
 .post-when{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.post-when small{display:block;font-weight:400;font-size:11px;color:var(--ink-soft);text-align:center}
+.post-when small{display:block;font-weight:400;font-size:12px;color:var(--ink-soft);text-align:center}
 .post-what{min-width:0}
 .post-what b{font-weight:700}
 .post-what span{color:var(--ink-soft);font-size:12px}
-.badge{font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;background:#eceef3;color:var(--ink-soft)}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap;background:#e2e7f2;color:#3d4763}
 .badge.reserved{background:#dcf3ef;color:#0d6f66}
 .badge.posted{background:#2fb36b;color:#fff}
 .post.today .post-when{color:var(--accent)}

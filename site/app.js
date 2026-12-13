@@ -490,7 +490,9 @@ function renderHeader(t) {
   $('clock').textContent = clockText(t);
   $('date').textContent = `${t.mo}月${t.d}日（${WD[t.wd]}）`;
   const w = WEATHER_JA[weatherKey()];
-  $('weather').textContent = `${(state.weather && state.weather.area) || '福岡'}・${w || '天気は未取得'}`;
+  const wOn = !!w; // 取得できない間は、地名ごと出さない
+  $('weather').hidden = !wOn; $('weatherSep').hidden = !wOn;
+  if (wOn) $('weather').textContent = `${(state.weather && state.weather.area) || '福岡'}・${w}`;
   $('greet').textContent = `${greetingOf(t)}、代表！`;
   $('phase').textContent = phaseOf(t);
 }
@@ -763,12 +765,12 @@ function drawBackground(t) {
   label(c, '玄関', iso(24.7, 14.9));
 }
 function label(c, text, p) {
-  const fs = Math.max(10, 9.5 / scale);
+  const fs = Math.max(12, 11.5 / scale);
   c.font = `bold ${fs}px sans-serif`;
-  const w = c.measureText(text).width + 10;
-  c.fillStyle = 'rgba(255,255,255,.8)';
-  roundRect(c, p.x - w / 2, p.y - fs * 0.8, w, fs * 1.5, 6); c.fill();
-  c.fillStyle = '#7a5530'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const w = c.measureText(text).width + 14;
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = 'rgba(122,85,48,.45)'; c.lineWidth = 1;
+  roundRect(c, p.x - w / 2, p.y - fs * 0.8, w, fs * 1.55, 7); c.fill(); c.stroke();
+  c.fillStyle = '#4a2f16'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(text, p.x, p.y - fs * 0.05);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
@@ -865,13 +867,14 @@ function deskDrawable(c, t) {
     const m0 = iso(gx + 0.15, gy + 0.35), m1 = iso(gx + 0.7, gy + 0.35);
     poly(ctx, [up(m0, h), up(m1, h), up(m1, h + 19), up(m0, h + 19)], '#2b3440', '#111');
     poly(ctx, [up(m0, h + 2), up(m1, h + 2), up(m1, h + 4), up(m0, h + 4)], A[c.id] && A[c.id].visible && !isNightEmpty(t) ? '#7fd4c1' : '#3b4a6b');
+    drawDeskProp(c, gx, gy, w, d, h);
     // ちびしばの「代表」プレート
     if (c.id === 'chibishiba') {
       const p = iso(cx + 0.45, cy + 0.2);
       ctx.save(); ctx.translate(p.x, p.y - h - 3);
       ctx.fillStyle = '#d4a52c'; roundRect(ctx, -15, -9, 30, 13, 3); ctx.fill();
       ctx.strokeStyle = '#8a6a12'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 1);
+      ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('代表', 0, 1.5);
       ctx.restore(); ctx.textAlign = 'left';
     }
     // Claudeのランプ
@@ -884,23 +887,110 @@ function deskDrawable(c, t) {
     }
   } };
 }
-const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
-function plates() {
-  const small = scale < 0.85;
-  const fs = Math.max(10, 9 / scale);
-  for (const c of CAST) {
-    const [cx, cy] = c.desk;
-    const p = iso(cx + 0.2, cy + 0.75);
-    const text = small ? c.name : `${c.name}｜${c.role}`;
-    ctx.font = `bold ${fs}px sans-serif`;
-    const w = ctx.measureText(text).width + 12;
-    ctx.fillStyle = 'rgba(36,48,79,.9)';
-    roundRect(ctx, p.x - w / 2, p.y + 2, w, fs * 1.55, fs * 0.75); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, p.x, p.y + 2 + fs * 0.8);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+// 机の上の小物（役割ごと）。机の右手前に置く
+function drawDeskProp(c, gx, gy, w, d, h) {
+  const at = (x, y) => up(iso(gx + x, gy + y), h);
+  const flat = (x, y, fw, fd, fill, stroke) => poly(ctx, [at(x, y), at(x + fw, y), at(x + fw, y + fd), at(x, y + fd)], fill, stroke, 1);
+  switch (c.id) {
+    case 'rascalulu': { // 新聞
+      flat(1.0, 0.45, 0.6, 0.45, '#f7f3ea', 'rgba(90,70,50,.5)');
+      const p = at(1.3, 0.67); ctx.fillStyle = '#24304f'; ctx.fillRect(p.x - 7, p.y - 3, 8, 2); ctx.fillStyle = '#9aa3b5'; ctx.fillRect(p.x - 6, p.y + 1, 11, 1); ctx.fillRect(p.x - 4, p.y + 3, 9, 1);
+      break;
+    }
+    case 'minitaku': { // スマホ
+      flat(1.15, 0.55, 0.22, 0.38, '#24304f', '#111');
+      const p = at(1.26, 0.74); ctx.fillStyle = '#7fd4c1'; ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      break;
+    }
+    case 'claude': { // マグカップ
+      const p = at(1.25, 0.7); ctx.fillStyle = '#f4f6f8'; ctx.fillRect(p.x - 4, p.y - 9, 8, 9); ctx.fillStyle = '#d97a3a'; ctx.fillRect(p.x - 4, p.y - 6, 8, 2);
+      ctx.strokeStyle = '#c5ccd5'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x + 5, p.y - 5, 2.5, -1.4, 1.4); ctx.stroke();
+      ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 9, 4, 1.5, 0, 0, 7); ctx.fill();
+      break;
+    }
+    case 'obsidian': { // 資料の束
+      for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(0, -i * 3); flat(1.0, 0.45, 0.55, 0.45, i === 2 ? '#e9e2f7' : '#ffffff', 'rgba(117,80,200,.6)'); ctx.restore(); }
+      const p = at(1.27, 0.67); ctx.fillStyle = '#7550c8'; ctx.fillRect(p.x - 6, p.y - 8, 12, 2);
+      break;
+    }
+    case 'chappy': { // 相談メモとペン
+      flat(1.05, 0.5, 0.45, 0.4, '#ffe98a', 'rgba(150,120,30,.6)');
+      const p = at(1.28, 0.7); ctx.fillStyle = '#9a7d22'; ctx.fillRect(p.x - 5, p.y - 2, 9, 1); ctx.fillRect(p.x - 5, p.y + 1, 7, 1);
+      ctx.strokeStyle = '#24304f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x + 6, p.y - 6); ctx.lineTo(p.x + 13, p.y + 1); ctx.stroke();
+      break;
+    }
+    case 'gemini': { // 虫眼鏡
+      const p = at(1.25, 0.7);
+      ctx.strokeStyle = '#5b4126'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p.x + 3, p.y + 1); ctx.lineTo(p.x + 10, p.y + 4); ctx.stroke();
+      ctx.fillStyle = 'rgba(180,220,255,.75)'; ctx.strokeStyle = '#6a6ee8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.x - 2, p.y - 1, 6, 4, 0, 0, 7); ctx.fill(); ctx.stroke();
+      break;
+    }
   }
 }
+// 椅子（席のうしろ側）。座っている人より先に描く
+function chairDrawable(c) {
+  const [sx, sy] = seatOf(c);
+  return { depth: sx + sy - 0.3, draw: () => {
+    const seat = [iso(sx - 0.32, sy - 0.32), iso(sx + 0.32, sy - 0.32), iso(sx + 0.32, sy + 0.32), iso(sx - 0.32, sy + 0.32)];
+    const p = iso(sx, sy);
+    ctx.fillStyle = '#2d3542'; ctx.fillRect(p.x - 1.5, p.y - 12, 3, 12);                         // 脚
+    ctx.fillStyle = 'rgba(45,53,66,.5)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 4, 0, 0, 7); ctx.fill();
+    poly(ctx, seat.map(q => up(q, 14)), '#55617a', '#2d3542', 1);                                 // 座面
+    const b = iso(sx - 0.3, sy - 0.3);
+    ctx.fillStyle = '#3b4556'; roundRect(ctx, b.x - 13, b.y - 46, 26, 30, 5); ctx.fill();         // 背もたれ
+    ctx.fillStyle = '#4a5568'; roundRect(ctx, b.x - 10, b.y - 43, 20, 24, 4); ctx.fill();
+    ctx.fillStyle = '#2d3542'; ctx.fillRect(b.x - 1.5, b.y - 17, 3, 6);
+  } };
+}
+const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
+let hovered = null, hoverUntil = 0; // ホバー（スマホはタップ）で強調するキャラ
+function plates(now) {
+  if (hovered && hoverUntil && now > hoverUntil) hovered = null;
+  const fs = Math.max(12.5, 12 / scale);
+  ctx.font = `bold ${fs}px sans-serif`;
+  // 前（下）にいる人のラベルを後から描く
+  for (const a of actors.slice().sort((p, q2) => (p.x + p.y) - (q2.x + q2.y))) {
+    a.plateH = 0;
+    if (!a.visible || a.alpha < 0.5 || a.headY == null) continue;
+    const hov = a === hovered;
+    const text = hov ? `${a.c.name}｜${a.c.role}` : a.c.name;
+    const w = ctx.measureText(text).width + 14, h = fs * 1.6;
+    const x = Math.max(2, Math.min(SW - w - 2, a.headX - w / 2)), y = a.headY - h - 1;
+    ctx.fillStyle = hov ? '#e8873a' : 'rgba(24,32,56,.94)';
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5;
+    roundRect(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    a.plateH = h + 3;
+  }
+}
+// ポインターの位置にいるキャラを探す（いちばん手前の人）
+function actorAt(lx, ly) {
+  let best = null;
+  for (const a of actors) {
+    const b = a.hit; if (!b || !a.visible || a.alpha < 0.5) continue;
+    if (lx >= b.x0 && lx <= b.x1 && ly >= b.y0 && ly <= b.y1 && (!best || a.x + a.y > best.x + best.y)) best = a;
+  }
+  return best;
+}
+function toLogical(ev) {
+  const r = canvas.getBoundingClientRect();
+  return [(ev.clientX - r.left) / r.width * SW, (ev.clientY - r.top) / r.height * SH];
+}
+canvas.addEventListener('pointermove', ev => {
+  if (ev.pointerType === 'touch') return;
+  const a = actorAt(...toLogical(ev));
+  hovered = a; hoverUntil = 0;
+  canvas.style.cursor = a ? 'pointer' : '';
+});
+canvas.addEventListener('pointerleave', () => { hovered = null; canvas.style.cursor = ''; });
+canvas.addEventListener('pointerdown', ev => {
+  if (ev.pointerType !== 'touch') return;
+  const a = actorAt(...toLogical(ev));
+  hovered = a && a !== hovered ? a : null; hoverUntil = performance.now() + 4000;
+});
 function staticDrawables(t) {
   const list = [];
   // 会議テーブル
@@ -985,11 +1075,16 @@ function actorDrawable(a, now) {
     if (moving && !reduceMotion) dy -= Math.abs(Math.sin(a.walkPhase)) * 3;
     const ht = (now - a.hopStart) / 1000;
     if (ht >= 0 && ht < 1.35 && !reduceMotion) dy -= Math.abs(Math.sin(ht / 0.45 * Math.PI)) * 12;
-    if (!moving && a.pose === 'sit' && !reduceMotion) dy -= (Math.sin(now / 900 + a.c.desk[0]) > 0.6 ? 1 : 0);
+    if (!moving && a.pose !== 'nap' && !reduceMotion) {
+      const ph = a.c.desk[0] * 1.7 + a.c.desk[1];
+      dy -= Math.round((Math.sin(now / 560 + ph) + 1) * 0.6);          // ゆっくりした呼吸（約3.5秒）
+      if (a.pose === 'sit' && Math.sin(now / 2300 + ph) > 0.25) dy -= Math.floor(now / 150 + ph) % 2; // ときどきタイピング
+    }
     const w = Math.round(img.naturalWidth * SPR), h = Math.round(img.naturalHeight * SPR);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
     ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill();
+    if (a === hovered) { ctx.strokeStyle = '#e8873a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.42, 7, 0, 0, 7); ctx.stroke(); }
     ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(p.x), Math.round(p.y + dy));
     if (a.pose === 'nap' && !moving) { ctx.rotate(-Math.PI / 2 * 0.9); ctx.translate(h * 0.15, w * 0.2); }
@@ -999,6 +1094,7 @@ function actorDrawable(a, now) {
     if (a.carry && a.alpha > 0.5) drawCarry(a.carry, Math.round(p.x + (a.face < 0 ? -1 : 1) * w * 0.28), Math.round(p.y + dy - h * 0.42));
     a.headY = p.y + dy - (a.pose === 'nap' && !moving ? w * 0.6 : h) - 4;
     a.headX = p.x;
+    a.hit = { x0: p.x - w * 0.4, x1: p.x + w * 0.4, y0: p.y + dy - h, y1: p.y + 4 };
   } };
 }
 
@@ -1009,7 +1105,7 @@ function drawBubbles(now) {
     if (a.pose === 'nap' && !a.path.length && a.visible && a.alpha > 0.5) {
       const z = (now / 600) % 3;
       ctx.fillStyle = 'rgba(90,110,200,.85)'; ctx.font = `bold ${fs}px sans-serif`;
-      ctx.fillText('Z'.repeat(1 + Math.floor(z)), (a.headX || 0) + 14, (a.headY || 0) - 2 - z * 3);
+      ctx.fillText('Z'.repeat(1 + Math.floor(z)), (a.headX || 0) + 14, (a.headY || 0) - (a.plateH || 0) - 2 - z * 3);
     }
     if (!a.bubble || now > a.bubble.until || !a.visible || a.alpha < 0.3) { if (a.bubble && now > a.bubble.until) a.bubble = null; continue; }
     const text = a.bubble.text;
@@ -1017,7 +1113,7 @@ function drawBubbles(now) {
     const lines = wrap(text, maxW);
     const lw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14;
     const lh = fs * 1.4, bh = lines.length * lh + 8;
-    let x = (a.headX || 0) - lw / 2, y = (a.headY || 0) - bh - 8;
+    let x = (a.headX || 0) - lw / 2, y = (a.headY || 0) - (a.plateH || 0) - bh - 8;
     x = Math.max(4, Math.min(SW - lw - 4, x)); y = Math.max(4, y);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(36,48,79,.35)'; ctx.lineWidth = 1;
     roundRect(ctx, x, y, lw, bh, 8); ctx.fill(); ctx.stroke();
@@ -1173,13 +1269,27 @@ function tick(t, initial) {
   renderPosts();
 }
 
+// ひとりごとは7人で順番に。だれかが話している間は待ち、間をあけて次の人へ
+const OWN_LINES = {
+  rascalulu: ['朝刊、読んだ？', '連絡まとめておくね'], minitaku: ['次の投稿、どうしよう', '写真を選んでます'],
+  chibishiba: ['みんな、いい調子！', '今日もよろしく'], claude: ['コードを書いてます', 'ふむふむ'],
+  obsidian: ['資料を整理中', '棚をきれいにしておこう'], chappy: ['別の見方もあるよ', 'メモしておくね'],
+  gemini: ['調べもの中', '比べてみようかな'],
+};
+let chatterIdx = 0;
 function idleChatter(now, t) {
   if (now < idleAt) return;
-  idleAt = now + 9000 + Math.random() * 9000;
-  const cand = actors.filter(a => a.visible && !a.path.length && !a.bubble && a.pose !== 'nap' && !a.busy);
-  if (!cand.length) return;
+  if (actors.some(a => a.bubble)) { idleAt = now + 1500; return; }
+  idleAt = now + 7000 + Math.random() * 3000;
   const kind = t.min >= hm(12, 0) && t.min < hm(13, 0) ? 'lunch' : isNight(t) ? 'night' : 'idle';
-  say(pick(cand), pick(linesFor(kind)));
+  for (let k = 0; k < actors.length; k++) {
+    const a = actors[(chatterIdx + k) % actors.length];
+    if (!a.visible || a.path.length || a.pose === 'nap' || a.busy || a.alpha < 0.5) continue;
+    chatterIdx = (chatterIdx + k + 1) % actors.length;
+    const own = kind === 'idle' && OWN_LINES[a.c.id] && Math.random() < 0.5;
+    say(a, pick(own ? OWN_LINES[a.c.id] : linesFor(kind)));
+    return;
+  }
 }
 
 function frame(now) {
@@ -1196,12 +1306,12 @@ function frame(now) {
   drawWeatherFx(now);
   base(ctx);
   const list = staticDrawables(t);
-  CAST.forEach(c => list.push(deskDrawable(c, t)));
+  CAST.forEach(c => { list.push(deskDrawable(c, t)); list.push(chairDrawable(c)); });
   actors.forEach(a => list.push(actorDrawable(a, now)));
   list.sort((p, q2) => p.depth - q2.depth).forEach(d => { base(ctx); d.draw(); });
   drawShade(t);
   base(ctx);
-  plates();
+  plates(now);
   drawBubbles(now);
   drawSigns(now);
   drawConfetti(dt);
@@ -1210,13 +1320,20 @@ function frame(now) {
 }
 
 /* ---------- はじまり ---------- */
+// 画像を読み終えてから描き始める（最大3秒待つ）
+function preload() {
+  const all = Object.values(sprites).map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => {}));
+  return Promise.race([Promise.all(all), wait(3000)]);
+}
+let shown = false;
+function reveal() { if (shown) return; shown = true; stageEl.classList.remove('loading'); }
 function start() {
   resize();
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderPosts();
   setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); }, 500);
-  requestAnimationFrame(frame);
+  requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {
     const tt = jst(nowMs());
     toast(`${greetingOf(tt)}、代表！`);
@@ -1227,5 +1344,5 @@ function start() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchState(); });
 }
 if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue };
-start();
+preload().then(start);
 })();
