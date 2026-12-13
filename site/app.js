@@ -268,7 +268,7 @@ function desired(c, t, real = t) {
 
 function phaseOf(t) {
   const m = t.min;
-  if (m < hm(7, 0) || m >= hm(25, 0)) return m < hm(1, 0) ? '夜ふかしタイム' : '深夜（みんな帰宅）';
+  if (m < hm(7, 0) || m >= hm(25, 0)) return m < hm(1, 0) ? '夜ふかしタイム' : '深夜（保管庫の番だけ）';
   if (m < hm(8, 0)) return '出社タイム';
   if (m < hm(8, 5)) return '朝刊タイム';
   if (m < hm(10, 0)) return 'お仕事中';
@@ -529,28 +529,28 @@ async function borrow(ids, fn) {
 const WATER_SPOT = [4.7, 19.3];
 const ERRANDS = [
   { who: 'rascalulu', run: async a => {           // 玄関へ（ドアで消えて、戻るときに現れる）
-    say(a, pick(['ちょっと玄関見てくるね', 'お知らせ、来てないか見てくる']));
+    say(a, pick(['ちょっと玄関見てくるね', 'お知らせ、来てないか見てくる']), 3400, false);
     await walkTo(a, DOOR_IN); await walkTo(a, DOOR_OUT);
     await wait(3500);
-    await walkTo(a, DOOR_IN); say(a, pick(['ただいま', '異常なし！'])); await wait(700);
+    await walkTo(a, DOOR_IN); say(a, pick(['ただいま', '異常なし！']), 3400, false); await wait(700);
   } },
   { who: 'obsidian', run: async a => {            // 保管室の棚を整理
-    say(a, pick(['棚を整理しよう', 'あの記録、たしか3段目']));
-    await walkTo(a, [ARCHIVE_SPOT[0] + 1.2, ARCHIVE_SPOT[1] + 0.6]); await wait(1500); hold(a, 'doc'); say(a, pick(['あった', '索引どおり、ここにあった'])); await wait(700);
+    say(a, pick(['棚を整理しよう', 'あの記録、たしか3段目']), 3400, false);
+    await walkTo(a, [ARCHIVE_SPOT[0] + 1.2, ARCHIVE_SPOT[1] + 0.6]); await wait(1500); hold(a, 'doc'); say(a, pick(['あった', '索引どおり、ここにあった']), 3400, false); await wait(700);
   } },
   { who: 'minitaku', run: async a => {            // チャッピーの席へ相談
-    await walkTo(a, exitOf(BY.chappy)); say(a, pick(['ちょっと相談いい？', 'この案、どう見える？'])); await wait(1600);
-    if (present('chappy')) { say(A.chappy, pick(['いいよ。反対意見も用意してある', '聞かせて。別の角度から見よう'])); await wait(2200); }
-    say(a, pick(['ありがとう！', 'よし、決めた'])); await wait(900);
+    await walkTo(a, exitOf(BY.chappy)); say(a, pick(['ちょっと相談いい？', 'この案、どう見える？']), 3400, 'chappy'); await wait(1600);
+    if (present('chappy')) { say(A.chappy, pick(['いいよ。反対意見も用意してある', '聞かせて。別の角度から見よう']), 3400, 'minitaku'); await wait(2200); }
+    say(a, pick(['ありがとう！', 'よし、決めた']), 3400, 'chappy'); await wait(900);
   } },
   { who: 'claude', run: async a => {              // 休憩室で水を飲む
-    say(a, pick(['お水休憩。冷却も大事', 'ちょっと頭を冷やしてくる'])); await walkTo(a, WATER_SPOT); await wait(2600);
+    say(a, pick(['お水休憩。冷却も大事', 'ちょっと頭を冷やしてくる']), 3400, false); await walkTo(a, WATER_SPOT); await wait(2600);
   } },
   { who: 'gemini', run: async a => {              // 資料室で調べもの
-    say(a, pick(['資料を探そう', '虫眼鏡の出番だね'])); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
+    say(a, pick(['資料を探そう', '虫眼鏡の出番だね']), 3400, false); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
   } },
   { who: 'chappy', run: async a => {              // 掲示板を見に行く
-    await walkTo(a, BOARD_SPOT); say(a, pick(['掲示板チェック', '今日の朝刊、別の読み方もできるね'])); await wait(2600);
+    await walkTo(a, BOARD_SPOT); say(a, pick(['掲示板チェック', '今日の朝刊、別の読み方もできるね']), 3400, false); await wait(2600);
   } },
   // ↓ 相手の机へ行って手渡す・話す（連携しているところを見せる）
   { who: 'obsidian', run: async a => visit(a, 'claude', 'doc',
@@ -568,8 +568,8 @@ const ERRANDS = [
   { who: 'chibishiba', run: async a => visit(a, 'minitaku', null,
     ['今日の投稿、どうだ？', '次の一手は決まったか？'], ['いい流れです', 'このあと出します']) },
   { who: 'chibishiba', run: async a => {          // みんなの様子を見に
-    await walkTo(a, exitOf(BY.claude)); say(a, pick(['{claude}、調子どう？', '進みはどうだ？'])); await wait(1500);
-    if (present('claude')) { say(A.claude, pick(['順調。静かに燃えてる', 'あと少しで山頂です'])); await wait(1800); }
+    await walkTo(a, exitOf(BY.claude)); say(a, pick(['{claude}、調子どう？', '進みはどうだ？']), 3400, 'claude'); await wait(1500);
+    if (present('claude')) { say(A.claude, pick(['順調。静かに燃えてる', 'あと少しで山頂です']), 3400, 'chibishiba'); await wait(1800); }
   } },
   // ↓ 2026-12-14 に足した用事（オフィスをにぎやかに）
   { who: 'chappy', run: async a => {              // コーヒーを入れに
@@ -663,6 +663,7 @@ function fidget(now) {
 function maybeErrand(now, t) {
   // 同時に4人まで（2026-12-14 から、2.5〜4.5秒ごと）。いつも2〜3人が席を離れているように
   if (demo || errandRunning >= 4 || playing || queue.length || now < nextErrandAt) return;
+  const sm = sceneT(t).min; if (sm < hm(7, 0) || sm >= hm(22, 0)) return; // 夜（22:00〜7:00）は用事に出ない。Obsidianくんも保管庫で静かに
   nextErrandAt = now + 2500 + Math.random() * 2000;
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
