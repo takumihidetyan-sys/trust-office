@@ -99,7 +99,13 @@ const WINDOWS = [['R', 0.7, 6.6], ['R', 13.6, 6.4], ['L', 8.6, 9.0]]; // 窓（�
 const PLANTS = [[29.4, 10.5], [7.4, 0.5], [0.5, 17.4], [23.2, 0.5], [12.6, 23.4], [0.5, 8.2]];
 const WIN_TOP = -92, WIN_H = 74;                      // 窓の上の端と高さ（壁の上での位置）
 const BREAK = [[2.2, 19.4], [2.2, 20.9], [2.2, 22.4]];
-const NAP = [1.15, 21.0];
+const NAP = [1.15, 21.0];         // ソファの真ん中から手前に横になる（奥の2席は座れるように空ける）
+// 休憩室のソファに座る場所（奥から手前へ。v10：休憩室では立ったままにせず、ソファに座る）
+const SOFA_SPOTS = [[0.78, 19.25], [0.78, 20.2], [0.78, 21.15], [0.78, 22.2]];
+// 承認待ちの棚（資料室・保管室の左の壁ぎわ）。依頼書は承認されるまでここに置く
+const PENDING_BOX = [24.0, 2.7, 0.7, 1.3];   // x, y, 幅, 奥行き（Obsidianくんの名札と重ならない、手前寄り）
+const SHELF_SPOT = [25.2, 3.35];  // 棚の前（Obsidianくんが置く・取り出す場所）
+const COUNTER_IN = [26.6, 3.75];  // 書類棚の内側（Obsidianくんが受け取る・渡す場所。外側は ARCHIVE_VISIT）
 
 /* ---------- 画像 ---------- */
 const sprites = {};
@@ -159,7 +165,27 @@ const actors = CAST.map(c => ({
   hopStart: -1e9, bubble: null, busy: false, key: null, pose: 'sit', leaving: false,
 }));
 const A = Object.fromEntries(actors.map(a => [a.c.id, a]));
-const effects = { confetti: [], signs: [], hearts: [], cakeUntil: 0 };
+const effects = { confetti: [], signs: [], hearts: [], cakeUntil: 0, pendMinus: 0, pendPlus: 0 };
+// 承認待ちの棚の件数：未着手の依頼書の数。受け渡しの途中は、手に持っている分を足し引きする（デモは本物を変えずに数だけ動かす）
+function pendingCount() {
+  const base = (state.status && state.status.moc_pending) || 0;
+  return Math.max(0, base + (demo ? demo.pend || 0 : 0) - effects.pendMinus + effects.pendPlus);
+}
+// ソファの空いている席（だれかが座っている・向かっている・寝ている席はよける）
+function freeSofa(me) {
+  const taken = s => actors.some(o => o !== me && o.visible && (o.sofaAt === s || dist([o.x, o.y], s) < 0.55 || (o.path.length && dist(o.path[o.path.length - 1], s) < 0.3) || (o.pose === 'nap' && s[1] > NAP[1] - 0.7 && dist([o.x, o.y], NAP) < 1.5)));
+  return SOFA_SPOTS.find(s => !taken(s)) || null;
+}
+// 用事の途中で、空いていればソファに座ってひと息（休憩室で立ったままにしない）
+async function sofaBreak(a, ms) {
+  const s = freeSofa(a); if (!s) return;
+  a.sofaAt = s;
+  try {
+    await walkTo(a, s);
+    if (a.muteUntil && performance.now() < a.muteUntil) return;
+    a.pose = 'sofa'; await wait(ms);
+  } finally { a.sofaAt = null; if (a.pose === 'sofa' && !a.borrowed) a.pose = 'sit'; }
+}
 
 /* ---------- Muse（るる）の作業 → ラスカるるの動き ---------- */
 // ラスカるる＝Muse（るる）。ルーティン欄の「るるの定期作業」の時刻になると、ラスカるるがその作業をしに行く
@@ -241,7 +267,7 @@ function desired(c, t, real = t) {
   if (c.id === 'rascalulu') { const w = museWorkNow(real); if (w) return museTarget(c, w, real.min); }
   // 季節・曜日のイベント（クリスマス会・週末の乾杯など）の時間は、みんなで集まる
   const sp = specialOf(t);
-  if (sp && sp.where && m >= sp.start && m < sp.end) return { key: 'party-' + sp.id, pos: partySpot(c, sp), visible: true, pose: 'stand' };
+  if (sp && sp.where && m >= sp.start && m < sp.end) return { key: 'party-' + sp.id, pos: partySpot(c, sp), visible: true, pose: sp.where === 'break' && PARTY_SOFA[c.id] ? 'sofa' : 'stand' };
   // 10:00 会議
   if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
@@ -253,8 +279,8 @@ function desired(c, t, real = t) {
   // 12:00 昼休み
   if (m >= hm(12, 0) && m < hm(13, 0)) {
     if (c.id === 'rascalulu') return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
-    if (c.id === 'minitaku' && m < hm(12, 40)) return { key: 'lunch', pos: BREAK[0], visible: true, pose: 'stand' };
-    if (c.id === 'chibishiba' && m < hm(12, 40)) return { key: 'lunch', pos: BREAK[1], visible: true, pose: 'stand' };
+    if (c.id === 'minitaku' && m < hm(12, 40)) return { key: 'lunch', pos: SOFA_SPOTS[0], visible: true, pose: 'sofa' };
+    if (c.id === 'chibishiba' && m < hm(12, 40)) return { key: 'lunch', pos: SOFA_SPOTS[1], visible: true, pose: 'sofa' };
   }
   // 15:00 おやつ（チャッピーが配って回る）
   if (c.id === 'chappy' && m >= hm(15, 0) && m < hm(15, 7)) {
@@ -358,6 +384,7 @@ function buildObstacles() {
   r(3.75, 20.4, 4.45, 21.3);    // ローテーブル
   r(3.9, 18.5, 4.45, 19.05);    // ウォーターサーバー
   r(25.25, 4.25, 28.85, 4.95);  // 保管庫の書類棚
+  r(PENDING_BOX[0], PENDING_BOX[1], PENDING_BOX[0] + PENDING_BOX[2], PENDING_BOX[1] + PENDING_BOX[3]); // 承認待ちの棚
   r(COPIER[0] - 0.4, COPIER[1] - 0.4, COPIER[0] + 0.4, COPIER[1] + 0.4); // コピー機
   PLANTS.forEach(([x, y]) => r(x - 0.22, y - 0.22, x + 0.22, y + 0.22));
   OBST = L;
@@ -557,7 +584,7 @@ const ERRANDS = [
     say(a, pick(['ありがとう！', 'よし、決めた']), 3400, 'chappy'); await wait(900);
   } },
   { who: 'claude', run: async a => {              // 休憩室で水を飲む
-    say(a, pick(['お水休憩。冷却も大事', 'ちょっと頭を冷やしてくる']), 3400, false); await walkTo(a, WATER_SPOT); await wait(2600);
+    say(a, pick(['お水休憩。冷却も大事', 'ちょっと頭を冷やしてくる']), 3400, false); await walkTo(a, WATER_SPOT); await wait(1600); hold(a, 'cup'); await sofaBreak(a, 4200);
   } },
   { who: 'gemini', run: async a => {              // 資料室で調べもの
     say(a, pick(['資料を探そう', '虫眼鏡の出番だね']), 3400, false); await walkTo(a, [ARCHIVE_SPOT[0] + 1.3, ARCHIVE_SPOT[1] + 0.3]); await wait(1800); hold(a, 'doc'); await wait(500);
@@ -586,7 +613,7 @@ const ERRANDS = [
   } },
   // ↓ 2026-12-14 に足した用事（オフィスをにぎやかに）
   { who: 'chappy', run: async a => {              // コーヒーを入れに
-    say(a, pick(['コーヒー入れてこよう', 'ひと息いれよう']), 3400, false); await walkTo(a, WATER_SPOT); await wait(2200); hold(a, 'cup'); await wait(400);
+    say(a, pick(['コーヒー入れてこよう', 'ひと息いれよう']), 3400, false); await walkTo(a, WATER_SPOT); await wait(2200); hold(a, 'cup'); await sofaBreak(a, 3800);
   } },
   { who: 'minitaku', run: async a => {            // コピーを取りに
     say(a, pick(['資料、刷ってくる', 'コピー取ってくるね']), 3400, false); await walkTo(a, COPY_SPOT); await wait(2400); hold(a, 'doc'); say(a, pick(['よし、刷れた', 'あったかい紙']), 3400, false); await wait(500);
@@ -696,6 +723,34 @@ async function runErrand(a, e) {
     errandRunning = Math.max(0, errandRunning - 1);
   }
 }
+// 着手した依頼書を、Claude が保管室へ受け取りに行く（承認待ちの棚 → Obsidianくん → Claude）
+async function pickUp(label) {
+  const cl = present('claude'), ob = present('obsidian');
+  if (!cl && !ob) return;
+  effects.pendPlus++; let taken = false;
+  const take = () => { if (!taken) { taken = true; effects.pendPlus--; if (demo) demo.pend = Math.max(0, (demo.pend || 0) - 1); } };
+  try {
+    await borrow([cl && 'claude', ob && 'obsidian'].filter(Boolean), async () => {
+      if (cl) say(A.claude, pick(['承認が出た。依頼書を受け取りに行こう', 'よし、取りかかる前に受け取りに行こう']), 3400, false);
+      const fetch = ob ? (async () => { await walkTo(A.obsidian, SHELF_SPOT); await wait(500); hold(A.obsidian, 'doc'); take(); await walkTo(A.obsidian, COUNTER_IN); })() : null;
+      if (!cl) { await fetch; await wait(800); hold(A.obsidian, null); await walkTo(A.obsidian, ARCHIVE_SPOT); return; }
+      await walkTo(A.claude, ARCHIVE_VISIT);
+      say(A.claude, '依頼書来てる？', 3000, false);
+      await Promise.all([fetch, wait(1500)]);
+      if (ob) {
+        hush(A.claude);
+        say(A.obsidian, label ? `来てるよ。「${short(label, 12)}」、承認済み。どうぞ` : '来てるよ。承認済みの1件、どうぞ', 3400, false);
+        await wait(1600);
+        hold(A.obsidian, null);
+      } else { await walkTo(A.claude, SHELF_SPOT); take(); }
+      hold(A.claude, 'doc'); if (ob) hush(A.obsidian);
+      say(A.claude, pick(['受け取った。取りかかるね', 'ありがとう。まず全体を読む']), 3000, false);
+      await wait(900);
+      await Promise.all([walkTo(A.claude, seatOf(BY.claude)), ob ? walkTo(A.obsidian, ARCHIVE_SPOT) : null]);
+      hold(A.claude, null);
+    });
+  } finally { take(); }
+}
 async function playEvent(e) {
   const label = e.label ? String(e.label).slice(0, 30) : '';
   switch (e.type) {
@@ -753,21 +808,39 @@ async function playEvent(e) {
       await wait(2000);
       break;
     }
-    case 'moc':
-      if (!present('obsidian') || !present('claude')) break;
-      await borrow(['obsidian'], async () => {
-        say(A.obsidian, pick(['依頼書、棚から出してくるね', '新しい依頼書が届いてる']));
-        await walkTo(A.obsidian, ARCHIVE_SPOT);
-        await wait(500);
-        hold(A.obsidian, 'doc');
-        await walkTo(A.obsidian, exitOf(BY.claude));
-        hold(A.obsidian, null);
-        say(A.obsidian, pick(['依頼書、お届けです', 'はい、ほやほやの依頼書']));
-        await wait(1300);
-        hush(A.obsidian); // 吹き出しが重ならないよう、Claude が話す前に消す
-        say(A.claude, label ? `「${short(label, 14)}」受け取った。静かに燃えてる` : '依頼書、受け取った。静かに燃えてる');
-        await wait(1800);
-      });
+    case 'moc': { // 新しい依頼書：Rascalulu が Obsidianくんに手渡し、承認待ちの棚へ。Claude はまだ来ない（たくみの承認待ち）
+      const ob = present('obsidian'), ra = present('rascalulu'), nm = label ? `「${short(label, 12)}」` : '依頼書';
+      if (!ob && !ra) break;
+      effects.pendMinus++; let placed = false;
+      const place = () => { if (!placed) { placed = true; effects.pendMinus--; if (demo) demo.pend = (demo.pend || 0) + 1; } };
+      try {
+        await borrow([ra && 'rascalulu', ob && 'obsidian'].filter(Boolean), async () => {
+          if (ra) {
+            hold(A.rascalulu, 'doc');
+            say(A.rascalulu, pick(['新しい依頼書が届いたよ。保管室へ持っていくね', '依頼書、届けてくる']), 3400, false);
+            await Promise.all([walkTo(A.rascalulu, ARCHIVE_VISIT), ob ? walkTo(A.obsidian, COUNTER_IN) : null]);
+            say(A.rascalulu, `${nm}、これ頼むね`, 3400, false);
+            await wait(1700);
+            hold(A.rascalulu, null);
+          }
+          const keeper = ob ? A.obsidian : A.rascalulu;
+          if (ob) {
+            hold(A.obsidian, 'doc'); if (ra) hush(A.rascalulu);
+            say(A.obsidian, pick(['預かった。承認待ちの棚に置くね', '了解。代表の承認が出るまで預かるね']), 3400, false);
+            await wait(1300);
+          }
+          const back = ra && ob ? walkTo(A.rascalulu, seatOf(BY.rascalulu)) : null;
+          await walkTo(keeper, SHELF_SPOT);
+          hold(keeper, null); place();
+          say(keeper, pick(['承認待ちの棚に置いたよ', '棚に置いた。承認が出たら渡すね']), 3400, false);
+          await wait(1600);
+          await Promise.all([back, ob ? walkTo(A.obsidian, ARCHIVE_SPOT) : walkTo(A.rascalulu, seatOf(BY.rascalulu))]);
+        });
+      } finally { place(); }
+      break;
+    }
+    case 'start': // 着手：たくみが承認（「依頼書確認して」）→ Claude が保管室へ受け取りに行く
+      await pickUp(label);
       break;
     case 'dm':
       if (!present('rascalulu')) break;
@@ -786,7 +859,8 @@ async function playEvent(e) {
       });
       break;
     case 'done': {
-      say(A.claude, label ? `「${short(label, 14)}」完了。次の山はどれ？` : pick(['完了。次の山はどれ？', '終わった。テストも静かだ']));
+      if (e.missed) await pickUp(label); // 5分の読み取りの間に着手から完了まで終わったときは、受け取りから続けて見せる
+      say(A.claude, label ? `「${short(label, 14)}」完了。次の山はどれ？` : pick(['完了。次の山はどれ？', '終わった。テストも静かだ']), 3400, false);
       // 関係者（依頼を出した側・受け渡し係・代表）が Claude の机に集まって祝う
       const ex = exitOf(BY.claude);
       const spots = { rascalulu: [ex[0] + 0.9, ex[1] + 0.3], minitaku: [ex[0] - 0.8, ex[1] - 0.2], chibishiba: [ex[0] + 0.2, ex[1] - 0.9], obsidian: ex };
@@ -794,21 +868,37 @@ async function playEvent(e) {
       if (present('claude') && crew.length) await borrow(crew, async () => {
         await Promise.all(crew.map(id => walkTo(A[id], spots[id])));
         burst(70); actors.forEach(a => { if (present(a.c.id)) hop(a); });
-        if (present('chibishiba')) say(A.chibishiba, pick(['いい仕事だ。みんなで祝おう', 'よくやった。拍手！']));
+        if (present('chibishiba')) say(A.chibishiba, pick(['いい仕事だ。みんなで祝おう', 'よくやった。拍手！']), 3400, false);
         await wait(1500);
-        if (present('rascalulu')) say(A.rascalulu, pick(['おつかれさま！', 'やったね、お知らせしとく！']));
+        if (present('rascalulu')) say(A.rascalulu, pick(['おつかれさま！', 'やったね、お知らせしとく！']), 3400, false);
         await wait(1500);
-        if (present('minitaku')) say(A.minitaku, pick(['ありがとう！助かった', 'これで前に進める']));
+        if (present('minitaku')) say(A.minitaku, pick(['ありがとう！助かった', 'これで前に進める']), 3400, false);
         await wait(1500);
         await Promise.all(crew.filter(id => id !== 'obsidian').map(id => walkTo(A[id], seatOf(BY[id]))));
       });
       else { actors.forEach(a => { if (present(a.c.id)) hop(a); }); await wait(1200); }
-      if (present('obsidian')) await borrow(['obsidian'], async () => {
-        if (present('claude')) { await walkTo(A.obsidian, exitOf(BY.claude)); hold(A.obsidian, 'doc'); await wait(400); }
-        await walkTo(A.obsidian, ARCHIVE_SPOT);
-        hold(A.obsidian, null);
-        say(A.obsidian, pick(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ']));
-        await wait(1800);
+      // 完了書の受け渡し：Claude が保管室へ届け、Obsidianくんが棚にしまう
+      const cl = present('claude'), ob = present('obsidian');
+      if (cl || ob) await borrow([cl && 'claude', ob && 'obsidian'].filter(Boolean), async () => {
+        if (cl) {
+          hold(A.claude, 'doc');
+          await Promise.all([walkTo(A.claude, ARCHIVE_VISIT), ob ? walkTo(A.obsidian, COUNTER_IN) : null]);
+          say(A.claude, pick(['完了書、届けに来たよ', '完了書です。しまっておいて']), 3400, false);
+          await wait(1600);
+          hold(A.claude, null);
+        }
+        if (ob) {
+          hold(A.obsidian, 'doc'); if (cl) hush(A.claude);
+          say(A.obsidian, pick(['受け取った。棚にしまうね', 'おつかれさま。索引をつけてしまうね']), 3400, false);
+          await wait(1200);
+          const back = cl ? walkTo(A.claude, seatOf(BY.claude)) : null;
+          await walkTo(A.obsidian, [ARCHIVE_SPOT[0] + 1.2, ARCHIVE_SPOT[1] + 1.1]);
+          hold(A.obsidian, null);
+          popSign([27.0, 4.6], '📁 完了書を保管', '#2fb36b', 3200);
+          say(A.obsidian, pick(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ']), 3400, false);
+          await wait(1700);
+          await Promise.all([back, walkTo(A.obsidian, ARCHIVE_SPOT)]);
+        } else if (cl) await walkTo(A.claude, seatOf(BY.claude));
       });
       break;
     }
@@ -891,6 +981,8 @@ async function playEvent(e) {
 
 /* イベント → AIチャットの行 */
 const q = s => (s ? `「${s}」` : '');
+// 着手（受け取り）の会話：Claude が聞いて、Obsidianくんが渡す
+const startLines = (l, P) => [{ who: 'claude', to: 'obsidian', text: P(['依頼書来てる？', '承認の出た依頼書、来てる？']) }, { who: 'obsidian', to: 'claude', text: `来てるよ。${l ? q(l) + '、' : ''}承認済み。どうぞ` }, { who: 'claude', text: P(['受け取った。取りかかるね', 'ありがとう。まず全体を読む', '受け取った。静かに燃えてる']) }];
 function chatFromEvent(e, used) {
   if (Array.isArray(e.chat)) return e.chat.map(x => ({ who: x.who, to: x.to, text: x.text }));
   const l = e.label ? String(e.label) : '';
@@ -909,9 +1001,10 @@ function chatFromEvent(e, used) {
     case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる', '始めます。時刻どおり', '手をつけたよ。少し席を外すね'])}` }];
     case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '朝刊とどいたよ。{minitaku}が掲示板に貼ってくれた', '朝刊とどいたよ。あったかいうちにどうぞ', '今日のAIニュース、掲示板にあるよ', '一面から読んでね。解説つきだよ']) }];
     case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
-    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}、${P(['お届けです', 'ほやほやで届けたよ', '棚から出して渡したよ', '手渡しで届けたよ', '読みやすいように付箋もつけた'])}` }, { who: 'claude', text: P(['依頼書、受け取った。静かに燃えてる', '受け取った。設計図はもう頭の中', '了解。山の登り方から考える', '受け取った。まず全体を読むね', 'ありがとう。順番を決めて取りかかる']) }];
+    case 'moc': return [{ who: 'rascalulu', to: 'obsidian', text: `依頼書${q(l)}、これ頼むね` }, { who: 'obsidian', to: 'rascalulu', text: P(['預かった。承認待ちの棚に置くね', '了解。代表の承認が出るまで預かるね', '承認待ちの棚に置いたよ。承認が出たら渡す']) }];
+    case 'start': return startLines(l, P);
     case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: P(['お手紙が届いたよ（中身はここには出しません）', 'ミニたく宛てにお手紙だよ（中身はないしょ）']) }];
-    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ', '完了。画面でも確かめたよ', '終わったよ。レポートも書いた'])}` }, { who: 'obsidian', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた', 'レポートとリンクでつないだよ', '完了書フォルダへ移しておいた']) }];
+    case 'done': return [...(e.missed ? startLines(l, P) : []), { who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ', '完了。画面でも確かめたよ', '終わったよ。レポートも書いた'])}` }, { who: 'claude', to: 'obsidian', text: P(['完了書、届けに来たよ', '完了書です。しまっておいて']) }, { who: 'obsidian', to: 'claude', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた', 'レポートとリンクでつないだよ']) }];
     case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}、${P(['どう見える？', '相談したい', 'ちょっと意見ちょうだい', '反対意見を聞かせて', 'この方向で合ってる？'])}` }, { who: 'chappy', text: P(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', '迷ったら、まず小さく試そう', '読む人の立場で見直そう', '弱点を先につぶしておこう']) }];
     case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}、${P(['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '資料、{minitaku}に渡したよ', '出どころを2つ確かめた'])}` }];
     case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む', 'よし、この調子だ', '何が効いたか、あとで振り返ろう']) }];
@@ -1184,7 +1277,7 @@ function renderChat() {
     head.appendChild(el('span', 'msg-time', fmtTime(m.at)));
     body.appendChild(head);
     if (m.real) li.classList.add('real');
-    body.appendChild(el('div', 'msg-text', dispName(m.text).slice(0, 140)));
+    body.appendChild(phraseNode(dispName(m.text).slice(0, 140)));
     li.appendChild(body);
     ol.appendChild(li);
   });
@@ -1198,6 +1291,30 @@ function chatToBottom() {
   go(); requestAnimationFrame(go); setTimeout(go, 400);
 }
 // その時刻に、そのキャラがオフィスにいない（退社後・出社前）なら、話していることはリモート
+// チャットの本文：言葉のまとまり（文節）で折り返す。Chrome などは CSS の auto-phrase に任せ、
+// 使えないブラウザ（Safari など）は Intl.Segmenter で語に分け、助詞・記号を前の語につないだ塊の間だけで折り返す
+const AUTO_PHRASE = !!(window.CSS && CSS.supports && CSS.supports('word-break', 'auto-phrase'));
+const SEG = !AUTO_PHRASE && window.Intl && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+function phraseNode(text) {
+  const box = el('div', 'msg-text');
+  if (!SEG) { box.textContent = text; return box; }
+  const parts = []; let cur = '';
+  for (const { segment, isWordLike } of SEG.segment(text)) {
+    const open = /^[「『（(]/.test(segment);
+    const attach = !open && (!isWordLike || /^[\u3041-\u309f]{1,3}$/.test(segment) || /^[ー、。！？!?」』）)…・]/.test(segment)
+      || (/^[\u4e00-\u9fff々]/.test(segment) && (/[\u4e00-\u9fff々\d]$/.test(cur) || /^[おご]$/.test(cur)))   // 漢字の続き（依頼＋書・承認＋済み）・数字＋助数詞（5＋件）・お＋仕事
+      || (/^[\u30a0-\u30ffー]+$/.test(segment) && /[\u30a0-\u30ffー]$/.test(cur)));
+    if (cur && !attach && !/[「『（(]$/.test(cur)) { parts.push(cur); cur = ''; }
+    cur += segment;
+  }
+  if (cur) parts.push(cur);
+  parts.forEach((p, i) => {
+    if (i) box.appendChild(document.createElement('wbr'));
+    if (p.length > 12) { box.appendChild(document.createTextNode(p)); return; } // 長すぎる塊は、ふつうに折り返す
+    const sp = document.createElement('span'); sp.className = 'ph'; sp.textContent = p; box.appendChild(sp);
+  });
+  return box;
+}
 function remoteAt(who, iso) {
   const c = castOf(who), ms = Date.parse(iso); if (!c || !isFinite(ms)) return false;
   try { return !desired(c, jst(ms)).visible; } catch (e) { return false; }
@@ -2104,6 +2221,22 @@ function staticDrawables(t) {
     box(ctx, 3.9, 18.5, 0.55, 0.55, 26, '#f4f6f8', '#d6dce3', '#c5ccd5');
     const p = iso(4.175, 18.775); ctx.fillStyle = 'rgba(120,190,240,.85)'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 33, 6, 8, 0, 0, 7); ctx.fill();
   } });
+  // 承認待ちの棚（v10）：未着手の依頼書は、たくみの承認（「依頼書確認して」）が出るまでここに置く。上に件数の札
+  list.push({ depth: PENDING_BOX[0] + PENDING_BOX[2] + PENDING_BOX[1] + PENDING_BOX[3], draw: () => {
+    const [bx, by, bw, bd] = PENDING_BOX, H = 22, n = pendingCount();
+    box(ctx, bx, by, bw, bd, H, '#d8b98c', '#b08f63', '#9c7d55');
+    for (let i = 0; i < Math.min(n, 6); i++) { // 置いてある依頼書（6枚まで重ねる）
+      const h = H + 1 + i * 2.2, x0 = bx + 0.14, x1 = bx + bw - 0.14, y0 = by + 0.3 + (i % 2) * 0.06, y1 = by + bd - 0.3;
+      poly(ctx, [up(iso(x0, y0), h), up(iso(x1, y0), h), up(iso(x1, y1), h), up(iso(x0, y1), h)], i % 2 ? '#f4f1ea' : '#ffffff', 'rgba(60,40,20,.35)');
+    }
+    const p = up(iso(bx + bw / 2, by + bd / 2), H + 26), fs = Math.max(12, 12.5 / scale), text = `承認待ち ${n}件`;
+    ctx.font = `bold ${fs}px sans-serif`;
+    const w = ctx.measureText(text).width + 14;
+    ctx.fillStyle = 'rgba(9,16,31,.88)'; ctx.strokeStyle = 'rgba(232,135,58,.85)'; ctx.lineWidth = 1.2;
+    roundRect(ctx, p.x - w / 2, p.y - fs * 0.8, w, fs * 1.55, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd39a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, p.x, p.y - fs * 0.05);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  } });
   // 資料室の書類棚（トロフィー置き場）
   list.push({ depth: 27.0 + 4.6, draw: () => {
     box(ctx, 25.25, 4.25, 3.6, 0.7, 34, '#3a5688', '#2c4370', '#263a62');
@@ -2146,7 +2279,8 @@ function staticDrawables(t) {
 }
 
 function actorDrawable(a, now) {
-  return { depth: a.x + a.y, draw: () => {
+  const onSofa = a.pose === 'sofa' && !a.path.length;
+  return { depth: a.x + a.y + (onSofa ? 2 : 0), draw: () => { // ソファに座る人は、ソファの上に描く
     const img = sprites[a.c.id];
     if (!img.complete || !img.naturalWidth || a.alpha <= 0) return;
     const p = iso(a.x, a.y);
@@ -2163,8 +2297,9 @@ function actorDrawable(a, now) {
       if (a.pose === 'sit' && Math.sin(now / 2300 + ph) > 0.25) dy -= Math.floor(now / 150 + ph) % 2; // ときどきタイピング
     }
     const w = Math.round(img.naturalWidth * SPR), h = Math.round(img.naturalHeight * SPR);
-    const seated = isSeated(a);
-    if (seated) dy += SIT_SINK;
+    const sofa = a.pose === 'sofa' && !moving;
+    const seated = isSeated(a) || sofa;
+    if (seated) dy += sofa ? 2 : SIT_SINK; // ソファは、下の座面の手前で脚を隠す
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
     if (!seated) { ctx.fillStyle = 'rgba(60,40,20,.18)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, 4, 0, 0, 7); ctx.fill(); }
@@ -2175,6 +2310,13 @@ function actorDrawable(a, now) {
     if (a.face < 0) ctx.scale(-1, 1);
     ctx.drawImage(img, -Math.round(w / 2), -h, w, h);
     ctx.restore();
+    if (sofa) { // ソファの座面の手前（と座面のふち）を体の上に重ねて、脚を隠す＝座って見える
+      const y0 = Math.max(18.75, a.y - 0.5), y1 = Math.min(22.95, a.y + 0.5), X = 1.2, Hs = 12;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, a.alpha));
+      poly(ctx, [up(iso(1.0, y0), Hs), up(iso(X, y0), Hs), up(iso(X, y1), Hs), up(iso(1.0, y1), Hs)], '#33a195');
+      poly(ctx, [iso(X, y0), iso(X, y1), up(iso(X, y1), Hs), up(iso(X, y0), Hs)], '#21736d');
+      ctx.restore();
+    }
     if (a.carry && a.alpha > 0.5) drawCarry(a.carry, Math.round(p.x + (a.face < 0 ? -1 : 1) * w * 0.28), Math.round(p.y + dy - h * 0.42));
     a.headY = p.y + dy - (a.pose === 'nap' && !moving ? w * 0.6 : h) - 4;
     a.headX = p.x;
@@ -2503,7 +2645,7 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   openCard: id => openCard(id),
   pet: id => petChar(id),
   toast: text => toast(text),
-  world: { GX, GY, PLANTS, COPIER, DESK_CAST, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
+  world: { GX, GY, PLANTS, COPIER, DESK_CAST, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, PENDING_BOX, pendingCount, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
     time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} ${short12(dispName(w.text))}` : ''; } } };
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
@@ -2682,8 +2824,8 @@ $('ccFollow').addEventListener('click', () => {
 /* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
 // キャラの下には設定画面の「役割」をそのまま出す（図と設定で書き方が食い違わないように）。各キャラは図に1回だけ出す
 const FLOW = [
-  { k: 'moc', title: '依頼の流れ：依頼書を受け渡して開発する', types: ['moc', 'done'], nodes: [
-    { icon: '📝', label: '依頼書', sub: 'Museが書く' }, { id: 'obsidian' }, { id: 'claude' }, { icon: '✅', label: '完了書', sub: '資料室・保管室へ' }] },
+  { k: 'moc', title: '依頼の流れ：依頼書を受け渡して開発する', types: ['moc', 'start', 'done'], nodes: [
+    { icon: '📝', label: '依頼書', sub: '{rascalulu}が運ぶ' }, { id: 'obsidian' }, { icon: '✋', label: '承認待ち', sub: '代表が確認' }, { id: 'claude' }, { icon: '✅', label: '完了書', sub: '棚にしまう' }] },
   { k: 'news', title: '朝刊の流れ（毎朝8:00）：受け取って掲示板へ', types: ['newspaper'], nodes: [
     { icon: '📰', label: 'AIニュース', sub: 'Museが発行' }, { id: 'rascalulu' }, { icon: '📌', label: '掲示板', sub: '貼り出す' }] },
   { k: 'team', title: '相談・調査・投稿：調べて、相談して、投稿する', types: ['consult', 'research', 'post', 'boost'], nodes: [
@@ -2769,7 +2911,9 @@ function renderDaily(t) {
 }
 
 /* ---------- 季節・曜日のイベント：その時間はみんなで集まる ---------- */
-const PARTY_BREAK = { minitaku: [4.7, 21.0], chibishiba: [4.14, 22.17], claude: [2.87, 22.46], rascalulu: [1.85, 21.65], chappy: [1.85, 20.35], gemini: [2.87, 19.54], obsidian: [4.14, 19.83] }; // 休憩室で輪になる
+// 休憩室で集まるとき：ソファに4人が座り、ほかの3人はローテーブルのまわりでグラスを持つ（ソファは4人がけ）
+const PARTY_SOFA = { gemini: SOFA_SPOTS[0], chappy: SOFA_SPOTS[1], rascalulu: SOFA_SPOTS[2], claude: SOFA_SPOTS[3] };
+const PARTY_BREAK = { ...PARTY_SOFA, minitaku: [4.9, 21.0], chibishiba: [3.4, 22.2], obsidian: [3.4, 19.9] };
 function partySpot(c, sp) {
   if (sp.where === 'meet') return meetSpot(c);
   if (sp.where === 'break') return PARTY_BREAK[c.id] || BREAK[0];
@@ -2871,18 +3015,19 @@ const DEMO = [
   { at: '06:50', hold: 5, title: '6:50 出社前', text: 'まだだれも出社していません。保管室の{obsidian}だけが常駐しています' },
   { at: '07:58', hold: 10, title: '7:00〜8:00 出社', text: 'みんなが玄関から出社して、それぞれの席に着きます' },
   { at: '08:06', ev: { type: 'newspaper' }, title: '8:00 朝刊', text: '{rascalulu}が玄関で朝刊を受け取り、{minitaku}に手渡し。{minitaku}が掲示板に貼ります' },
-  { at: '09:30', ev: { type: 'moc', label: '（デモ）新しい画面' }, title: '依頼書が届く', text: '{obsidian}が保管室から依頼書を出して、{claude}に手渡します' },
+  { at: '09:15', ev: { type: 'moc', label: '（デモ）新しい画面' }, title: '依頼書が届く', text: '{rascalulu}が依頼書を{obsidian}に手渡し、承認待ちの棚へ。{claude}はまだ受け取りません（代表の承認待ち）' },
+  { at: '09:40', ev: { type: 'start', label: '（デモ）新しい画面' }, title: '承認して着手', text: '代表が「依頼書確認して」と承認。{claude}が保管室へ受け取りに行きます' },
   { at: '10:05', hold: 10, title: '10:00 会議', text: 'みんなが会議室に集まって、今日の作戦を決めます' },
   { at: '11:00', ev: { type: 'consult', label: '（デモ）投稿の案' }, title: '相談', text: '{minitaku}が{chappy}の机へ行って、案を相談します' },
   { at: '12:20', hold: 9, title: '12:00 昼休み', text: 'お昼ごはんの時間。{rascalulu}は休憩室でお昼寝' },
   { at: '14:00', ev: { type: 'research', label: '（デモ）競合の比較' }, title: '調査', text: '{gemini}が資料室で調べて、資料を{minitaku}に届けます' },
-  { at: '16:30', ev: { type: 'done', label: '（デモ）新しい画面' }, title: '依頼の完了', text: '関係者が{claude}の机に集まってお祝い。{obsidian}が完了書を保管します' },
+  { at: '16:30', ev: { type: 'done', label: '（デモ）新しい画面' }, title: '依頼の完了', text: '関係者が{claude}の机に集まってお祝い。{claude}が完了書を保管室へ届け、{obsidian}が棚にしまいます' },
   { at: '19:00', ev: { type: 'post', label: '（デモ）カルーセル' }, title: '投稿', text: '{minitaku}が投稿ボタンを押し、{chibishiba}がほめます。外は夕方から夜へ' },
   { at: '23:00', hold: 10, title: '夜', text: 'みんな退社。{claude}は夜勤、{rascalulu}は休憩室で眠ります。窓の外は夜景' },
 ];
 let demo = null;
-// デモの長さの目安（速さ1.0で約80秒を測った。速さに合わせて短くなる）
-const demoLen = () => { const sec = Math.round(80 / paceSel / 10) * 10; return sec >= 60 ? `約${Math.floor(sec / 60)}分${sec % 60 ? sec % 60 + '秒' : ''}` : `約${sec}秒`; };
+// デモの長さの目安（v10 で場面を1つ足し、速さ1.0で約90秒を測った。速さに合わせて短くなる）
+const demoLen = () => { const sec = Math.round(90 / paceSel / 10) * 10; return sec >= 60 ? `約${Math.floor(sec / 60)}分${sec % 60 ? sec % 60 + '秒' : ''}` : `約${sec}秒`; };
 function demoTitle() { const b = $('demoBtn'); if (b) b.title = `1日の流れ（出社→朝刊→会議→相談→昼休み→調査→完了→投稿→退社）を${demoLen()}で見せます（速さ${paceSel.toFixed(1)}のとき）。Escで止められます`; }
 function demoJump(hhmm) {
   const real = jst(realNowMs());

@@ -155,9 +155,12 @@
     const head = $('taskTools'), note = $('taskNote');
     const open = tasks ? tasks.filter(t => !t.done) : [];
     // 数え方：タスク欄で足したものの残り＋MOCの未着手の依頼書（自動で数える）
-    const mocN = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title)).reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
+    const cnt = (arr) => arr.reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
+    const mocAll = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
+    const mocW = cnt(mocAll.filter(t => t.status === 'doing'));
+    const mocN = mocAll.filter(t => t.status !== 'doing').reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
     // 「この欄で足したタスクの残り」と「MOCの未着手の依頼書」は別のもの。足し算に見えないよう、分けて書く
-    if (note) note.textContent = [tasks ? `この欄の残り${open.length}件` : '', mocN ? `未着手の依頼書${mocN}件` : '', inn ? 'ログイン中' : '表示のみ'].filter(Boolean).join('・');
+    if (note) note.textContent = [tasks ? `この欄の残り${open.length}件` : '', mocN ? `未着手の依頼書${mocN}件` : '', mocW ? `作業中${mocW}件` : '', inn ? 'ログイン中' : '表示のみ'].filter(Boolean).join('・');
     if (head) {
       head.textContent = '';
       const b = el('button', 'tbtn', inn ? 'ログアウト' : formOpen ? '閉じる' : 'ログイン'); b.type = 'button';
@@ -188,12 +191,13 @@
     }
     // るるが自動で数える行（未着手の依頼書 N件 など）は、読むだけで下に出す
     const autoRows = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
-    if (autoRows.length) ul.appendChild(el('li', 'task-legend', '「この欄の残り」はここで足したタスクのうち終わっていない数。「未着手の依頼書」は、MOCフォルダの未着手の指示書を自動で数えたもの（日報の「届いた依頼書」は今日届いた数で、別のもの）'));
+    if (autoRows.length) ul.appendChild(el('li', 'task-legend', '「この欄の残り」はここで足したタスクのうち終わっていない数。「未着手の依頼書」は、MOCフォルダの未着手の指示書を自動で数えたもの（承認待ちの棚の数と同じ。日報の「届いた依頼書」は今日届いた数で、別のもの）'));
     autoRows.forEach(tk => {
       const li = el('li', 'task auto');
       li.appendChild(el('span', 'check auto', '・'));
       li.appendChild(el('span', 'task-title', tk.title));
       if (tk.who) li.appendChild(el('span', 'chip', nameOf(tk.who)));
+      if (tk.status === 'doing') li.appendChild(el('span', 'chip doing', '作業中'));
       ul.appendChild(li);
     });
   }

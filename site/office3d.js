@@ -258,6 +258,16 @@ export function mount(kit, host) {
   // コピー機
   boxAt(W.COPIER[0] - 0.4, W.COPIER[1] - 0.4, 0.8, 0.8, 0.6, '#e9edf2');
   boxAt(W.COPIER[0] + 0.15, W.COPIER[1] + 0.3, 0.12, 0.12, 0.02, '#5cc28a', 0.6, { cast: false });
+  // 承認待ちの棚（v10）：未着手の依頼書を、承認が出るまで置いておく（2Dと同じ場所）
+  const [pbx, pbz, pbw, pbd] = W.PENDING_BOX, PB_H = 0.55;
+  boxAt(pbx, pbz, pbw, pbd, PB_H, '#d8b98c');
+  const pendPapers = new THREE.Group(); scene.add(pendPapers);
+  let pendN = -1;
+  function setPending(n) {
+    if (n === pendN) return; pendN = n;
+    pendPapers.clear();
+    for (let i = 0; i < Math.min(n, 6); i++) pendPapers.add(place(box(pbw - 0.26, 0.035, pbd - 0.6, i % 2 ? '#f4f1ea' : '#ffffff'), pbx + pbw / 2, PB_H + 0.02 + i * 0.045, pbz + pbd / 2 + (i % 2) * 0.05));
+  }
   // 資料室の書類棚（トロフィー置き場）
   boxAt(25.25, 4.25, 3.6, 0.7, 0.9, '#3a5688');
   const trophies = new THREE.Group(); scene.add(trophies);
@@ -401,6 +411,7 @@ export function mount(kit, host) {
   const badges = {};
   W.CAST.forEach(c => { const b = document.createElement('div'); b.className = 'o3-badge'; labels.appendChild(b); badges[c.id] = b; });
   const signEls = new Map();
+  let pendEl = null;
 
   /* ---------- 時刻で変わるもの（1分に1回） ---------- */
   let lastKey = '';
@@ -423,6 +434,7 @@ export function mount(kit, host) {
       if (has !== boardHasToday) { boardHasToday = has; boardTex.redraw(); }
       if (t.mi !== clockMin) { clockMin = t.mi; clockT = t; clockTex.redraw(); }
       setTrophies(st.trophies || 0);
+      setPending(W.pendingCount());
       xmas.visible = W.decorOf(t) === 'xmas';
     }
     // ケーキ（記念日・お祝いのとき）
@@ -453,10 +465,12 @@ export function mount(kit, host) {
       const moving = a.path.length > 0;
       const seated = W.isSeated(a);
       const nap = a.pose === 'nap' && !moving;
+      const sofa = a.pose === 'sofa' && !moving; // 休憩室のソファに座る（前＝右を向く）
       // 向き
       let face;
       if (moving) { const tg = a.path[0]; face = Math.atan2(tg[0] - a.x, tg[1] - a.y); }
       else if (seated) face = 0;
+      else if (sofa) face = Math.PI / 2;
       else if (a.key === 'meet') face = Math.atan2(W.MEET_C[0] - a.x, W.MEET_C[1] - a.y);
       else if (a.key === 'news-board' || a.key === 'archive') face = Math.PI;
       else face = Math.atan2(camera.position.x - a.x, camera.position.z - a.y);
@@ -486,6 +500,7 @@ export function mount(kit, host) {
       } else {
         holder.rotation.y = A.face;
         if (seated) { z -= SEAT_BACK; y = SEAT_H + 0.02 - A.hipY; legX = -1.45; armX = -0.95; }
+        if (sofa) { y = SOFA_SEAT + 0.04 - A.hipY; legX = -1.45; armX = -0.35; }
         if (moving) bob = Math.abs(Math.sin(a.walkPhase)) * 0.05;
         else if (!W.reduceMotion) bob = (Math.sin(now / 560 + A.ph) + 1) * 0.008;
         if (seated && !W.reduceMotion && Math.sin(now / 2300 + A.ph) > 0.25) armX += Math.sin(now / 75 + A.ph) * 0.08; // ときどきタイピング
@@ -502,7 +517,7 @@ export function mount(kit, host) {
       const al = Math.max(0, Math.min(1, a.alpha));
       A.own.transparent = al < 0.999; A.own.opacity = al; A.own.depthWrite = al > 0.5;
       // 影
-      A.blob.visible = !seated && !nap;
+      A.blob.visible = !seated && !nap && !sofa;
       A.blob.position.set(x, 0.012, z); A.blob.material.opacity = 0.16 * al;
       // 持ち物
       for (const [k, o] of Object.entries(A.carry)) o.visible = a.carry === k && al > 0.5;
@@ -609,6 +624,10 @@ export function mount(kit, host) {
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - rise).toFixed(1)}px) translate(-50%, -100%)`;
     }
     for (const [s, el] of signEls) if (!live.has(s)) { el.remove(); signEls.delete(s); }
+    // 承認待ちの棚の件数の札（2Dと同じ「承認待ち N件」）
+    if (!pendEl) { pendEl = document.createElement('div'); pendEl.className = 'o3-sign o3-pend'; labels.appendChild(pendEl); }
+    const ptx = `承認待ち ${W.pendingCount()}件`; if (pendEl.textContent !== ptx) pendEl.textContent = ptx;
+    { const p = toScreen(tmp.set(pbx + pbw / 2 - 0.2, PB_H + 0.15, pbz + pbd / 2 + 0.4), w, h); pendEl.style.display = p.ok ? '' : 'none'; pendEl.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`; }
     // なでたときのハート：頭の上から、ゆらゆら浮かんで消える（3Dの空間の中を上がる）
     const hl = new Set();
     for (const hz of (W.effects.hearts || [])) {

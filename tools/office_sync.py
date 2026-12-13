@@ -439,25 +439,43 @@ def build(state, warn):
     file_chat = read_chat(warn)
     s['chat'] = [m for m in s['chat'] if m.get('src') != 'file'] + file_chat
 
-    # MOC：新しい依頼書・完了書
+    # MOC：新しい依頼書（未着手）→ 着手（作業中）→ 完了書
+    # 未着手が増えた：Rascalulu が Obsidian に手渡し、承認待ちの棚へ（moc）
+    # 作業中になった：Claude が受け取りに行く（start）。たくみの承認＝「依頼書確認して」で着手したしるし
+    # 完了書に移った：Claude が完了書を届ける（done）。作業中を5分の間に見逃したときは missed を付け、受け取り→完了の順で再生する
     pending = moc_docs(MOC / '依頼書', '未着手')
+    working = moc_docs(MOC / '依頼書', '作業中')
     done = moc_docs(MOC / '完了書', '完了')
     seen = load_seen()
     first = seen is None
     seen = seen or {'moc': [], 'done': []}
-    for d in pending:
+    if 'start' not in seen:   # 着手の見分けを足した最初の回：いま作業中のものは覚えるだけ
+        seen['start'] = [d['key'] for d in working]
+    pend_keys = {d['key'] for d in pending}
+    seen['start'] = [k for k in seen['start'] if k not in pend_keys]   # 途中で止めて未着手に戻したものは、次に着手したらもう一度受け取りに行く
+    for d in pending + working:
         if d['key'] not in seen['moc']:
             seen['moc'].append(d['key'])
             if not first:
                 add_event({'id': 'moc-' + hid(d['key']), 'type': 'moc', 'at': iso(t), 'label': d['label']})
+    for d in working:
+        if d['key'] not in seen['start']:
+            seen['start'].append(d['key'])
+            if not first:
+                add_event({'id': 'start-' + hid(d['key'], iso(t)), 'type': 'start', 'at': iso(t), 'label': d['label']})
     for d in done:
         if d['key'] not in seen['done']:
             seen['done'].append(d['key'])
             if not first:
-                add_event({'id': 'done-' + hid(d['key']), 'type': 'done', 'at': iso(t), 'label': d['label']})
+                e = {'id': 'done-' + hid(d['key']), 'type': 'done', 'at': iso(t), 'label': d['label']}
+                if d['key'] not in seen['start']:
+                    e['missed'] = True
+                    seen['start'].append(d['key'])
+                add_event(e)
                 s['trophies'] = int(s.get('trophies') or 0) + 1
-                s['status']['claude_working'] = False
     s['status']['moc_pending'] = len(pending)
+    s['status']['moc_working'] = len(working)
+    s['status']['claude_working'] = bool(working)   # 作業中の依頼書があれば、Claude は作業中
     # タスク欄：手で書いたタスクはそのまま、MOCの未着手は入れ替える
     manual = [x for x in s['tasks'] if x.get('src') != 'moc']
     # 公開の依頼書は1件ずつ、それ以外は「未着手の依頼書 N件」の1行にまとめる
@@ -467,6 +485,11 @@ def build(state, warn):
     if rest:
         moc_tasks.append({'title': f'未着手の依頼書 {rest}件' if not pub else f'ほかの依頼書 {rest}件',
                           'who': 'claude', 'status': 'todo', 'src': 'moc'})
+    if working:   # 着手した依頼書（題名は「オフィス: 公開」のときだけ）
+        wpub = [d for d in working if d['public']][:MAX_MOC_TASKS]
+        moc_tasks += [{'title': f'{d["label"]}（作業中）', 'who': 'claude', 'status': 'doing', 'src': 'moc'} for d in wpub]
+        if len(working) > len(wpub):
+            moc_tasks.append({'title': f'作業中の依頼書 {len(working) - len(wpub)}件', 'who': 'claude', 'status': 'doing', 'src': 'moc'})
     s['tasks'] = manual + moc_tasks
 
     s['events'] = sorted(s['events'], key=lambda e: e.get('at', ''))[-MAX_EVENTS:]

@@ -763,3 +763,13 @@ html:not(.is-day) .mem.away .mem-tx small{color:#ffd39a}
 .o3-tag.gone .o3-name{opacity:.85}
 /* スマホ：メンバー欄は1行にして横にずらす（縦に3段も取らないように） */
 @media (max-width:640px){.members{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.mem{flex:0 0 auto}}
+
+/* ================= v10（2026-12-14） ================= */
+/* 3D：承認待ちの棚の件数の札（2Dの札と同じ色） */
+.o3-pend{background:rgba(9,16,31,.88)!important;color:#ffd39a;border:1px solid rgba(232,135,58,.85);font-size:12.5px;padding:2px 9px}
+/* AIチャット：名前・宛先・札・時刻は途中で折らない。入りきらないときは札ごと次の行へ */
+.msg-head{flex-wrap:wrap;row-gap:1px;column-gap:6px;min-width:0}
+.msg-who,.msg-to,.msg-tag,.msg-time{white-space:nowrap;flex:0 0 auto}
+.msg-text{line-break:strict}
+/* 自動の言葉の区切りが使えないブラウザ（Safari など）では、文節ごとの塊（.ph）の間だけで折り返す */
+.msg-text .ph{white-space:nowrap}
