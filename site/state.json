@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-14T06:26:15+09:00",
+  "updated_at": "2026-12-14T07:11:16+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -257,7 +257,8 @@
   ],
   "status": {
     "claude_working": false,
-    "moc_pending": 5
+    "moc_pending": 4,
+    "moc_working": 1
   },
   "tasks": [
     {
@@ -276,9 +277,15 @@
       "status": "todo"
     },
     {
-      "title": "未着手の依頼書 5件",
+      "title": "未着手の依頼書 4件",
       "who": "claude",
       "status": "todo",
+      "src": "moc"
+    },
+    {
+      "title": "作業中の依頼書 1件",
+      "who": "claude",
+      "status": "doing",
       "src": "moc"
     }
   ],
