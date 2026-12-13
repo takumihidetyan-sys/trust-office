@@ -101,7 +101,7 @@ const actors = CAST.map(c => ({
   hopStart: -1e9, bubble: null, busy: false, key: null, pose: 'sit', leaving: false,
 }));
 const A = Object.fromEntries(actors.map(a => [a.c.id, a]));
-const effects = { confetti: [] };
+const effects = { confetti: [], signs: [], cakeUntil: 0 };
 
 /* ---------- 1日のタイムテーブル ---------- */
 function forgotDay(t) { return t.d % 3 === 0; }
@@ -212,11 +212,21 @@ function walkTo(a, target) {
 }
 
 /* ---------- 吹き出し・跳ねる ---------- */
-function say(a, text, ms = 3400) { if (!a || !text) return; a.bubble = { text: String(text).slice(0, 40), until: performance.now() + ms }; }
+function say(a, text, ms = 3400) {
+  if (!a || !text) return;
+  // 近くにいる人の吹き出しは消す（会話の吹き出しが重ならないように）
+  actors.forEach(o => { if (o !== a && o.bubble && Math.hypot(o.x - a.x, o.y - a.y) < 2.8) o.bubble = null; });
+  a.bubble = { text: String(text).slice(0, 40), until: performance.now() + ms };
+}
 function hop(a) { if (a) a.hopStart = performance.now(); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const hush = a => { if (a) a.bubble = null; };
+const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / null
+// 机や場所の上に、少しのあいだ札を出す（投稿完了・伸びた など）
+function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
+function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+const CAKE_SPOT = sd(MEET_S + 1.7, 0.9);   // 会議テーブルの手前（ケーキを置きに行く場所）
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function linesFor(kind) {
   const L = state.lines && Array.isArray(state.lines[kind]) && state.lines[kind].filter(s => typeof s === 'string' && s.trim()).length ? state.lines[kind] : DEFAULT_LINES[kind] || DEFAULT_LINES.idle;
@@ -249,23 +259,37 @@ async function playEvent(e) {
       await borrow(['rascalulu'], async () => {
         say(A.rascalulu, '朝刊取ってくる！');
         await walkTo(A.rascalulu, DOOR_IN);
+        hold(A.rascalulu, 'paper');
         await walkTo(A.rascalulu, BOARD_SPOT);
+        hold(A.rascalulu, null);
         flashPaper(true);
         say(A.rascalulu, pick(linesFor('morning')));
         await wait(2500);
       });
       break;
-    case 'post':
-      say(A.minitaku, pick(linesFor('post'))); hop(A.minitaku); hop(A.chibishiba);
-      await wait(1800);
+    case 'post': {
+      const m = A.minitaku;
+      if (!present('minitaku')) { flashCard('posts'); break; }
+      say(m, label ? `${short(label, 12)}、投稿します！` : '投稿します！');
+      await wait(1600);
+      popSign(exitOf(BY.minitaku), '✓ 投稿完了');
+      flashCard('posts');
+      hop(m); if (present('chibishiba')) hop(A.chibishiba);
+      say(m, pick(linesFor('post')));
+      await wait(900);
+      if (present('chibishiba')) say(A.chibishiba, 'ナイス！');
+      await wait(2000);
       break;
+    }
     case 'moc':
       if (!present('obsidian') || !present('claude')) break;
       await borrow(['obsidian'], async () => {
         say(A.obsidian, '依頼書を取ってくるね');
         await walkTo(A.obsidian, ARCHIVE_SPOT);
         await wait(500);
+        hold(A.obsidian, 'doc');
         await walkTo(A.obsidian, exitOf(BY.claude));
+        hold(A.obsidian, null);
         say(A.obsidian, '依頼書です');
         await wait(1300);
         hush(A.obsidian); // 吹き出しが重ならないよう、Claude が話す前に消す
@@ -276,10 +300,16 @@ async function playEvent(e) {
     case 'dm':
       if (!present('rascalulu')) break;
       await borrow(['rascalulu'], async () => {
+        say(A.rascalulu, 'あ、だれか来た');
         await walkTo(A.rascalulu, DOOR_IN);
+        hold(A.rascalulu, 'letter');
         say(A.rascalulu, 'お手紙が来たよ');
+        await wait(900);
         await walkTo(A.rascalulu, exitOf(BY.minitaku));
-        say(A.minitaku, 'ありがとう');
+        hold(A.rascalulu, null);
+        say(A.rascalulu, 'ミニたくにお手紙だよ');
+        await wait(1300);
+        say(A.minitaku, 'ありがとう、あとで読むね'); hop(A.minitaku);
         await wait(1800);
       });
       break;
@@ -289,7 +319,9 @@ async function playEvent(e) {
       await wait(1200);
       say(A.rascalulu, 'おつかれさま！');
       if (present('obsidian')) await borrow(['obsidian'], async () => {
+        if (present('claude')) { await walkTo(A.obsidian, exitOf(BY.claude)); hold(A.obsidian, 'doc'); await wait(400); }
         await walkTo(A.obsidian, ARCHIVE_SPOT);
+        hold(A.obsidian, null);
         say(A.obsidian, '完了書をしまいました');
         await wait(1800);
       });
@@ -297,10 +329,15 @@ async function playEvent(e) {
     case 'consult':
       if (!present('chappy')) break;
       await borrow(['minitaku'], async () => {
-        if (present('minitaku')) { await walkTo(A.minitaku, exitOf(BY.chappy)); say(A.minitaku, 'チャッピー、どう思う？'); }
-        await wait(1500);
-        say(A.chappy, '反対意見も出すね');
-        await wait(2000);
+        if (present('minitaku')) {
+          hold(A.minitaku, 'doc');
+          await walkTo(A.minitaku, exitOf(BY.chappy));
+          say(A.minitaku, label ? `「${short(label, 12)}」どう思う？` : 'チャッピー、どう思う？');
+          await wait(1800);
+        }
+        say(A.chappy, 'うーん、反対意見も出すね'); hop(A.chappy);
+        await wait(2200);
+        if (present('minitaku')) { say(A.minitaku, 'なるほど、ありがとう'); hold(A.minitaku, null); await wait(1600); }
       });
       break;
     case 'research':
@@ -309,22 +346,47 @@ async function playEvent(e) {
         say(A.gemini, '調べてくる！');
         await walkTo(A.gemini, ARCHIVE_SPOT);
         await wait(900);
+        hold(A.gemini, 'doc');
         await walkTo(A.gemini, seatOf(BY.gemini));
+        hold(A.gemini, null);
         say(A.gemini, '調査まとめたよ');
         await wait(1600);
       });
       break;
-    case 'boost':
+    case 'boost': {
+      const who = present('rascalulu') ? A.rascalulu : A.minitaku;
+      say(who, label ? `${short(label, 12)}が伸びてる！` : '投稿が伸びてる！');
+      await wait(1200);
       burst(160);
+      popSign(exitOf(BY.minitaku), '↑ 伸びてる！', '#e8873a', 4000);
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
-      say(A.rascalulu, '伸びてる！');
-      await wait(2500);
-      break;
-    case 'milestone':
-      burst(90);
-      say(A.rascalulu, 'ケーキだよ！');
+      await wait(900);
+      if (present('minitaku')) say(A.minitaku, 'やった！');
+      await wait(800);
+      if (present('chibishiba')) say(A.chibishiba, 'いい感じ！');
       await wait(2200);
       break;
+    }
+    case 'milestone': {
+      const go = present('rascalulu');
+      if (go) await borrow(['rascalulu'], async () => {
+        say(A.rascalulu, 'ケーキ取ってくる！');
+        await walkTo(A.rascalulu, DOOR_IN);
+        hold(A.rascalulu, 'cake');
+        await walkTo(A.rascalulu, CAKE_SPOT);
+        hold(A.rascalulu, null);
+      });
+      effects.cakeUntil = performance.now() + 10 * 60 * 1000; // 置いたケーキは10分テーブルに残す
+      burst(110);
+      actors.forEach(a => { if (present(a.c.id)) hop(a); });
+      say(A.rascalulu, label ? `「${short(label, 12)}」おめでとう！` : 'ケーキだよ！');
+      await wait(1200);
+      if (present('claude')) say(A.claude, 'おめでとう！');
+      await wait(900);
+      if (present('minitaku')) say(A.minitaku, 'みんなでいただこう');
+      await wait(2200);
+      break;
+    }
     default: {
       const a = A[(castOf(e.who) || {}).id] || A.rascalulu;
       say(a, e.text || label || 'おしらせ');
@@ -843,7 +905,7 @@ function staticDrawables(t) {
   // 会議テーブル
   list.push({ depth: MEET_C[0] + MEET_C[1], draw: () => {
     prismSD(ctx, MEET_S - 1.1, MEET_S + 1.1, -3.9, 3.9, 15, '#a8743f', '#7a5028');
-    if (state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
+    if (performance.now() < effects.cakeUntil || state.events.some(e => e.type === 'milestone' && e.at && jst(Date.parse(e.at)).ymd === t.ymd)) {
       const p = iso(MEET_C[0], MEET_C[1]);
       ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 9, p.y - 26, 18, 10); ctx.fillStyle = '#f39ab0'; ctx.fillRect(p.x - 9, p.y - 28, 18, 4);
       ctx.fillStyle = '#e33'; ctx.beginPath(); ctx.arc(p.x, p.y - 31, 2.5, 0, 7); ctx.fill();
@@ -933,6 +995,7 @@ function actorDrawable(a, now) {
     if (a.face < 0) ctx.scale(-1, 1);
     ctx.drawImage(img, -Math.round(w / 2), -h, w, h);
     ctx.restore();
+    if (a.carry && a.alpha > 0.5) drawCarry(a.carry, Math.round(p.x + (a.face < 0 ? -1 : 1) * w * 0.28), Math.round(p.y + dy - h * 0.42));
     a.headY = p.y + dy - (a.pose === 'nap' && !moving ? w * 0.6 : h) - 4;
     a.headX = p.x;
   } };
@@ -978,6 +1041,34 @@ function wrap(text, maxW) {
   return out.slice(0, 3);
 }
 
+/* 手に持つもの（ドット絵ふうの小物） */
+function drawCarry(kind, x, y) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(1.5, 1.5); // 小さすぎて見えないので1.5倍
+  const r = (c, dx, dy, w, h) => { ctx.fillStyle = c; ctx.fillRect(dx, dy, w, h); };
+  if (kind === 'paper') { r('#5b4126', -8, -6, 16, 12); r('#f7f3ea', -7, -5, 14, 10); r('#24304f', -5, -3, 7, 2); r('#9aa3b5', -5, 0, 10, 1); r('#9aa3b5', -5, 2, 8, 1); }
+  else if (kind === 'letter') { r('#5b4126', -8, -5, 16, 11); r('#fffaf0', -7, -4, 14, 9); r('#e0b89a', -7, -4, 7, 1); r('#e0b89a', 0, -4, 7, 1); r('#e0b89a', -5, -3, 2, 1); r('#e0b89a', 3, -3, 2, 1); r('#e85a5a', -1, -1, 3, 3); }
+  else if (kind === 'doc') { r('#5b4126', -7, -8, 14, 16); r('#ffffff', -6, -7, 12, 14); r('#6a6ee8', -6, -7, 12, 3); r('#9aa3b5', -4, -2, 8, 1); r('#9aa3b5', -4, 1, 8, 1); r('#9aa3b5', -4, 4, 5, 1); }
+  else if (kind === 'cake') { r('#5b4126', -10, -4, 20, 11); r('#ffffff', -9, -3, 18, 9); r('#f39ab0', -9, -5, 18, 3); r('#e33', -1, -9, 3, 3); r('#fff3c4', 0, -13, 1, 4); }
+  ctx.restore();
+}
+function drawSigns(now) {
+  const L = effects.signs;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const s = L[i], k = (now - s.t0) / s.ms;
+    if (k >= 1) { L.splice(i, 1); continue; }
+    const p = iso(s.pos[0], s.pos[1]);
+    const rise = reduceMotion ? 0 : Math.min(1, k * 4) * 14;
+    const fs = Math.max(11, 10 / scale);
+    ctx.save();
+    ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+    ctx.font = `bold ${fs}px sans-serif`;
+    const w = ctx.measureText(s.text).width + 14, h = fs * 1.7, x = p.x - w / 2, y = p.y - 92 - rise;
+    ctx.fillStyle = s.color; roundRect(ctx, x, y, w, h, h / 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.text, p.x, y + h / 2 + 0.5);
+    ctx.restore();
+  }
+}
 function burst(n) {
   if (reduceMotion) return;
   const cols = ['#e8873a', '#14a79a', '#f4b6c8', '#ffd95a', '#6a6ee8', '#2fb36b'];
@@ -1111,6 +1202,7 @@ function frame(now) {
   base(ctx);
   plates();
   drawBubbles(now);
+  drawSigns(now);
   drawConfetti(dt);
   idleChatter(now, t);
   requestAnimationFrame(frame);

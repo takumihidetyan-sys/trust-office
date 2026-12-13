@@ -55,6 +55,7 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .paper-list li{margin:1px 0}
 .paper[aria-expanded="true"] .paper-list{display:block}
 .paper.flash{animation:flash 1.2s ease 2}
+.card.flash{animation:flash 1.2s ease 2}
 @keyframes flash{50%{box-shadow:0 0 0 6px rgba(232,135,58,.45)}}
 
 .toast{position:absolute;left:50%;bottom:4%;transform:translate(-50%,8px);opacity:0;pointer-events:none;
@@ -116,5 +117,5 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
   .meta .sep{display:none}
 }
 @media (prefers-reduced-motion: reduce){
-  .paper.flash{animation:none}
+  .paper.flash,.card.flash{animation:none}
 }
