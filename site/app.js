@@ -472,9 +472,11 @@ function walkTo(a, target) {
 }
 
 /* ---------- 吹き出し・跳ねる ---------- */
-function say(a, text, ms = 3400) {
+function say(a, text, ms = 3400, chat = true) {
   ms /= Math.min(PACE, 2.5); // 吹き出しは読める長さを残す
   if (!a || !text) return;
+  // オフィスの中の会話は、AIチャットにも出す（ひとりごと・なでたときの反応は出さない）
+  if (chat !== false && !/^Z+$/.test(text)) addLocalChat(a.c.id, text, typeof chat === 'string' ? chat : undefined, true);
   // 近くにいる人の吹き出しは消す（会話の吹き出しが重ならないように）
   actors.forEach(o => { if (o !== a && o.bubble && Math.hypot(o.x - a.x, o.y - a.y) < 2.8) o.bubble = null; });
   a.bubble = { text: dispName(text).slice(0, 40), until: performance.now() + ms };
@@ -577,8 +579,8 @@ async function visit(a, toId, item, lines, replies) {
   if (item) hold(a, item);
   await walkTo(a, visitSpot(b.c));
   if (item) hold(a, null);
-  say(a, pick(lines)); await wait(1700);
-  if (present(toId) && !b.path.length) { say(b, pick(replies)); hop(b); await wait(1800); }
+  say(a, pick(lines), 3400, toId); await wait(1700);
+  if (present(toId) && !b.path.length) { say(b, pick(replies), 3400, a.c.id); hop(b); await wait(1800); }
 }
 let errandIdx = 0, errandRunning = 0, nextErrandAt = performance.now() + 6000;
 function maybeErrand(now, t) {
@@ -1024,6 +1026,7 @@ function renderChat() {
   state.chat.forEach(m => items.push({ at: m.at, who: m.who, to: m.to, text: m.text }));
   const used = new Set();
   state.events.slice().sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0)).forEach(e => chatFromEvent(e, used).forEach((m, i) => items.push({ at: e.at, who: m.who, to: m.to, text: m.text, k: i })));
+  pastTimeline().forEach(m => items.push(m));
   localChat.forEach(m => items.push(m));
   items.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.k || 0) - (b.k || 0));
   const ol = $('chat'); const atBottom = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 40;
@@ -1045,7 +1048,56 @@ function renderChat() {
   });
   if (atBottom || !renderChat.done) { ol.scrollTop = ol.scrollHeight; renderChat.done = true; }
 }
-function addLocalChat(who, text, to) { localChat.push({ at: new Date(nowMs()).toISOString(), who, to, text }); if (localChat.length > 20) localChat.shift(); renderChat(); }
+function addLocalChat(who, text, to, live) {
+  const last = localChat.slice(-6);
+  if (last.some(m => m.who === who && m.text === text)) return;
+  localChat.push({ at: new Date(nowMs()).toISOString(), who, to, text, demo: !!demo, live: !!live });
+  if (localChat.length > 40) localChat.shift();
+  renderChat();
+}
+// ページを開いた時刻（これより前の決まった出来事は、AIチャットにさかのぼって出す）
+const CHAT_SINCE = nowMs();
+// 過ぎた24時間の、決まった時刻の出来事（朝刊・会議・お昼・おやつ・小さな事件・イベント・ルーティン・投稿・日報）
+// 毎回同じ言葉になるように、日付で言葉を選ぶ。開いたあとの出来事は、そのときの会話がそのまま入る
+let pastKey = '', pastCache = [];
+function pastTimeline() {
+  if (demo || !state.routines) return [];
+  const key = String(Math.floor(CHAT_SINCE / 60000)) + '|' + JSON.stringify(routinesOverride || state.routines).length + '|' + state.posts.length + '|' + (state.events || []).length;
+  if (key === pastKey) return pastCache;
+  const out = [], from = CHAT_SINCE - 24 * 3600 * 1000;
+  for (const back of [1, 0]) {
+    const t = jst(CHAT_SINCE - back * 86400000), ymd = t.ymd;
+    const at = m => Date.parse(`${ymd}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}:00+09:00`);
+    const P = (k, arr) => pickBy(ymd + k, arr);
+    const tAt = m => Object.assign({}, t, { min: m, h: Math.floor(m / 60), mi: m % 60 });
+    const L = [];
+    const add = (m, who, text, to) => { const ms = at(m); if (ms > from && ms < CHAT_SINCE) L.push({ at: new Date(ms).toISOString(), who, to, text, past: true }); };
+    add(hm(7, 55), 'minitaku', P('m1', ['おはよう！今日も押していこう', 'おはよう。ネタはもう温めてある']));
+    add(hm(8, 1), 'rascalulu', P('n1', ['朝刊来たよ。{minitaku}に渡すね', '刷りたて、受け取った！']), 'minitaku');
+    add(hm(8, 2), 'minitaku', P('n2', ['受け取った。貼ってくる', 'ありがとう、掲示板に貼るね']), 'rascalulu');
+    add(hm(8, 4), 'minitaku', P('n3', ['朝刊、貼ったよ。読んでね', '今日の朝刊、掲示板にあります']));
+    add(hm(9, 0), 'claude', P('c1', ['お仕事開始。静かに燃えてる', 'さて、今日の山を登ろう']));
+    add(hm(10, 0), 'chibishiba', P('mt', linesFor('meeting', 'chibishiba')));
+    add(hm(12, 0), 'minitaku', P('l1', linesFor('lunch', 'minitaku')));
+    add(hm(15, 0), 'chappy', P('s1', linesFor('snack', 'chappy')));
+    add(hm(18, 0), 'obsidian', P('o1', ['今日の記録、棚にしまうね', '今日のぶん、索引つけて保管']));
+    const sp = specialOf(t);
+    if (sp && sp.open && sp.host) add(sp.start, sp.host, `${sp.icon} ${sp.open}`);
+    const inc = incidentOf(t);
+    add(inc.at, (inc.need || ['rascalulu'])[0], `${inc.icon} 今日の小さな事件：${inc.title}`);
+    for (const { p, m } of todaysPosts(t)) add(m, 'minitaku', `${[p.account, p.format].filter(Boolean).join(' ')}、投稿の時間。ボタンは任せて`);
+    const R = routinesOverride || state.routines || {};
+    [...(R.daily || []), ...(R.weekly || []).filter(r => String(r.weekday || '').startsWith(WD[t.wd])), ...(R.monthly || []).filter(r => r.day === t.d)].forEach(r => {
+      const m = parseHM(r.time); if (m == null || r.every === 'hour') return;
+      if (!desired(BY.rascalulu, tAt(m)).visible) return;
+      add(m, 'rascalulu', `${museKind(r.text).icon} ${r.text}、${pickBy(ymd + r.text, ['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる'])}`);
+    });
+    if (at(hm(22, 0)) > from && at(hm(22, 0)) < CHAT_SINCE) { const n = dailyCounts(tAt(hm(22, 0))); add(hm(22, 0), 'rascalulu', `今日の日報：投稿${n.post}本・完了${n.done}件・相談${n.consult}回・調査${n.research}回。おつかれさま！`); }
+    out.push(...L);
+  }
+  pastKey = key; pastCache = out;
+  return out;
+}
 
 const TASK_STATUS = { todo: '未着手', doing: '作業中', done: '完了', '未着手': '未着手', '作業中': '作業中', '完了': '完了' };
 function renderTasks() {
@@ -2120,7 +2172,7 @@ function tick(t, initial) {
   if (crossed(hm(0, 0))) { bgKey = ''; }
   for (const { p, m } of todaysPosts(t)) {
     if (crossed(m) && present('minitaku')) {
-      say(A.minitaku, pick(linesFor('post', 'minitaku'))); hop(A.minitaku); hop(A.chibishiba);
+      say(A.minitaku, pick(linesFor('post', 'minitaku')), 3400, false); hop(A.minitaku); hop(A.chibishiba);
       addLocalChat('minitaku', `${[p.account, p.format].filter(Boolean).join(' ')}、投稿の時間。ボタンは任せて`);
     }
   }
@@ -2133,7 +2185,7 @@ function tick(t, initial) {
       flashCard('routines');
       if (!present('rascalulu')) return;
       const more = all.length > 1 ? `（ほか${all.length - 1}件）` : '';
-      say(A.rascalulu, `${short16(r.text)}、${pick(['取りかかるね', 'いってきます', '始めるよ', 'まかせて'])}${more}`);
+      say(A.rascalulu, `${short16(r.text)}、${pick(['取りかかるね', 'いってきます', '始めるよ', 'まかせて'])}${more}`, 3400, false); // チャットには下の1行を出す
       addLocalChat('rascalulu', `${museKind(r.text).icon} ${r.text}、${pickBy(t.ymd + r.text, ['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる'])}`);
     });
   if (Math.floor(t.min) !== renderRoutines.lastMin) renderRoutines(); // 1分ごとに「次」を見直す
@@ -2150,7 +2202,7 @@ function idleChatter(now, t) {
     const a = actors[(chatterIdx + k) % actors.length];
     if (!a.visible || a.path.length || a.pose === 'nap' || a.busy || a.alpha < 0.5) continue;
     chatterIdx = (chatterIdx + k + 1) % actors.length;
-    say(a, pick(linesFor(kind, a.c.id)));
+    say(a, pick(linesFor(kind, a.c.id)), 3400, false); // ひとりごとはチャットに出さない
     return;
   }
 }
@@ -2335,7 +2387,7 @@ function addLove(id, k) {
   const before = love[id] || 0; love[id] = before + k;
   try { localStorage.setItem(LOVE_KEY, JSON.stringify(love)); } catch (_) {}
   const hit = Object.keys(LOVE_UP).map(Number).find(n => before < n && love[id] >= n);
-  if (hit) setTimeout(() => { if (present(id)) { say(A[id], LOVE_UP[hit], 3600); hop(A[id]); popSign([A[id].x, A[id].y], `♥ ${loveRank(love[id])}`, '#e85d8a', 3600); } }, 1500);
+  if (hit) setTimeout(() => { if (present(id)) { say(A[id], LOVE_UP[hit], 3600, false); hop(A[id]); popSign([A[id].x, A[id].y], `♥ ${loveRank(love[id])}`, '#e85d8a', 3600); } }, 1500);
   cardKey = ''; refreshCard();
 }
 // 3D で頭の上に浮かぶハート（2D は札の ♥ だけ）
@@ -2349,7 +2401,7 @@ function petChar(id) {
   const now = performance.now();
   const list = (recentPets[id] || []).filter(x => now - x < 8000); list.push(now); recentPets[id] = list;
   hop(a);
-  say(a, list.length > 5 ? pick(TOO_MUCH) : pick(PET_LINES[id] || ['ありがとう！']), 2600);
+  say(a, list.length > 5 ? pick(TOO_MUCH) : pick(PET_LINES[id] || ['ありがとう！']), 2600, false);
   popSign([a.x, a.y], '♥', '#e85d8a', 1600);
   floatHearts(id, '♥', 3);
   addLove(id, 1);
@@ -2357,7 +2409,7 @@ function petChar(id) {
 function giftChar(id) {
   const a = A[id]; if (!a || !present(id)) return;
   const g = pick(GIFTS);
-  hop(a); say(a, pick(GIFT_LINES).replace('{g}', g.name), 3200);
+  hop(a); say(a, pick(GIFT_LINES).replace('{g}', g.name), 3200, false);
   popSign([a.x, a.y], `${g.icon} ${g.name}`, '#e8873a', 2800);
   floatHearts(id, g.icon, 1); floatHearts(id, '♥', 2);
   addLove(id, 2);
@@ -2479,7 +2531,7 @@ function specialOf(t) {
 function startSpecial(sp) {
   toast(`${sp.icon} ${sp.title}がはじまります`);
   const host = A[sp.host];
-  if (host && present(sp.host)) { say(host, sp.open, 4200); addLocalChat(sp.host, `${sp.icon} ${sp.open}`); }
+  if (host && present(sp.host)) { say(host, sp.open, 4200, false); addLocalChat(sp.host, `${sp.icon} ${sp.open}`); }
   if (!sp.where) return;
   if (sp.cake) effects.cakeUntil = performance.now() + (sp.end - sp.start) * 60000 / SPEED;
   setTimeout(() => { burst(70); partyChat(sp); }, 7000);
