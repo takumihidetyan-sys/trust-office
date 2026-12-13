@@ -485,7 +485,7 @@ function hop(a) { if (a) a.hopStart = performance.now(); }
 const wait = ms => new Promise(r => setTimeout(r, ms / PACE));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const hush = a => { if (a) a.bubble = null; };
-const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / null
+const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / cup / null
 // 机や場所の上に、少しのあいだ札を出す（投稿完了・伸びた など）
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -571,7 +571,74 @@ const ERRANDS = [
     await walkTo(a, exitOf(BY.claude)); say(a, pick(['{claude}、調子どう？', '進みはどうだ？'])); await wait(1500);
     if (present('claude')) { say(A.claude, pick(['順調。静かに燃えてる', 'あと少しで山頂です'])); await wait(1800); }
   } },
+  // ↓ 2026-12-14 に足した用事（オフィスをにぎやかに）
+  { who: 'chappy', run: async a => {              // コーヒーを入れに
+    say(a, pick(['コーヒー入れてこよう', 'ひと息いれよう']), 3400, false); await walkTo(a, WATER_SPOT); await wait(2200); hold(a, 'cup'); await wait(400);
+  } },
+  { who: 'minitaku', run: async a => {            // コピーを取りに
+    say(a, pick(['資料、刷ってくる', 'コピー取ってくるね']), 3400, false); await walkTo(a, COPY_SPOT); await wait(2400); hold(a, 'doc'); say(a, pick(['よし、刷れた', 'あったかい紙']), 3400, false); await wait(500);
+  } },
+  { who: 'gemini', run: async a => {              // 窓の外を眺める
+    await walkTo(a, LOOK_SPOTS[0]); say(a, pick(['空の色、きれい', '雲の形、何かに見える']), 3400, false); await wait(3000);
+  } },
+  { who: 'chibishiba', run: async a => {          // 見回り（2人の席に寄る）
+    const ids = ['claude', 'chappy', 'gemini', 'minitaku', 'rascalulu'].filter(present).sort(() => Math.random() - 0.5).slice(0, 2);
+    for (const id of ids) {
+      await walkTo(a, exitOf(BY[id])); say(a, pick(['どうだ、進んでるか', '困りごとはないか', 'いい顔してるな']), 3400, id); await wait(1500);
+      if (present(id) && !A[id].path.length) { say(A[id], pick(['はい、順調です', 'もう少しで形になります', 'ばっちりです']), 3400, 'chibishiba'); hop(A[id]); await wait(1600); }
+    }
+  } },
+  { who: 'rascalulu', run: async a => {           // 窓の外を眺める
+    await walkTo(a, LOOK_SPOTS[1]); say(a, pick(['未来、ちょっと見えた気がする', 'しっぽで風を感じる']), 3400, false); await wait(3000);
+  } },
+  { who: 'chappy', run: async a => {              // 植物に水やり
+    hold(a, 'cup'); say(a, pick(['植物に水をあげよう', '緑も仲間だからね']), 3400, false);
+    await walkTo(a, PLANT_SPOTS[Math.floor(Math.random() * PLANT_SPOTS.length)]); await wait(2200); hold(a, null); say(a, pick(['ぐんぐん育て', 'よし、元気']), 3400, false); await wait(600);
+  } },
+  { who: 'claude', run: async a => {              // ストレッチ
+    await walkTo(a, STRETCH_SPOT); say(a, pick(['のびー。背中がほぐれる', '体も再起動']), 3400, false); hop(a); await wait(1200); hop(a); await wait(1400);
+  } },
+  { who: 'minitaku', run: async a => {            // ストレッチ
+    await walkTo(a, STRETCH_SPOT); say(a, pick(['肩、ぐるぐる', '目を休めよう']), 3400, false); hop(a); await wait(2200);
+  } },
+  { who: 'obsidian', run: async a => copyRun(a) },
+  { who: 'obsidian', run: async a => visit(a, 'gemini', 'doc',
+    ['この記録、調べものに使えるかも', '似た話、前にもあったよ'], ['ありがたい！', '過去の記録は宝だね']) },
+  { who: 'obsidian', run: async a => visit(a, 'minitaku', 'doc',
+    ['先週の投稿の記録、まとめたよ', '反応の良かった回、ここにある'], ['見る見る！', '次の参考にする']) },
+  // ↓ 立ち話（2人が通路で落ち合って話す）
+  { who: 'claude', run: async a => standTalk(a, 'gemini', [['a', 'さっきの調べもの、どうだった？'], ['b', '面白いのが見つかったよ'], ['a', 'あとで詳しく聞かせて']]) },
+  { who: 'minitaku', run: async a => standTalk(a, 'chappy', [['a', '次の投稿、どっちの案がいい？'], ['b', '短いほう。反対意見もあるけどね'], ['a', 'なるほど、それでいこう']]) },
+  { who: 'rascalulu', run: async a => standTalk(a, 'chibishiba', [['a', '今日の朝刊、読んだ？'], ['b', '読んだ。3本目がいい'], ['a', 'でしょ！']]) },
+  { who: 'gemini', run: async a => standTalk(a, 'chappy', [['a', 'この数字、どう見る？'], ['b', '別の角度だと、こう見える'], ['a', 'たしかに！']]) },
+  { who: 'chibishiba', run: async a => standTalk(a, 'claude', [['a', '例の件、方向は決まったか'], ['b', 'はい、2案にしぼりました'], ['a', 'よし、任せた']]) },
 ];
+// 2026-12-14 に足した場所（どれも机・家具を避けた空いている所）
+const COPY_SPOT = [25.2, 10.0];                    // コピー機の前
+const LOOK_SPOTS = [[16.8, 1.25], [4.2, 1.25]];     // 奥の壁の窓の前
+const PLANT_SPOTS = [[13.4, 22.5], [28.4, 10.9], [1.4, 8.6]];
+const STRETCH_SPOT = [21.0, 18.2];
+const TALK_SPOTS = [[12.8, 16.2], [20.6, 9.6], [7.0, 15.0], [21.8, 17.2]];
+async function copyRun(a) {
+  say(a, pick(['記録の控え、刷っておこう', 'コピー、取ってくる']), 3400, false); await walkTo(a, COPY_SPOT); await wait(2400); hold(a, 'doc'); await wait(500);
+}
+// 立ち話：相手が席にいれば、空いている通路で落ち合って話し、それぞれ席へ戻る
+async function standTalk(a, bId, lines) {
+  const b = A[bId];
+  if (!b || !present(bId) || b.busy || !atHome(b) || !['seat', 'archive'].includes(b.key)) return;
+  b.busy = true; b.errand = true;
+  try {
+    const sp = TALK_SPOTS[Math.floor(Math.random() * TALK_SPOTS.length)];
+    await Promise.race([Promise.all([walkTo(a, sp), walkTo(b, [sp[0] + 1.0, sp[1] + 0.4])]), wait(20000)]);
+    for (const [w, text] of lines) {
+      if (b.borrowed || !present(bId)) break;
+      const s = w === 'a' ? a : b; say(s, text, 3000, w === 'a' ? bId : a.c.id); if (w === 'b') hop(b); await wait(1800);
+    }
+    if (!b.borrowed) await Promise.race([walkTo(b, homeOf(b.c)), wait(20000)]);
+  } finally {
+    if (b.errand && !b.borrowed) { b.busy = false; b.errand = false; hold(b, null); }
+  }
+}
 // 相手の机へ行き、持ち物を渡して、ひとことずつ話して戻る
 async function visit(a, toId, item, lines, replies) {
   const b = A[toId];
@@ -583,10 +650,20 @@ async function visit(a, toId, item, lines, replies) {
   if (present(toId) && !b.path.length) { say(b, pick(replies), 3400, a.c.id); hop(b); await wait(1800); }
 }
 let errandIdx = 0, errandRunning = 0, nextErrandAt = performance.now() + 6000;
+// 席にいる人が、ときどき小さく体を動かす（5〜8秒に1人。吹き出し・チャットは出さない）
+let nextWiggleAt = performance.now() + 3000;
+function fidget(now) {
+  if (now < nextWiggleAt) return;
+  nextWiggleAt = now + 5000 + Math.random() * 3000;
+  const seated = actors.filter(a => a.visible && !a.busy && !a.path.length && a.pose === 'sit' && a.alpha > 0.5);
+  if (!seated.length) return;
+  const a = seated[Math.floor(Math.random() * seated.length)];
+  a.wiggleStart = now;
+}
 function maybeErrand(now, t) {
-  // 同時に2人まで。だれかが席を立ち、歩いて、戻る様子がいつも見えるように
-  if (demo || errandRunning >= 2 || playing || queue.length || now < nextErrandAt) return;
-  nextErrandAt = now + 9000 + Math.random() * 6000;
+  // 同時に4人まで（2026-12-14 から、2.5〜4.5秒ごと）。いつも2〜3人が席を離れているように
+  if (demo || errandRunning >= 4 || playing || queue.length || now < nextErrandAt) return;
+  nextErrandAt = now + 2500 + Math.random() * 2000;
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
     if (!a || a.busy || !atHome(a) || !['seat', 'archive'].includes(desired(a.c, sceneT(t), t).key)) continue;
@@ -1029,7 +1106,10 @@ function renderChat() {
   pastTimeline().forEach(m => items.push(m));
   localChat.forEach(m => items.push(m));
   items.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.k || 0) - (b.k || 0));
-  const ol = $('chat'); const atBottom = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 40;
+  const ol = $('chat');
+  // いちばん下を見ている間は、新しい行が来たら下へついていく（上へ戻して読んでいるときは動かさない）
+  if (!ol._bound) { ol._bound = true; ol.addEventListener('scroll', () => { renderChat.stick = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 40; }, { passive: true }); }
+  const atBottom = renderChat.stick !== false;
   ol.textContent = '';
   const shown = items.slice(-40);
   if (!shown.length) ol.appendChild(el('li', 'empty', 'まだ会話はありません'));
@@ -1046,7 +1126,7 @@ function renderChat() {
     li.appendChild(body);
     ol.appendChild(li);
   });
-  if (atBottom || !renderChat.done) { ol.scrollTop = ol.scrollHeight; renderChat.done = true; }
+  if (atBottom || !renderChat.done) { ol.scrollTo({ top: ol.scrollHeight, behavior: 'instant' }); renderChat.stick = true; renderChat.done = true; }
 }
 function addLocalChat(who, text, to, live) {
   const last = localChat.slice(-6);
@@ -1954,6 +2034,8 @@ function actorDrawable(a, now) {
     if (moving && !reduceMotion) dy -= Math.abs(Math.sin(a.walkPhase)) * 3;
     const ht = (now - a.hopStart) / 1000;
     if (ht >= 0 && ht < 1.35 && !reduceMotion) dy -= Math.abs(Math.sin(ht / 0.45 * Math.PI)) * 12;
+    const wt = (now - (a.wiggleStart || -1e9)) / 1000; // 席で小さく体を動かす（1回だけ）
+    if (wt >= 0 && wt < 0.5 && !reduceMotion) dy -= Math.sin(wt / 0.5 * Math.PI) * 4;
     if (!moving && a.pose !== 'nap' && !reduceMotion) {
       const ph = a.c.desk[0] * 1.7 + a.c.desk[1];
       dy -= Math.round((Math.sin(now / 560 + ph) + 1) * 0.6);          // ゆっくりした呼吸（約3.5秒）
@@ -2027,6 +2109,7 @@ function drawCarry(kind, x, y) {
   if (kind === 'paper') { r('#5b4126', -8, -6, 16, 12); r('#f7f3ea', -7, -5, 14, 10); r('#24304f', -5, -3, 7, 2); r('#9aa3b5', -5, 0, 10, 1); r('#9aa3b5', -5, 2, 8, 1); }
   else if (kind === 'letter') { r('#5b4126', -8, -5, 16, 11); r('#fffaf0', -7, -4, 14, 9); r('#e0b89a', -7, -4, 7, 1); r('#e0b89a', 0, -4, 7, 1); r('#e0b89a', -5, -3, 2, 1); r('#e0b89a', 3, -3, 2, 1); r('#e85a5a', -1, -1, 3, 3); }
   else if (kind === 'doc') { r('#5b4126', -7, -8, 14, 16); r('#ffffff', -6, -7, 12, 14); r('#6a6ee8', -6, -7, 12, 3); r('#9aa3b5', -4, -2, 8, 1); r('#9aa3b5', -4, 1, 8, 1); r('#9aa3b5', -4, 4, 5, 1); }
+  else if (kind === 'cup') { r('#5b4126', -5, -5, 11, 11); r('#ffffff', -4, -4, 8, 9); r('#7a4a2a', -4, -4, 8, 2); r('#5b4126', 4, -2, 3, 1); r('#5b4126', 6, -2, 1, 4); r('#5b4126', 4, 1, 3, 1); }
   else if (kind === 'cake') { r('#5b4126', -10, -4, 20, 11); r('#ffffff', -9, -3, 18, 9); r('#f39ab0', -9, -5, 18, 3); r('#e33', -1, -9, 3, 3); r('#fff3c4', 0, -13, 1, 4); }
   ctx.restore();
 }
@@ -2219,7 +2302,7 @@ function frame(now) {
     effects.signs = effects.signs.filter(s => now - s.t0 < s.ms);
     effects.confetti.length = 0;
     idleChatter(now, t);
-    maybeErrand(now, t);
+    maybeErrand(now, t); fidget(now);
     requestAnimationFrame(frame);
     return;
   }
@@ -2243,7 +2326,7 @@ function frame(now) {
   drawSigns(now);
   drawConfetti(dt);
   idleChatter(now, t);
-  maybeErrand(now, t);
+  maybeErrand(now, t); fidget(now);
   requestAnimationFrame(frame);
 }
 

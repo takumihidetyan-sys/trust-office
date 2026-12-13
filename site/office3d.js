@@ -384,6 +384,7 @@ export function mount(kit, host) {
     carry.letter = new THREE.Group(); carry.letter.add(sheet(8 * S, 5.5 * S, '#fffaf0')); { const se = sheet(1.6 * S, 1.6 * S, '#e85a5a'); se.position.z = 0.3 * S; carry.letter.add(se); }
     carry.doc = new THREE.Group(); carry.doc.add(sheet(6.5 * S, 8 * S, '#ffffff')); { const hd = sheet(6.5 * S, 1.6 * S, '#6a6ee8'); hd.position.set(0, 3.2 * S, 0.3 * S); carry.doc.add(hd); }
     carry.cake = new THREE.Group(); { const b = new THREE.Mesh(new THREE.BoxGeometry(7 * S, 4 * S, 6 * S), mat('#ffffff')); const t = new THREE.Mesh(new THREE.BoxGeometry(7 * S, 1.2 * S, 6 * S), mat('#f39ab0')); t.position.y = 2.6 * S; const ch = new THREE.Mesh(new THREE.SphereGeometry(1.1 * S, 8, 6), mat('#e33')); ch.position.y = 4 * S; carry.cake.add(b, t, ch); }
+    carry.cup = new THREE.Group(); { const b = new THREE.Mesh(new THREE.CylinderGeometry(2.2 * S, 1.9 * S, 4.4 * S, 12), mat('#ffffff')); const t = new THREE.Mesh(new THREE.CylinderGeometry(2.0 * S, 2.0 * S, 0.3 * S, 12), mat('#7a4a2a')); t.position.y = 2.1 * S; carry.cup.add(b, t); }
     Object.values(carry).forEach(o => { o.visible = false; hand.add(o); });
     // 影（足もとの丸）
     const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: '#3c2814', transparent: true, opacity: 0.16, depthWrite: false }));
@@ -473,6 +474,8 @@ export function mount(kit, host) {
       m.root.rotation.set(0, 0, 0); m.root.position.set(0, 0, 0);
       const ht = (now - a.hopStart) / 1000;
       const hop = ht >= 0 && ht < 1.35 && !W.reduceMotion ? Math.abs(Math.sin(ht / 0.45 * Math.PI)) * 0.42 : 0;
+      const wt = (now - (a.wiggleStart || -1e9)) / 1000; // 席で小さく体を動かす
+      const wig = wt >= 0 && wt < 0.5 && !W.reduceMotion ? Math.sin(wt / 0.5 * Math.PI) * 0.14 : 0;
       const swing = moving && !W.reduceMotion ? Math.sin(a.walkPhase) * 0.6 : 0;
       let legX = swing, armX = 0, armZ = 0.08, bob = 0;
       if (nap) {
@@ -487,7 +490,7 @@ export function mount(kit, host) {
         else if (!W.reduceMotion) bob = (Math.sin(now / 560 + A.ph) + 1) * 0.008;
         if (seated && !W.reduceMotion && Math.sin(now / 2300 + A.ph) > 0.25) armX += Math.sin(now / 75 + A.ph) * 0.08; // ときどきタイピング
       }
-      holder.position.set(x, y + hop, z);
+      holder.position.set(x, y + hop + wig, z);
       m.bodyG.position.y = bob;
       if (m.legL) m.legL.rotation.x = seated ? legX : legX;
       if (m.legR) m.legR.rotation.x = seated ? legX : -legX;

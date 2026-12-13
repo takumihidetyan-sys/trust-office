@@ -29,9 +29,24 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .meta{font-size:12px;color:#d6def0;white-space:nowrap}
 .sep{margin:0 2px}
 
-/* 本体レイアウト：オフィス約7割・右パネル約3割 */
-.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,3fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto;align-items:start}
-.office{min-width:0}
+/* 本体レイアウト（2026-12-14 から）
+   広い画面：左＝タスク・ルーティン｜真ん中＝オフィス、その下にカレンダー・連携のしくみ｜右＝日報・AIチャット
+   中くらい：左＝オフィス｜右＝日報・AIチャット・タスク・ルーティン・カレンダー・連携のしくみ
+   スマホ：オフィス→AIチャット→タスク→ルーティン→カレンダー→連携のしくみ */
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(280px,3fr);grid-template-areas:"office right" "office left" "office bottom";grid-template-rows:auto auto 1fr;gap:14px;padding:14px;max-width:1500px;margin:0 auto;align-items:start}
+.office{min-width:0;grid-area:office}
+.panel-left{grid-area:left}
+.panel-right{grid-area:right}
+.panel-bottom{grid-area:bottom}
+@media (min-width:1280px){
+  .layout{grid-template-columns:minmax(240px,280px) minmax(0,1fr) minmax(260px,310px);grid-template-areas:"left office right" "left bottom right";grid-template-rows:auto 1fr;max-width:1720px}
+  .layout > .panel-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+  /* 左右の列は画面の高さで止め、中だけスクロール */
+  .panel-left,.panel-right{position:sticky;top:76px;max-height:calc(100vh - 90px);overflow-y:auto;scrollbar-width:thin}
+  .panel-right{height:calc(100vh - 90px)}
+  .panel-right .chat-card{flex:1;min-height:0;display:flex;flex-direction:column}
+  .panel-right .chat{flex:1;max-height:none;min-height:0}
+}
 .stage-scroll{border-radius:var(--radius);border:2px solid var(--line);background:#efe4cf;overflow:hidden}
 .stage{position:relative;width:100%}
 #scene{display:block;width:100%;height:auto;image-rendering:pixelated;transition:opacity .35s ease}
@@ -146,8 +161,8 @@ button.task-title:hover{background:#f4f1ea}
 
 /* スマホ */
 @media (max-width: 900px){
-  .layout{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
-  .chat{max-height:none;min-height:0}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"office" "right" "left" "bottom";grid-template-rows:none;padding:10px;gap:10px}
+  .chat{max-height:60vh;min-height:0} /* スマホではオフィスのすぐ下に来るので、高さを決めて中だけスクロール */
   .top h1{font-size:18px}
   .clock{font-size:20px}
 }
@@ -323,7 +338,7 @@ button.task-title:hover{background:rgba(255,255,255,.06)}
 .cal-what{min-width:0;overflow-wrap:anywhere}
 @media (max-width:700px){.cal-d{min-height:46px}}
 /* 広い画面では、右パネルを下へ読んでいる間もオフィスが見えるようにする */
-@media (min-width:901px){.office{position:sticky;top:76px}}
+@media (min-width:901px) and (max-width:1279px){.office{position:sticky;top:76px}}
 
 /* 朝刊：欄ごとに段組み（2026-12-13 増設） */
 .paper{padding:8px 12px}
@@ -618,4 +633,12 @@ html.is-day .speedsw button[aria-pressed="true"]{color:#2a1700}
   .speed-lb{display:none}
   .speedsw button{min-width:34px;padding:4px 6px;font-size:12px}
   .otools .viewswitch button{min-width:38px;padding:4px 8px}
+}
+
+/* 細い左右の列（広い画面の3列のとき）：見出しは1行で、札は下へ回す。ルーティンの行は時刻と作業の2列にし、札は作業の下へ */
+@media (min-width:1280px){
+  .panel-left .card h2,.panel-right .card h2{flex-wrap:wrap;row-gap:2px;white-space:nowrap}
+  .panel-left .card h2 small,.panel-right .card h2 small{white-space:normal}
+  .panel-left .rt{grid-template-columns:4.8em 1fr}
+  .panel-left .rt > :nth-child(n+3){grid-column:2;justify-self:start}
 }
