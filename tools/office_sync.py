@@ -153,25 +153,39 @@ def read_newspaper(warn):
     meta, body = frontmatter(text)
     # 「## 欄の名前」「【欄の名前】」「■欄の名前」で欄を分けられる（なければ「トップ」の1欄）。欄は6つ・1欄6本まで
     # Muse（るる）の朝のニュースを、そのまま貼っても読めるようにする（番号・・・URL・太字はここで外す）
-    heads, sections, cur = [], [], None
+    # 見出しのあとに一言解説を付けられる：「- 見出し | 解説」、または次の行を下げて「  - 解説」「→ 解説」
+    heads, sections, cur, last = [], [], None, None
     body = re.sub(r'<!--.*?-->', '', body or '', flags=re.S)
     for raw in body.splitlines():
         line = raw.strip()
         if not line or line.startswith('# ') or line == '#' or re.fullmatch(r'[-=_*]{3,}', line):
             continue
+        indented = len(raw) - len(raw.lstrip(' \t　')) >= 2
+        if last is not None and (re.match(r'^(?:→|⇒|└|＞|>)\s*', line) or (indented and BULLET.match(line))):
+            note = clean(news_line(re.sub(r'^(?:→|⇒|└|＞|>)\s*', '', BULLET.sub('', line, count=1))), 80)
+            if note and not last[0]['notes'][last[1]]:
+                last[0]['notes'][last[1]] = note
+            continue
         hm_ = HEAD.match(line)
         if hm_ and not BULLET.match(line):
             name = clean(news_line(next(g for g in hm_.groups() if g)), 12)
             cur = None
+            last = None
             if name and len(sections) < 6:
-                cur = next((x for x in sections if x['name'] == name), None) or {'name': name, 'items': []}
+                cur = next((x for x in sections if x['name'] == name), None) or {'name': name, 'items': [], 'notes': []}
                 if cur not in sections:
                     sections.append(cur)
             continue
         if not BULLET.match(line):
             continue
-        h = news_line(BULLET.sub('', line, count=1))
+        body_ = BULLET.sub('', line, count=1)
+        note = ''
+        mm = re.match(r'^(.+?)\s*[|｜]\s*(.+)$', body_) or re.match(r'^(.+?)\s+[—–]\s+(.+)$', body_)
+        if mm:
+            body_, note = mm.group(1), mm.group(2)
+        h = news_line(body_)
         h = clean(h, 50)
+        note = clean(news_line(note), 80) or '' if note else ''
         if h is None:
             warn(f'朝刊：連絡先らしきものがあるので出さない行 → {line[:30]}')
             continue
@@ -181,13 +195,17 @@ def read_newspaper(warn):
             if sections and sections[0]['name'] == 'トップ':
                 cur = sections[0]
             elif len(sections) < 6:
-                cur = {'name': 'トップ', 'items': []}
+                cur = {'name': 'トップ', 'items': [], 'notes': []}
                 sections.insert(0, cur)
             else:
                 continue
         if len(cur['items']) < 6:
             cur['items'].append(h)
+            cur['notes'].append(note)
             heads.append(h)
+            last = (cur, len(cur['items']) - 1)
+        else:
+            last = None
     sections = [x for x in sections if x['items']]
     date = meta.get('日付', '').strip()
     if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):

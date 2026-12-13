@@ -151,7 +151,9 @@
     if (!box) { box = el('div', 'tforms'); box.id = 'taskForms'; ul.parentNode.insertBefore(box, ul); }
     const head = $('taskTools'), note = $('taskNote');
     const open = tasks ? tasks.filter(t => !t.done) : [];
-    if (note) note.textContent = (tasks ? `残り${open.length}件・` : '') + (inn ? 'ログイン中' : '表示のみ');
+    // 数え方：タスク欄で足したものの残り＋MOCの未着手の依頼書（自動で数える）
+    const mocN = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title)).reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
+    if (note) note.textContent = (tasks ? `残り${open.length}件` : '') + (mocN ? `＋未着手の依頼書${mocN}件` : '') + (tasks || mocN ? '・' : '') + (inn ? 'ログイン中' : '表示のみ');
     if (head) {
       head.textContent = '';
       const b = el('button', 'tbtn', inn ? 'ログアウト' : formOpen ? '閉じる' : 'ログイン'); b.type = 'button';
@@ -181,7 +183,9 @@
       }
     }
     // るるが自動で数える行（未着手の依頼書 N件 など）は、読むだけで下に出す
-    (K.getState().tasks || []).filter(t => /依頼書/.test(t.title)).forEach(tk => {
+    const autoRows = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
+    if (autoRows.length) ul.appendChild(el('li', 'task-legend', '「残り」はこの欄で足したタスクの数。下の依頼書は、MOCフォルダの未着手の指示書を自動で数えたもの'));
+    autoRows.forEach(tk => {
       const li = el('li', 'task auto');
       li.appendChild(el('span', 'check auto', '・'));
       li.appendChild(el('span', 'task-title', tk.title));

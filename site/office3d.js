@@ -392,13 +392,13 @@ export function mount(kit, host) {
   let lastKey = '';
   function updateWorld(t, now) {
     const st = W.getState();
-    const key = [t.h, t.mi, W.isNight(t), W.isDusk(t), W.weatherKey(), st.trophies, (st.newspaper || {}).date].join('|');
+    const key = [t.h, t.mi, W.isNight(t), W.isDusk(t), W.lightMode(), W.weatherKey(), st.trophies, (st.newspaper || {}).date].join('|');
     if (key !== lastKey) {
       lastKey = key;
       if (!viewT || Math.floor(t.min / 5) !== Math.floor(viewT.min / 5) || t.ymd !== viewT.ymd || key.split('|').slice(2, 5).join() !== (viewT.k || '')) {
         viewT = Object.assign({}, t, { k: key.split('|').slice(2, 5).join() }); viewTexs.forEach(x => x.redraw());
       }
-      const night = W.isNight(t), dusk = W.isDusk(t) || t.min >= 18.5 * 60;
+      const night = W.isNight(t), dusk = W.isDusk(t) || (W.isDark(t) && !night);
       hemi.intensity = night ? 0.75 : dusk ? 1.6 : 2.2;
       sun.intensity = night ? 0.18 : dusk ? 1.2 : 2.2;
       sun.color.set(dusk && !night ? '#ffd2a0' : '#fff6e8');
@@ -505,7 +505,16 @@ export function mount(kit, host) {
       if (!vis || !p.ok) { A.tag.style.display = 'none'; A.bubble.classList.remove('show'); continue; }
       A.tag.style.display = '';
       const work = a.c.id === 'rascalulu' && W.museWork ? W.museWork() : '';
-      const nm = work ? `${a.c.name}｜${work}` : a.c.name; if (A.tag.textContent !== nm) A.tag.textContent = nm;
+      const st = W.presenceOf ? W.presenceOf(a) : { k: 'in', label: a.c.role };
+      const sub = work || (st.k === 'in' ? (a.c.role || '在席') : st.label);
+      const key = `${a.c.name}|${sub}|${st.k}`;
+      if (A.tagKey !== key) { // 名前（点つき）と、その下の役割・状態
+        A.tagKey = key; A.tag.textContent = '';
+        const n = document.createElement('span'); n.className = 'o3-name'; n.textContent = a.c.name;
+        const d = document.createElement('i'); d.className = 'o3-dot ' + st.k; n.prepend(d);
+        const r = document.createElement('span'); r.className = 'o3-role ' + st.k; r.textContent = sub;
+        A.tag.append(n, r);
+      }
       A.tag.classList.toggle('work', !!work);
       A.tag.title = `${a.c.name}｜${a.c.role}`;
       A.tag.style.opacity = W.isSeated(a) ? '1' : '0.85';

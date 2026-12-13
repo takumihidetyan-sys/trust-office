@@ -343,3 +343,91 @@ button.task-title:hover{background:rgba(255,255,255,.06)}
 .paper{cursor:default}
 .paper-list[data-n="1"]{grid-template-columns:1fr}.paper-list[data-n="1"] .paper-items{columns:2 260px;column-gap:28px}
 .o3-tag.work{background:rgba(240,160,64,.95);color:#2a1700;border-color:rgba(255,230,190,.95)}
+
+/* v7：3Dの名札（点つきの名前＋役割・状態） */
+.o3-tag{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 9px 3px;border-radius:12px}
+.o3-tag.work{background:rgba(9,16,31,.92);color:#fff;border-color:rgba(44,201,181,.7)}
+.o3-name{display:inline-flex;align-items:center;gap:5px}
+.o3-dot{width:8px;height:8px;border-radius:50%;background:#3ddc97;display:inline-block}
+.o3-dot.away{background:#f0a040}.o3-dot.rest{background:#9ab4ff}.o3-dot.off{background:#7b879c}
+.o3-role{font-size:11px;font-weight:700;color:#a9e6dc;line-height:1.3}
+.o3-role.away{color:#ffd39a}.o3-role.off,.o3-role.rest{color:#c3cbe0}
+.o3-tag.work .o3-role{color:#ffd39a}
+
+/* v7：ルーティン（次の作業・毎時・凡例・今日の分を最初に開く） */
+.rt-summary{list-style:none;display:grid;gap:4px;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.rt-next{font-size:14px;font-weight:800;color:#ffd39a}
+.rt-now{font-size:14px;font-weight:800;color:#8eeee0}
+.rt-hourly{font-size:13px;color:var(--ink-soft)}
+.rt-legend{font-size:12px;color:var(--ink-soft)}
+.rt-sec{list-style:none;margin:0 0 4px}
+.rt-sec details{border-top:1px solid rgba(255,255,255,.08)}
+.rt-head{display:flex;align-items:center;gap:8px;cursor:pointer;padding:8px 2px;font-size:15px;font-weight:800;color:#eafaf7;list-style:none}
+.rt-head::-webkit-details-marker{display:none}
+.rt-head::before{content:"▸";color:var(--teal);transition:transform .2s}
+details[open] > .rt-head::before{transform:rotate(90deg)}
+.rt-head small{font-size:12px;color:var(--ink-soft);font-weight:700;background:rgba(255,255,255,.07);border-radius:999px;padding:0 8px}
+.rt-list{list-style:none;margin:0 0 6px;padding:0}
+.rt.past{opacity:.55}
+.rt-check{color:#3ddc97;font-weight:800}
+.rt.today{box-shadow:inset 3px 0 0 var(--teal);background:rgba(44,201,181,.08)}
+.rt.now{background:rgba(44,201,181,.16);box-shadow:inset 3px 0 0 var(--teal)}
+.badge.now{background:var(--teal);color:#062320}
+.badge.today{background:rgba(44,201,181,.25);color:#8eeee0}
+.task-legend{list-style:none;font-size:12px;color:var(--ink-soft);padding:8px 2px 2px;border-top:1px dashed rgba(255,255,255,.12);margin-top:4px;line-height:1.6}
+
+/* ================= v7：朝刊の窓（モーダル） ================= */
+.paper-count{flex:none;font-size:12px;color:var(--ink-soft);font-weight:700}
+.paper-go{flex:none;font-size:12px;font-weight:800;color:#062320;background:var(--teal);border-radius:999px;padding:1px 10px}
+.paper-head:hover .paper-go{background:#8eeee0}
+.np-modal{border:0;padding:0;margin:auto;width:min(920px,94vw);max-height:90vh;border-radius:6px;background:#f6f1e4;color:#1c1a16;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.np-modal::backdrop{background:rgba(5,10,22,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.np-modal[open]{animation:npIn .25s ease}
+@keyframes npIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.np{display:flex;flex-direction:column;max-height:90vh;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif}
+.np-mast{position:relative;text-align:center;padding:18px 56px 10px;border-bottom:3px double #1c1a16;margin:0 22px}
+.np-kicker{font-size:12px;letter-spacing:.3em;color:#6b6252}
+.np-title{margin:2px 0 4px;font-size:40px;line-height:1.15;letter-spacing:.25em;font-weight:900}
+.np-meta{font-size:13px;color:#4a4436;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;border-top:1px solid #1c1a16;padding-top:4px}
+.np-close{position:absolute;right:-8px;top:10px;width:44px;height:44px;border-radius:50%;border:1.5px solid #1c1a16;background:#fff;color:#1c1a16;font-size:24px;line-height:1;cursor:pointer;font-family:-apple-system,sans-serif}
+.np-close:hover{background:#1c1a16;color:#fff}
+.np-close:focus-visible{outline:3px solid #2cc9b5;outline-offset:2px}
+.np-body{overflow-y:auto;padding:14px 22px 6px;columns:3 240px;column-gap:26px;column-rule:1px solid #cfc6b2}
+.np-sec{break-inside:avoid-column;margin:0 0 14px}
+.np-sec.lead{column-span:all;border-bottom:1px solid #1c1a16;padding-bottom:10px;margin-bottom:12px}
+.np-sec-name{margin:0 0 6px;font-size:13px;font-weight:900;letter-spacing:.2em;background:#1c1a16;color:#f6f1e4;display:inline-block;padding:1px 10px}
+.np-art{break-inside:avoid;padding:6px 0 8px;border-bottom:1px dotted #b8ae98}
+.np-art:last-child{border-bottom:0}
+.np-head{margin:0;font-size:17px;line-height:1.5;font-weight:800}
+.np-art.np-first .np-head{font-size:26px;line-height:1.35}
+.np-note{margin:3px 0 0;font-size:14px;line-height:1.75;color:#3d382d;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+.np-sec.lead .np-art{display:inline-block;width:100%}
+.np-empty{font-size:16px;color:#4a4436}
+.np-foot{font-size:12px;color:#6b6252;text-align:center;border-top:1px solid #cfc6b2;margin:0 22px;padding:8px 0 12px;font-family:-apple-system,sans-serif}
+@media (max-width:640px){.np-title{font-size:30px}.np-mast{padding:14px 48px 8px;margin:0 14px}.np-body{padding:10px 14px 4px}.np-art.np-first .np-head{font-size:21px}.np-close{right:-6px;top:6px}}
+@media (prefers-reduced-motion:reduce){.np-modal[open]{animation:none}}
+
+/* ================= v7：朝モード／夜モード ================= */
+.mode-btn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.18);border-radius:999px;padding:3px 12px;min-height:34px;cursor:pointer}
+.mode-btn:hover{background:rgba(44,201,181,.14);border-color:rgba(44,201,181,.5)}
+.mode-btn.manual{border-color:var(--accent);color:#ffd39a}
+.mode-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mode-btn + .gear{margin-left:0}
+@media (max-width:700px){.mode-label{display:none}.mode-btn{padding:3px 9px}}
+html.is-day{--bg:#17355f;--card:rgba(30,56,96,.70);--line:rgba(160,220,240,.22);--ink-soft:#bccbe3}
+html.is-day body{background:radial-gradient(1100px 520px at 15% -10%,rgba(255,196,120,.22),transparent 60%),radial-gradient(900px 500px at 100% 0,rgba(120,190,255,.28),transparent 60%),linear-gradient(180deg,#1f4a80 0,#17355f 420px,#132a4c 100%);background-attachment:fixed}
+html.is-day .top{background:rgba(22,48,86,.82)}
+html.is-day .stage-scroll,html.is-day .stage3d{background:#1a3358}
+html{transition:background-color .6s}
+
+.rt-legend{display:flex;flex-direction:column;gap:0}
+#taskNote{white-space:normal}
+.card h2:has(#taskNote){flex-wrap:wrap;row-gap:4px}
+.card h2:has(#taskNote){word-break:keep-all;overflow-wrap:normal}
+.card h2 .tbtn{white-space:nowrap}
+#taskNote{flex:0 1 auto}
+.np-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 0}
+.np-meta span{white-space:nowrap;padding:0 10px}
+.np-meta span + span{border-left:1px solid #8a8170}
+.np-foot{word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:640px){.np-meta{flex-direction:column;align-items:center}.np-meta span + span{border-left:0}}

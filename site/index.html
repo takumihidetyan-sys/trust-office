@@ -19,6 +19,7 @@
     <h1>みんなのオフィス</h1>
     <p class="greet" id="greet">ようこそ</p>
   </div>
+  <button class="mode-btn" id="modeBtn" type="button"><span class="mode-ic" aria-hidden="true">☀️</span><span class="mode-label">自動</span></button>
   <a class="gear" href="settings.html" aria-label="設定" title="設定">⚙<span>設定</span></a>
   <div class="now">
     <div class="clock" id="clock">--:--</div>
@@ -29,8 +30,7 @@
 <main class="layout">
   <section class="office" aria-label="オフィスの様子">
     <section class="paper" id="paper" aria-label="朝刊">
-      <button class="paper-head" id="paperToggle" type="button" aria-expanded="false" aria-controls="paperList"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-toggle" aria-hidden="true">▾</span></button>
-      <div class="paper-list" id="paperList"></div>
+      <button class="paper-head" id="paperOpen" type="button" aria-haspopup="dialog" aria-controls="paperModal"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-count" id="paperCount"></span><span class="paper-go">開いて読む</span></button>
     </section>
     <div class="view-wrap">
       <div class="viewswitch" role="group" aria-label="表示の切り替え">
@@ -66,7 +66,7 @@
       <div class="cal-detail" id="calDay"></div>
     </section>
     <section class="card">
-      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>ルーティン <small>るるの定期作業</small></h2>
+      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>ルーティン <small id="rtNote">定期作業</small></h2>
       <ul class="routines" id="routines"></ul>
     </section>
     <section class="card chat-card">
@@ -75,6 +75,19 @@
     </section>
   </aside>
 </main>
+
+<dialog class="np-modal" id="paperModal" aria-labelledby="npTitle">
+  <article class="np">
+    <header class="np-mast">
+      <div class="np-kicker">みんなのオフィス</div>
+      <h2 class="np-title" id="npTitle">朝刊</h2>
+      <div class="np-meta" id="npMeta"></div>
+      <button class="np-close" id="npClose" type="button" aria-label="朝刊を閉じる">×</button>
+    </header>
+    <div class="np-body" id="npBody"></div>
+    <footer class="np-foot" id="npFoot"></footer>
+  </article>
+</dialog>
 
 <script src="config.js"></script>
 <script src="sb.js"></script>

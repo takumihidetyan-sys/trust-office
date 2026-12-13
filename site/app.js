@@ -100,33 +100,33 @@ const DEFAULT_LINES = {
 // キャラごとの言い回し（個性が出るように）。state.json の lines と合わせて、ランダムに選ぶ
 const CHAR_LINES = {
   rascalulu: {
-    morning: ['朝刊、今日も未来が来てるよ', '刷りたての未来、貼っといたよ', 'ニュースはあったかいうちにどうぞ', '世界はひと晩でまた進んだみたい'],
-    idle: ['お知らせ係、いつでも出動できるよ', '連絡、ぜんぶ拾っておいたよ', 'しっぽで風向きを読んでます'],
-    night: ['おやすみ前に、明日の朝刊が楽しみ', 'ソファが呼んでる…'],
+    morning: ['朝刊、今日も未来が来てるよ', '刷りたての未来、持ってきたよ', 'ニュースはあったかいうちにどうぞ', '世界はひと晩でまた進んだみたい', '今日のAIニュース、届いたよ', '一面から読むのがおすすめ', 'きのうの続きが、もう載ってる'],
+    idle: ['お知らせ係、いつでも出動できるよ', '連絡、ぜんぶ拾っておいたよ', 'しっぽで風向きを読んでます', '次の作業の時刻、ちゃんと覚えてる', '受付、異常なし', 'みんなの予定、見張っておくね', '届いたものは、すぐ仕分けるよ', 'ルーティン表、きょうも順調'],
+    night: ['おやすみ前に、明日の朝刊が楽しみ', 'ソファが呼んでる…', '戸締まり確認、よし', '明日の段取り、メモしておいた'],
   },
   minitaku: {
-    post: ['よし、投稿ボタンは任せて', 'この1枚で決めにいく', 'タイミングは今。押した！', '届け、タイムラインの向こうへ'],
-    idle: ['次の投稿、もう頭の中にある', '写真、あと1枚だけ選ばせて', '反応、こっそり見に行こう'],
-    lunch: ['いただきます。ネタはごはんの後で', 'お昼は迷わない。いつものやつ'],
+    post: ['よし、投稿ボタンは任せて', 'この1枚で決めにいく', 'タイミングは今。押した！', '届け、タイムラインの向こうへ', '文字の大きさ、最後に直した', '表紙で止まってもらえたら勝ち'],
+    idle: ['次の投稿、もう頭の中にある', '写真、あと1枚だけ選ばせて', '反応、こっそり見に行こう', '見出し、3案出してみた', 'この話題、{chappy}に相談しようかな', '数字は{gemini}に確かめてもらおう', '朝刊からネタ、拾っておいた', '保存されやすい形にしてみる'],
+    lunch: ['いただきます。ネタはごはんの後で', 'お昼は迷わない。いつものやつ', '食べながら考えるのは禁止'],
   },
   chibishiba: {
-    meeting: ['会議は短く、手は早く', 'よし、今日の作戦を決めよう', '結論から聞こう'],
-    idle: ['いい仕事だ。次も頼む', 'その調子。数字はあとからついてくる', 'よし、任せた'],
-    lunch: ['腹が減っては判断ができぬ', '昼はしっかり食べる。代表命令だ'],
+    meeting: ['会議は短く、手は早く', 'よし、今日の作戦を決めよう', '結論から聞こう', '今日いちばん大事なのはどれだ', '担当と締め切りを決めて終わろう'],
+    idle: ['いい仕事だ。次も頼む', 'その調子。数字はあとからついてくる', 'よし、任せた', '迷ったら小さく出してみよう', 'チームの連携、いい感じだ', '困ったら早めに言ってくれ', '今日の山場は午後だな'],
+    lunch: ['腹が減っては判断ができぬ', '昼はしっかり食べる。代表命令だ', '休むのも仕事のうちだ'],
   },
   claude: {
-    idle: ['依頼書、受け取った。静かに燃えてる', 'コードは書いた。あとはテストが語る', 'バグは見つけた順に退治する', '設計図、頭の中でもう3回組んだ'],
-    night: ['夜のコードは、よく冴える', 'あと1行だけ…本当に1行だけ', '静かな夜は、はかどる'],
+    idle: ['依頼書、受け取った。静かに燃えてる', 'コードは書いた。あとはテストが語る', 'バグは見つけた順に退治する', '設計図、頭の中でもう3回組んだ', '画面で確かめてから出すね', '小さく直して、すぐ確かめる', '手順書どおりに、一歩ずつ', '分からない所は「未確認」と書く'],
+    night: ['夜のコードは、よく冴える', 'あと1行だけ…本当に1行だけ', '静かな夜は、はかどる', '明日の朝までに仕上げておく'],
   },
   obsidian: {
-    idle: ['完了書、棚の特等席にしまった', '記録は未来の自分への手紙', '索引までつけておいたよ', '資料室は今日も整列中'],
+    idle: ['完了書、棚の特等席にしまった', '記録は未来の自分への手紙', '索引までつけておいたよ', '資料室は今日も整列中', 'リンク、ちゃんとつないだよ', '古いメモも、探せばすぐ出る', 'レポートは完了書の隣に置いた'],
   },
   chappy: {
-    snack: ['あまいものタイム、開店です', '糖分は思考の味方。どうぞ', '反対意見はおやつのあとで'],
-    idle: ['反対意見も用意してあるよ', '別の角度から見てみよう', '迷ったら、まず小さく試そう', '答えはひとつじゃないからね'],
+    snack: ['あまいものタイム、開店です', '糖分は思考の味方。どうぞ', '反対意見はおやつのあとで', '休憩も作戦のうち'],
+    idle: ['反対意見も用意してあるよ', '別の角度から見てみよう', '迷ったら、まず小さく試そう', '答えはひとつじゃないからね', '読む人の気持ちで見直そう', 'その案、3行で言える？', '弱点から先に考えよう'],
   },
   gemini: {
-    idle: ['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '虫眼鏡、今日も絶好調'],
+    idle: ['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '虫眼鏡、今日も絶好調', '出どころが2つ以上あると安心', '数字は日付といっしょに確かめる', '資料室に新しい棚ができてた'],
   },
 };
 // 同じ出来事にはいつも同じ文を選ぶ（チャット欄を描き直しても文が変わらないように）
@@ -189,7 +189,7 @@ function museWorkNow(t) {
 function museTarget(c, w, m) {
   const sit = { key: 'muse-desk', pos: seatOf(c), visible: true, pose: 'sit' };
   switch (w.kind.place) {
-    case 'news': return m - w.start < 1 ? { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' } : { key: 'news-board', pos: BOARD_SPOT, visible: true, pose: 'stand' };
+    case 'news': return m - w.start < 1 ? { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' } : { key: 'news-hand', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
     case 'door': return { key: 'muse-door', pos: DOOR_IN, visible: true, pose: 'stand' };
     case 'archive': return { key: 'muse-archive', pos: exitOf(BY.obsidian), visible: true, pose: 'stand' };
     case 'minitaku': return m - w.start < 2 ? sit : { key: 'muse-post', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
@@ -224,8 +224,9 @@ function desired(c, t) {
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
   if (c.id === 'rascalulu') {
     if (m >= hm(8, 0) && m < hm(8, 1)) return { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' };
-    if (m >= hm(8, 1) && m < hm(8, 3)) return { key: 'news-board', pos: BOARD_SPOT, visible: true, pose: 'stand' };
+    if (m >= hm(8, 1) && m < hm(8, 3)) return { key: 'news-hand', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
   }
+  if (c.id === 'minitaku' && m >= hm(8, 2) && m < hm(8, 4)) return { key: 'news-board', pos: BOARD_SPOT, visible: true, pose: 'stand' };
   // 12:00 昼休み
   if (m >= hm(12, 0) && m < hm(13, 0)) {
     if (c.id === 'rascalulu') return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
@@ -260,10 +261,16 @@ function phaseOf(t) {
   if (m < hm(18, 0)) return 'お仕事中';
   if (m < hm(18, 15)) return '片付け';
   if (m < hm(22, 0)) return '夕方のお仕事';
-  return '夜モード';
+  return '夜の時間';
 }
-const isNight = t => t.min >= hm(22, 0) || t.min < hm(6, 30);
-const isDusk = t => t.min >= hm(17, 0) && t.min < hm(18, 30);
+// 朝モード／夜モード：ふだんは時刻で自動。デモ用に手動でも切り替えられる（見た目だけ。みんなの予定は時刻どおり）
+let lightMode = (() => { try { return localStorage.getItem('office-light') || 'auto'; } catch (e) { return 'auto'; } })();
+const rawNight = t => t.min >= hm(22, 0) || t.min < hm(6, 30);
+const rawDusk = t => t.min >= hm(17, 0) && t.min < hm(18, 30);
+const isNight = t => lightMode === 'night' || (lightMode === 'auto' && rawNight(t));
+const isDusk = t => lightMode === 'auto' && rawDusk(t);
+// 窓の外が暗いか（夕方以降と夜明け前）
+const isDark = t => lightMode === 'night' || (lightMode === 'auto' && (rawNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0)));
 function seasonOf(t) { const m = t.mo; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; }
 function decorOf(t) {
   const { mo, d } = t;
@@ -315,7 +322,7 @@ function say(a, text, ms = 3400) {
   if (!a || !text) return;
   // 近くにいる人の吹き出しは消す（会話の吹き出しが重ならないように）
   actors.forEach(o => { if (o !== a && o.bubble && Math.hypot(o.x - a.x, o.y - a.y) < 2.8) o.bubble = null; });
-  a.bubble = { text: String(text).slice(0, 40), until: performance.now() + ms };
+  a.bubble = { text: dispName(text).slice(0, 40), until: performance.now() + ms };
 }
 function hop(a) { if (a) a.hopStart = performance.now(); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -326,7 +333,13 @@ const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：pa
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
-const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const lastPick = new WeakMap(); // 同じ一覧から続けて同じ文を選ばない
+const pick = arr => {
+  if (arr.length < 2) return arr[0];
+  let i = Math.floor(Math.random() * arr.length);
+  if (i === lastPick.get(arr)) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
+  lastPick.set(arr, i); return arr[i];
+};
 function linesFor(kind, who) {
   const own = (CHAR_LINES[who] || {})[kind] || [];
   const fromState = state.lines && Array.isArray(state.lines[kind]) ? state.lines[kind].filter(s => typeof s === 'string' && s.trim()) : [];
@@ -381,15 +394,41 @@ const ERRANDS = [
   { who: 'chappy', run: async a => {              // 掲示板を見に行く
     await walkTo(a, BOARD_SPOT); say(a, pick(['掲示板チェック', '今日の朝刊、別の読み方もできるね'])); await wait(2600);
   } },
+  // ↓ 相手の机へ行って手渡す・話す（連携しているところを見せる）
+  { who: 'obsidian', run: async a => visit(a, 'claude', 'doc',
+    ['参考資料、持ってきたよ', '前回の記録、ここに置くね'], ['助かる。すぐ読む', 'ありがとう、設計に使う']) },
+  { who: 'gemini', run: async a => visit(a, 'minitaku', 'doc',
+    ['調べた数字、渡しとくね', '比較表、できたよ'], ['心強い！', 'これで判断できる']) },
+  { who: 'claude', run: async a => visit(a, 'obsidian', 'doc',
+    ['{obsidian}、このメモ保管お願い', '作業メモ、棚に入れてもらえる？'], ['了解、索引つけてしまう', '特等席にしまっとく']) },
+  { who: 'chappy', run: async a => visit(a, 'chibishiba', 'doc',
+    ['別の案もまとめました', '反対意見、1枚にしてきた'], ['聞こう。短くな', 'いい視点だ']) },
+  { who: 'minitaku', run: async a => visit(a, 'gemini', null,
+    ['この話題、裏取りできる？', '数字、もう一回確かめたい'], ['任せて。虫眼鏡よし', '30分で返すね']) },
+  { who: 'rascalulu', run: async a => visit(a, 'minitaku', 'letter',
+    ['連絡、まとめて届けに来たよ', 'お知らせ、ここに置くね'], ['ありがとう、見ておく', '了解、すぐ目を通す']) },
+  { who: 'chibishiba', run: async a => visit(a, 'minitaku', null,
+    ['今日の投稿、どうだ？', '次の一手は決まったか？'], ['いい流れです', 'このあと出します']) },
   { who: 'chibishiba', run: async a => {          // みんなの様子を見に
-    await walkTo(a, exitOf(BY.claude)); say(a, pick(['Claude、調子どう？', '進みはどうだ？'])); await wait(1500);
+    await walkTo(a, exitOf(BY.claude)); say(a, pick(['{claude}、調子どう？', '進みはどうだ？'])); await wait(1500);
     if (present('claude')) { say(A.claude, pick(['順調。静かに燃えてる', 'あと少しで山頂です'])); await wait(1800); }
   } },
 ];
-let errandIdx = 0, errandRunning = false, nextErrandAt = performance.now() + 15000;
+// 相手の机へ行き、持ち物を渡して、ひとことずつ話して戻る
+async function visit(a, toId, item, lines, replies) {
+  const b = A[toId];
+  if (!b || !present(toId)) return;
+  if (item) hold(a, item);
+  await walkTo(a, exitOf(b.c));
+  if (item) hold(a, null);
+  say(a, pick(lines)); await wait(1700);
+  if (present(toId) && !b.path.length) { say(b, pick(replies)); hop(b); await wait(1800); }
+}
+let errandIdx = 0, errandRunning = 0, nextErrandAt = performance.now() + 6000;
 function maybeErrand(now, t) {
-  if (errandRunning || playing || queue.length || now < nextErrandAt) return;
-  nextErrandAt = now + 25000 + Math.random() * 15000;
+  // 同時に2人まで。だれかが席を立ち、歩いて、戻る様子がいつも見えるように
+  if (errandRunning >= 2 || playing || queue.length || now < nextErrandAt) return;
+  nextErrandAt = now + 9000 + Math.random() * 6000;
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
     if (!a || a.busy || !isSeated(a) || desired(a.c, t).key !== 'seat') continue;
@@ -399,13 +438,13 @@ function maybeErrand(now, t) {
   }
 }
 async function runErrand(a, e) {
-  errandRunning = true; a.busy = true; a.errand = true;
+  errandRunning++; a.busy = true; a.errand = true;
   const job = (async () => { await e.run(a); await walkTo(a, seatOf(a.c)); hold(a, null); })();
   try { await Promise.race([job, wait(45000)]); } catch (err) { console.warn(err); }
   finally {
     // 途中で出来事に呼ばれた人は、そちらに任せる
     if (a.errand && !a.borrowed) { a.busy = false; a.errand = false; hold(a, null); }
-    errandRunning = false;
+    errandRunning = Math.max(0, errandRunning - 1);
   }
 }
 async function playEvent(e) {
@@ -417,19 +456,33 @@ async function playEvent(e) {
       if (present('rascalulu')) say(A.rascalulu, `${short16(label || '作業')}、${pick(['取りかかるね', '始めるよ'])}`);
       break;
     }
-    case 'newspaper':
-      if (!present('rascalulu')) { flashPaper(true); break; }
-      await borrow(['rascalulu'], async () => {
-        say(A.rascalulu, '朝刊取ってくる！');
+    case 'newspaper': {
+      if (!present('rascalulu')) { flashPaper(); break; }
+      // ラスカるるが玄関で受け取り → ミニたくに渡す → ミニたくが掲示板に貼る（ミニたくがいなければ自分で貼る）
+      const mt = present('minitaku');
+      await borrow(mt ? ['rascalulu', 'minitaku'] : ['rascalulu'], async () => {
+        say(A.rascalulu, pick(['朝刊取ってくる！', '未来を受け取りに行ってくる！']));
         await walkTo(A.rascalulu, DOOR_IN);
         hold(A.rascalulu, 'paper');
-        await walkTo(A.rascalulu, BOARD_SPOT);
-        hold(A.rascalulu, null);
-        flashPaper(true);
-        say(A.rascalulu, pick(linesFor('morning', 'rascalulu')));
+        if (mt) {
+          await walkTo(A.rascalulu, exitOf(BY.minitaku));
+          hold(A.rascalulu, null); hold(A.minitaku, 'paper');
+          say(A.rascalulu, pick(linesFor('morning', 'rascalulu')));
+          await wait(1600);
+          say(A.minitaku, pick(['受け取った。貼ってくる', 'ありがとう、掲示板に貼るね']));
+          await Promise.all([walkTo(A.minitaku, BOARD_SPOT), walkTo(A.rascalulu, seatOf(BY.rascalulu))]);
+          hold(A.minitaku, null);
+          say(A.minitaku, pick(['朝刊、貼ったよ。読んでね', '今日の朝刊、掲示板にあります']));
+        } else {
+          await walkTo(A.rascalulu, BOARD_SPOT);
+          hold(A.rascalulu, null);
+          say(A.rascalulu, pick(linesFor('morning', 'rascalulu')));
+        }
+        flashPaper();
         await wait(2500);
       });
       break;
+    }
     case 'post': {
       const m = A.minitaku;
       if (!present('minitaku')) { flashCard('routines'); break; }
@@ -476,11 +529,24 @@ async function playEvent(e) {
         await wait(1800);
       });
       break;
-    case 'done':
-      actors.forEach(a => { if (present(a.c.id)) hop(a); });
+    case 'done': {
       say(A.claude, label ? `「${short(label, 14)}」完了。次の山はどれ？` : pick(['完了。次の山はどれ？', '終わった。テストも静かだ']));
-      await wait(1200);
-      say(A.rascalulu, pick(['おつかれさま！', 'やったね、お知らせしとく！']));
+      // 関係者（依頼を出した側・受け渡し係・代表）が Claude の机に集まって祝う
+      const ex = exitOf(BY.claude);
+      const spots = { rascalulu: [ex[0] + 0.9, ex[1] + 0.3], minitaku: [ex[0] - 0.8, ex[1] - 0.2], chibishiba: [ex[0] + 0.2, ex[1] - 0.9], obsidian: ex };
+      const crew = Object.keys(spots).filter(id => present(id));
+      if (present('claude') && crew.length) await borrow(crew, async () => {
+        await Promise.all(crew.map(id => walkTo(A[id], spots[id])));
+        burst(70); actors.forEach(a => { if (present(a.c.id)) hop(a); });
+        if (present('chibishiba')) say(A.chibishiba, pick(['いい仕事だ。みんなで祝おう', 'よくやった。拍手！']));
+        await wait(1500);
+        if (present('rascalulu')) say(A.rascalulu, pick(['おつかれさま！', 'やったね、お知らせしとく！']));
+        await wait(1500);
+        if (present('minitaku')) say(A.minitaku, pick(['ありがとう！助かった', 'これで前に進める']));
+        await wait(1500);
+        await Promise.all(crew.filter(id => id !== 'obsidian').map(id => walkTo(A[id], seatOf(BY[id]))));
+      });
+      else { actors.forEach(a => { if (present(a.c.id)) hop(a); }); await wait(1200); }
       if (present('obsidian')) await borrow(['obsidian'], async () => {
         if (present('claude')) { await walkTo(A.obsidian, exitOf(BY.claude)); hold(A.obsidian, 'doc'); await wait(400); }
         await walkTo(A.obsidian, ARCHIVE_SPOT);
@@ -489,6 +555,7 @@ async function playEvent(e) {
         await wait(1800);
       });
       break;
+    }
     case 'consult':
       if (!present('chappy')) break;
       await borrow(['minitaku'], async () => {
@@ -510,10 +577,18 @@ async function playEvent(e) {
         await walkTo(A.gemini, ARCHIVE_SPOT);
         await wait(900);
         hold(A.gemini, 'doc');
-        await walkTo(A.gemini, seatOf(BY.gemini));
-        hold(A.gemini, null);
-        say(A.gemini, pick(['調査完了。星3つ分の発見', '比べてみたら、面白い差が出た']));
-        await wait(1600);
+        say(A.gemini, pick(['資料、そろった', 'これで裏が取れた']));
+        if (present('minitaku')) {
+          await walkTo(A.gemini, exitOf(BY.minitaku));
+          hold(A.gemini, null);
+          say(A.gemini, pick(['調査完了。星3つ分の発見', '比べてみたら、面白い差が出た', 'まとめ、渡すね']));
+          await wait(1700);
+          say(A.minitaku, pick(['ありがとう、これで決められる', '助かる！すぐ使う'])); hop(A.minitaku);
+          await wait(1600);
+        } else {
+          await walkTo(A.gemini, seatOf(BY.gemini)); hold(A.gemini, null);
+          say(A.gemini, pick(['調査完了。星3つ分の発見', '比べてみたら、面白い差が出た'])); await wait(1600);
+        }
       });
       break;
     case 'boost': {
@@ -560,20 +635,30 @@ async function playEvent(e) {
 
 /* イベント → AIチャットの行 */
 const q = s => (s ? `「${s}」` : '');
-function chatFromEvent(e) {
+function chatFromEvent(e, used) {
   if (Array.isArray(e.chat)) return e.chat.map(x => ({ who: x.who, to: x.to, text: x.text }));
   const l = e.label ? String(e.label) : '';
-  const P = arr => pickBy(`${e.id || ''}|${e.at || ''}|${e.type}|${l}`, arr); // 同じ出来事にはいつも同じ文
+  // 同じ出来事にはいつも同じ文。ただし直前までに使った文は避ける（描き直しても同じ順で選ぶので結果は変わらない）
+  const seed = `${e.id || ''}|${e.at || ''}|${e.type}|${l}`;
+  let salt = 0;
+  const P = arr => {
+    const first = pickBy(seed + '#' + (salt++), arr);
+    if (!used) return first;
+    let i = arr.indexOf(first);
+    for (let k = 0; k < arr.length && used.has(arr[i]); k++) i = (i + 1) % arr.length;
+    used.add(arr[i]); if (used.size > 12) used.delete(used.values().next().value);
+    return arr[i];
+  };
   switch (e.type) {
-    case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる'])}` }];
-    case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '刷りたての未来、掲示板に貼っといたよ', '朝刊とどいたよ。あったかいうちにどうぞ']) }];
-    case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる']) }];
-    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}、${P(['お届けです', 'ほやほやで届けたよ', '棚から出して渡したよ'])}` }, { who: 'claude', text: P(['依頼書、受け取った。静かに燃えてる', '受け取った。設計図はもう頭の中', '了解。山の登り方から考える']) }];
+    case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる', '始めます。時刻どおり', '手をつけたよ。少し席を外すね'])}` }];
+    case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '朝刊とどいたよ。{minitaku}が掲示板に貼ってくれた', '朝刊とどいたよ。あったかいうちにどうぞ', '今日のAIニュース、掲示板にあるよ', '一面から読んでね。解説つきだよ']) }];
+    case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
+    case 'moc': return [{ who: 'obsidian', to: 'claude', text: `依頼書${q(l)}、${P(['お届けです', 'ほやほやで届けたよ', '棚から出して渡したよ', '手渡しで届けたよ', '読みやすいように付箋もつけた'])}` }, { who: 'claude', text: P(['依頼書、受け取った。静かに燃えてる', '受け取った。設計図はもう頭の中', '了解。山の登り方から考える', '受け取った。まず全体を読むね', 'ありがとう。順番を決めて取りかかる']) }];
     case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: P(['お手紙が届いたよ（中身はここには出しません）', 'ミニたく宛てにお手紙だよ（中身はないしょ）']) }];
-    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ'])}` }, { who: 'obsidian', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた']) }];
-    case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}、${P(['どう見える？', '相談したい', 'ちょっと意見ちょうだい'])}` }, { who: 'chappy', text: P(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', '迷ったら、まず小さく試そう']) }];
-    case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}、${P(['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た'])}` }];
-    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む']) }];
+    case 'done': return [{ who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ', '完了。画面でも確かめたよ', '終わったよ。レポートも書いた'])}` }, { who: 'obsidian', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた', 'レポートとリンクでつないだよ', '完了書フォルダへ移しておいた']) }];
+    case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}、${P(['どう見える？', '相談したい', 'ちょっと意見ちょうだい', '反対意見を聞かせて', 'この方向で合ってる？'])}` }, { who: 'chappy', text: P(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', '迷ったら、まず小さく試そう', '読む人の立場で見直そう', '弱点を先につぶしておこう']) }];
+    case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}、${P(['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '資料、{minitaku}に渡したよ', '出どころを2つ確かめた'])}` }];
+    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む', 'よし、この調子だ', '何が効いたか、あとで振り返ろう']) }];
     case 'milestone': return [{ who: 'rascalulu', text: `節目だよ！${l ? l + '。' : ''}ケーキを用意したよ` }, { who: 'claude', text: P(['おめでとう。静かに、でも全力で', 'おめでとう。ここまでの記録、Obsidianくんに頼もう']) }];
     default: return e.text ? [{ who: e.who || 'rascalulu', text: e.text }] : (l ? [{ who: e.who || 'rascalulu', text: l }] : []);
   }
@@ -605,7 +690,7 @@ function sanitize(s) {
       date: (o.newspaper && o.newspaper.date) || '',
       headlines: arr(o.newspaper && o.newspaper.headlines).filter(h => typeof h === 'string').slice(0, 36),
       sections: arr(o.newspaper && o.newspaper.sections).filter(x => x && typeof x.name === 'string').slice(0, 6)
-        .map(x => ({ name: x.name.slice(0, 12), items: arr(x.items).filter(h => typeof h === 'string').slice(0, 6) })).filter(x => x.items.length),
+        .map(x => { const items = arr(x.items).filter(h => typeof h === 'string').slice(0, 6); const notes = arr(x.notes); return { name: x.name.slice(0, 12), items, notes: items.map((_, i) => (typeof notes[i] === 'string' ? notes[i].slice(0, 80) : '')) }; }).filter(x => x.items.length),
     },
     events: arr(o.events).filter(e => e && e.id).slice(-200),
     chat: arr(o.chat).filter(m => m && m.text).slice(-100),
@@ -664,7 +749,25 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const clockText = t => `${pad2(t.h)}:${pad2(t.mi)}`;
 function setSync(level, text) { $('syncDot').className = 'dot ' + level; $('sync').textContent = text; }
 
+function applyLight(t) {
+  const dark = isDark(t);
+  document.documentElement.classList.toggle('is-day', !dark);
+  document.documentElement.classList.toggle('is-night', dark);
+  const b = $('modeBtn'); if (!b) return;
+  const label = lightMode === 'auto' ? `自動（${dark ? '夜' : '朝'}）` : lightMode === 'day' ? '朝モード' : '夜モード';
+  b.querySelector('.mode-label').textContent = label;
+  b.querySelector('.mode-ic').textContent = dark ? '🌙' : '☀️';
+  b.setAttribute('aria-label', `表示：${label}。押すと切り替え（自動→朝→夜）`);
+  b.classList.toggle('manual', lightMode !== 'auto');
+}
+function cycleLight() {
+  lightMode = { auto: 'day', day: 'night', night: 'auto' }[lightMode] || 'auto';
+  try { localStorage.setItem('office-light', lightMode); } catch (e) { /* 保存できなくても動く */ }
+  bgKey = ''; applyLight(jst(nowMs()));
+  toast(lightMode === 'auto' ? '時刻に合わせて自動で切り替えます' : lightMode === 'day' ? '朝モードで表示します' : '夜モードで表示します');
+}
 function renderHeader(t) {
+  applyLight(t);
   $('clock').textContent = clockText(t);
   $('date').textContent = `${t.mo}月${t.d}日（${WD[t.wd]}）`;
   const w = WEATHER_JA[weatherKey()];
@@ -675,36 +778,58 @@ function renderHeader(t) {
   $('phase').textContent = phaseOf(t);
 }
 
-let paperOpen = null;
+// 朝刊：上の細い欄には日付と1本目の見出しだけ。押すと新聞らしい窓（モーダル）で全部読める
+function paperSections() {
+  const np = state.newspaper || {}, hs = np.headlines || [];
+  return np.sections && np.sections.length ? np.sections : (hs.length ? [{ name: 'トップ', items: hs, notes: [] }] : []);
+}
 function renderPaper() {
   const t = jst(nowMs());
   const np = state.newspaper || {};
-  const box = $('paperList'); box.textContent = '';
-  const hs = np.headlines || [];
-  // 欄ごとに分けて並べる（欄がない古い形は「トップ」の1欄にする）
-  const secs = np.sections && np.sections.length ? np.sections : (hs.length ? [{ name: 'トップ', items: hs }] : []);
-  secs.forEach((sec, i) => {
-    const col = el('section', 'paper-sec' + (i === 0 ? ' lead' : ''));
-    col.appendChild(el('h3', 'paper-sec-name', sec.name));
-    const ol = el('ol', 'paper-items');
-    sec.items.forEach(h => ol.appendChild(el('li', null, h)));
-    col.appendChild(ol); box.appendChild(col);
-  });
-  if (!secs.length) box.appendChild(el('p', 'paper-empty', '朝刊は毎朝8:00に届きます'));
-  box.dataset.n = String(secs.length);
+  const secs = paperSections();
+  const n = secs.reduce((k, x) => k + x.items.length, 0);
   let label = '';
   if (np.date) { const [, m, d] = np.date.split('-').map(Number); label = np.date === t.ymd ? '今日' : `${m}/${d}`; }
   $('paperDate').textContent = label;
-  $('paperFirst').textContent = hs[0] || '';
-  if (paperOpen === null) setPaper(window.innerWidth > 900);
+  $('paperFirst').textContent = secs.length ? dispName(secs[0].items[0]) : '朝刊は毎朝8:00に届きます';
+  $('paperCount').textContent = n ? `全${n}本` : '';
+  if ($('paperModal').open) fillPaperModal();
 }
-function setPaper(open) { paperOpen = open; $('paper').classList.toggle('open', open); $('paperToggle').setAttribute('aria-expanded', String(open)); }
-function flashPaper(open) {
+function fillPaperModal() {
+  const np = state.newspaper || {}, secs = paperSections();
+  let dateText = '日付なし';
+  if (np.date) { const [y, m, d] = np.date.split('-').map(Number); dateText = `${y}年${m}月${d}日（${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`; }
+  const w = WEATHER_JA[weatherKey()];
+  const meta = $('npMeta'); meta.textContent = '';
+  [dateText, w ? `${(state.weather && state.weather.area) || '福岡'}・${w}` : '', `まとめ：${nameOf('rascalulu')}`].filter(Boolean).forEach(x => meta.appendChild(el('span', null, x)));
+  const body = $('npBody'); body.textContent = '';
+  if (!secs.length) { body.appendChild(el('p', 'np-empty', '朝刊は毎朝8:00に届きます。まだ今日の朝刊はありません')); }
+  secs.forEach((sec, si) => {
+    const col = el('section', 'np-sec' + (si === 0 ? ' lead' : ''));
+    col.appendChild(el('h3', 'np-sec-name', dispName(sec.name)));
+    sec.items.forEach((h, i) => {
+      const art = el('div', 'np-art' + (si === 0 && i === 0 ? ' np-first' : ''));
+      art.appendChild(el('h4', 'np-head', dispName(h)));
+      const note = (sec.notes || [])[i];
+      if (note) art.appendChild(el('p', 'np-note', dispName(note)));
+      col.appendChild(art);
+    });
+    body.appendChild(col);
+  });
+  $('npFoot').textContent = `毎朝8:00、${nameOf('rascalulu')}が玄関で受け取り、${nameOf('minitaku')}が掲示板に貼ります`;
+}
+let paperOpener = null;
+function openPaper() { fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (!d.open) d.showModal(); }
+function closePaper() { const d = $('paperModal'); if (d.open) d.close(); }
+$('paperOpen').addEventListener('click', openPaper);
+$('modeBtn').addEventListener('click', () => cycleLight());
+$('npClose').addEventListener('click', closePaper);
+$('paperModal').addEventListener('click', e => { if (e.target === $('paperModal')) closePaper(); }); // 窓の外を押しても閉じる
+$('paperModal').addEventListener('close', () => { if (paperOpener && paperOpener.focus) paperOpener.focus(); });
+function flashPaper() {
   const p = $('paper');
-  if (open) setPaper(true);
   p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
 }
-$('paperToggle').addEventListener('click', () => setPaper(!paperOpen));
 
 function avatar(id) {
   const c = castOf(id); const box = el('span', 'ava');
@@ -712,6 +837,15 @@ function avatar(id) {
   return box;
 }
 const nameOf = who => (castOf(who) || {}).name || String(who || '');
+// 表示する文の中のキャラ名を、設定画面の名前にそろえる（Rascalulu／ラスカるる などの混在をなくす）
+// 置き換えるのはキャラだけの名前。Claude・Gemini・Obsidian は製品名でもあるので、文の中では {claude} のように書いたときだけ置き換える
+const ORIG_NAMES = [['rascalulu', 'ラスカるる'], ['minitaku', 'ミニたく'], ['chibishiba', 'ちびしば'], ['obsidian', 'Obsidianくん'], ['chappy', 'チャッピー'], ['gemini', 'ジェミたん']];
+function dispName(text) {
+  let s = String(text == null ? '' : text);
+  s = s.replace(/\{(rascalulu|minitaku|chibishiba|claude|obsidian|chappy|gemini)\}/g, (_, id) => nameOf(id));
+  for (const [id, orig] of ORIG_NAMES) { const now = nameOf(id); if (now && now !== orig && s.includes(orig)) s = s.split(orig).join(now); }
+  return s;
+}
 function fmtTime(iso) {
   const ms = Date.parse(iso); if (!isFinite(ms)) return '';
   const t = jst(ms), today = jst(nowMs());
@@ -720,7 +854,8 @@ function fmtTime(iso) {
 function renderChat() {
   const items = [];
   state.chat.forEach(m => items.push({ at: m.at, who: m.who, to: m.to, text: m.text }));
-  state.events.forEach(e => chatFromEvent(e).forEach((m, i) => items.push({ at: e.at, who: m.who, to: m.to, text: m.text, k: i })));
+  const used = new Set();
+  state.events.slice().sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0)).forEach(e => chatFromEvent(e, used).forEach((m, i) => items.push({ at: e.at, who: m.who, to: m.to, text: m.text, k: i })));
   localChat.forEach(m => items.push(m));
   items.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.k || 0) - (b.k || 0));
   const ol = $('chat'); const atBottom = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 40;
@@ -736,7 +871,7 @@ function renderChat() {
     if (m.to) head.appendChild(el('span', 'msg-to', `→ ${nameOf(m.to)}`));
     head.appendChild(el('span', 'msg-time', fmtTime(m.at)));
     body.appendChild(head);
-    body.appendChild(el('div', 'msg-text', String(m.text).slice(0, 140)));
+    body.appendChild(el('div', 'msg-text', dispName(m.text).slice(0, 140)));
     li.appendChild(body);
     ol.appendChild(li);
   });
@@ -801,30 +936,64 @@ function renderRoutines() {
   const ul = $('routines'); if (!ul) return;
   const t = jst(nowMs()), now = nowMs();
   renderRoutines.lastMin = Math.floor(t.min);
+  const note = $('rtNote'); if (note) note.textContent = `${nameOf('rascalulu')}の定期作業`;
+  // 開いている欄は、描き直しても開いたままにする
+  const openNow = {}; ul.querySelectorAll('details[data-k]').forEach(d => { openNow[d.dataset.k] = d.open; });
   ul.textContent = '';
   const R = routinesOverride || state.routines;
   const groups = [['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']];
   if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); renderCalendar(); return; }
-  // いちばん近い1件
+  // 「次」＝時刻の決まった作業のうち、いまからいちばん近いもの（毎時の作業は含めず、別に出す）
   let next = null;
-  groups.forEach(([k]) => R[k].forEach(r => { const at = nextRoutineAt(k, r, t); if (at != null && (!next || at < next.at)) next = { r, at }; }));
-  const sortKey = (k, r) => (r.every === 'hour' ? -1 : (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time));
+  groups.forEach(([k]) => R[k].forEach(r => { const at = nextRoutineAt(k, r, t); if (at != null && (!next || at < next.at)) next = { r, k, at }; }));
+  const hourly = R.daily.filter(r => r.every === 'hour');
+  const working = museWorkNow(t);
+  const top = el('li', 'rt-summary');
+  if (working) top.appendChild(el('div', 'rt-now', `${working.kind.icon} いま作業中：${dispName(working.text)}`));
+  if (next) {
+    const j = jst(next.at), day = j.ymd === t.ymd ? '' : `${j.mo}/${j.d}（${WD[j.wd]}）`;
+    top.appendChild(el('div', 'rt-next', `次の作業：${day}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}（${untilText(next.at - now)}）`));
+  }
+  hourly.forEach(r => top.appendChild(el('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
+  const lg = el('div', 'rt-legend'); lg.appendChild(el('span', null, '「頃」＝目安の時刻（前後30分ほどずれることがあります）')); lg.appendChild(el('span', null, '✓＝今日はもう時刻を過ぎた作業')); top.appendChild(lg);
+  ul.appendChild(top);
+  const whenOf = (k, r) => (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
+  const row = (k, r, { todayList } = {}) => {
+    const isToday = k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d);
+    const m = parseHM(r.time);
+    const isNext = next && next.r === r;
+    const isNow = working && working.text === r.text && isToday;
+    const past = isToday && !isNext && !isNow && m < t.min;
+    const li = el('li', 'rt' + (isNext ? ' next' : '') + (isNow ? ' now' : '') + (past ? ' past' : '') + (isToday && k !== 'daily' ? ' today' : ''));
+    li.appendChild(el('span', 'rt-when', todayList ? r.time + (r.approx ? '頃' : '') : whenOf(k, r)));
+    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(document.createTextNode(dispName(r.text)));
+    li.appendChild(what);
+    if (isNow) li.appendChild(el('span', 'badge now', '作業中'));
+    else if (isNext) li.appendChild(el('span', 'badge next', `次・${untilText(next.at - now)}`));
+    else if (todayList && k !== 'daily') li.appendChild(el('span', 'badge', k === 'weekly' ? '毎週' : '毎月'));
+    else if (!todayList && k === 'weekly' && isToday) li.appendChild(el('span', 'badge today', '今日'));
+    else if (!todayList && k === 'monthly') { const j = jst(nextRoutineAt(k, r, t)); li.appendChild(el('span', 'badge', `次回 ${j.mo}/${j.d}`)); }
+    return li;
+  };
+  const section = (key, title, items, open) => {
+    const li = el('li', 'rt-sec'); const d = el('details'); d.dataset.k = key;
+    d.open = key in openNow ? openNow[key] : open;
+    const sm = el('summary', 'rt-head'); sm.appendChild(el('span', null, title)); sm.appendChild(el('small', null, `${items.length}件`));
+    d.appendChild(sm); const inner = el('ul', 'rt-list'); items.forEach(x => inner.appendChild(x)); d.appendChild(inner);
+    li.appendChild(d); ul.appendChild(li);
+  };
+  // 今日の分（時刻順）だけを最初に開く
+  const todays = [];
+  groups.forEach(([k]) => R[k].forEach(r => {
+    if (r.every === 'hour') return;
+    if (k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d)) todays.push([k, r]);
+  }));
+  todays.sort((a, b) => parseHM(a[1].time) - parseHM(b[1].time));
+  section('today', `今日の作業（${t.mo}/${t.d}・${WD[t.wd]}）`, todays.map(([k, r]) => row(k, r, { todayList: true })), true);
+  const sortKey = (k, r) => (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time);
   groups.forEach(([k, label]) => {
-    if (!R[k].length) return;
-    ul.appendChild(el('li', 'rt-group', label));
-    R[k].slice().sort((a, b) => sortKey(k, a) - sortKey(k, b)).forEach(r => {
-      const isNext = next && next.r === r;
-      const isToday = k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d);
-      const past = isToday && r.every !== 'hour' && parseHM(r.time) < t.min && !isNext;
-      const li = el('li', 'rt' + (isNext ? ' next' : '') + (past ? ' past' : '') + (isToday && k !== 'daily' ? ' today' : ''));
-      const when = r.every === 'hour' ? '毎時'
-        : (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
-      li.appendChild(el('span', 'rt-when', when));
-      li.appendChild(el('span', 'rt-what', r.text));
-      if (isNext) li.appendChild(el('span', 'badge next', `次・${untilText(next.at - now)}`));
-      else if (isToday && k !== 'daily' && !past) li.appendChild(el('span', 'badge', '今日'));
-      ul.appendChild(li);
-    });
+    const list = R[k].filter(r => r.every !== 'hour').slice().sort((a, b) => sortKey(k, a) - sortKey(k, b));
+    if (list.length) section(k, label, list.map(r => row(k, r)), false);
   });
   renderCalendar();
 }
@@ -881,7 +1050,7 @@ function renderCalendar(force) {
   det.appendChild(el('div', 'cal-day-head', `${calSel === t.ymd ? '今日 ' : calSel === tm ? '明日 ' : ''}${sm}/${sdd}（${WD[it.wd]}）`));
   const rows = [
     ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
-    ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: r.text, cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
+    ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: dispName(r.text), cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
   ].sort((a, b) => a.m - b.m);
   const ul = el('ul', 'cal-list');
   if (!rows.length) ul.appendChild(el('li', 'empty', '予定はありません'));
@@ -1092,8 +1261,8 @@ function skyColors(t) {
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 function drawView(w, x, y, W, H, t) {
   const u = H / 74;
-  const night = isNight(t) || t.min >= hm(18, 30) || t.min < hm(6, 0);
-  const dusk = !night && (isDusk(t) || t.min < hm(7, 30));
+  const night = isDark(t);
+  const dusk = !night && lightMode === 'auto' && (isDusk(t) || t.min < hm(7, 30));
   const wk = weatherKey(), gloomy = wk === 'rain' || wk === 'cloudy' || wk === 'snow';
   w.save(); w.beginPath(); w.rect(x, y, W, H); w.clip();
   const [s1, s2] = night ? ['#060b1c', '#1a2650'] : skyColors(t);
@@ -1376,6 +1545,14 @@ function chairArmsDrawable(c) {
   } };
 }
 const isNightEmpty = t => t.min >= hm(1, 0) && t.min < hm(7, 0);
+// 在席・離席の状態（名札の点の色と、名前の下の小さな札に出す）
+function presenceOf(a) {
+  if (!a.visible || a.alpha < 0.5 || a.leaving) return (a.errand || a.borrowed) ? { k: 'away', label: '外出中', col: '#f0a040' } : { k: 'off', label: '不在', col: '#7b879c' };
+  if (a.pose === 'nap' && !a.path.length) return { k: 'rest', label: '休憩中', col: '#9ab4ff' };
+  if (isSeated(a)) return { k: 'in', label: a.c.role || '在席', col: '#3ddc97' };
+  const w = a.c.id === 'rascalulu' ? museWorkNow(jst(nowMs())) : null;
+  return { k: 'away', label: w ? '作業で離席' : '離席中', col: '#f0a040' };
+}
 let hovered = null, hoverUntil = 0; // ホバー（スマホはタップ）で強調するキャラ
 function plates(now) {
   if (hovered && hoverUntil && now > hoverUntil) hovered = null;
@@ -1388,20 +1565,35 @@ function plates(now) {
     const sp = iso(...seatOf(a.c));
     const hy = sp.y + SIT_SINK - Math.round(img.naturalHeight * SPR) - 6;  // 座ったときの頭の上（固定）
     const hov = a === hovered;
-    const text = hov ? `${a.c.name}｜${a.c.role}` : a.c.name;
-    const w = ctx.measureText(text).width + 14, h = fs * 1.6;
-    const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h;
+    const st = presenceOf(a);
+    const text = a.c.name;
+    const dotR = fs * 0.32;
+    const w = ctx.measureText(text).width + 14 + dotR * 2 + 5, h = fs * 1.6;
+    // 名前の下の小さな札（在席なら役割、離れているなら状態）
+    const sub = st.k === 'in' ? (a.c.role || '在席') : st.label;
+    const fs2 = Math.max(10.5, fs * 0.8);
+    ctx.save(); ctx.font = `bold ${fs2}px sans-serif`; const sw = ctx.measureText(sub).width + 12; ctx.restore();
+    const sh = fs2 * 1.45;
+    const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h - sh + 3;
     const here = isSeated(a) || (a.visible && dist([a.x, a.y], seatOf(a.c)) < 0.15);
     ctx.save();
-    ctx.globalAlpha = here || hov ? 1 : 0.55; // 席を離れている間は少し薄く
+    ctx.globalAlpha = here || hov ? 1 : 0.72; // 席を離れている間は少し薄く
     ctx.fillStyle = hov ? '#2cc9b5' : 'rgba(9,16,31,.92)';
     ctx.strokeStyle = hov ? '#8eeee0' : 'rgba(44,201,181,.75)'; ctx.lineWidth = 1.5;
     roundRect(ctx, x, y, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(x + 8 + dotR, y + h / 2, dotR, 0, 7); ctx.fill();   // 在席の点
     ctx.fillStyle = hov ? '#062320' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+    ctx.fillText(text, x + (w + dotR * 2 + 5) / 2, y + h / 2 + 0.5);
+    // 役割・状態の札
+    const sx = Math.max(2, Math.min(SW - sw - 2, sp.x - sw / 2)), sy = y + h - 2;
+    ctx.font = `bold ${fs2}px sans-serif`;
+    ctx.fillStyle = st.k === 'in' ? 'rgba(20,32,56,.92)' : st.k === 'away' ? 'rgba(240,160,64,.92)' : 'rgba(60,70,90,.92)';
+    roundRect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill();
+    ctx.fillStyle = st.k === 'in' ? '#a9e6dc' : st.k === 'away' ? '#2a1700' : '#e7eef9';
+    ctx.fillText(sub, sx + sw / 2, sy + sh / 2 + 0.5);
     ctx.restore();
-    a.plateHit = { x0: x, x1: x + w, y0: y, y1: y + h };
-    if (here) a.plateH = h + 6 + 2; // 吹き出しはラベルの上に
+    a.plateHit = { x0: x, x1: x + w, y0: y, y1: sy + sh };
+    if (here) a.plateH = h + sh + 4; // 吹き出しはラベルの上に
   }
   // Muse（るる）の作業中は、ラスカるるの足もとに「作業中」の札を出す
   const ra = A.rascalulu, w = ra && ra.visible && ra.alpha > 0.5 ? museWorkNow(jst(nowMs())) : null;
@@ -1639,6 +1831,7 @@ const shc = shade.getContext('2d');
 function drawShade(t) {
   let alpha = 0, col = '4,8,20';
   if (isNight(t)) alpha = 0.26;
+  else if (lightMode !== 'auto') alpha = 0;
   else if (t.min >= hm(18, 30)) alpha = 0.16;
   else if (isDusk(t)) { alpha = 0.1; col = '230,120,40'; }
   else if (t.min < hm(7, 0)) alpha = 0.22;
@@ -1705,7 +1898,13 @@ function tick(t, initial) {
   if (crossed(hm(7, 55))) say(A.minitaku, pick(['おはよう！今日も押していこう', 'おはよう。ネタはもう温めてある']));
   if (crossed(hm(7, 57))) { say(A.chibishiba, `${greetingOf(t)}！`); }
   if (crossed(hm(8, 0))) say(A.rascalulu, pick(['朝刊取ってくる！', '未来を受け取りに行ってくる！']));
-  if (crossed(hm(8, 1))) { flashPaper(true); say(A.rascalulu, pick(linesFor('morning', 'rascalulu'))); }
+  if (crossed(hm(8, 1)) && present('rascalulu')) { hold(A.rascalulu, 'paper'); say(A.rascalulu, pick(['朝刊来たよ。{minitaku}に渡すね', '刷りたて、受け取った！'])); }
+  if (crossed(hm(8, 2)) && present('rascalulu')) {
+    hold(A.rascalulu, null);
+    say(A.rascalulu, pick(linesFor('morning', 'rascalulu')));
+    if (present('minitaku')) { hold(A.minitaku, 'paper'); setTimeout(() => say(A.minitaku, pick(['受け取った。貼ってくる', 'ありがとう、掲示板に貼るね'])), 1600); }
+  }
+  if (crossed(hm(8, 4)) && present('minitaku')) { hold(A.minitaku, null); flashPaper(); say(A.minitaku, pick(['朝刊、貼ったよ。読んでね', '今日の朝刊、掲示板にあります'])); }
   if (crossed(hm(9, 0))) say(A.claude, pick(['お仕事開始。静かに燃えてる', 'さて、今日の山を登ろう']));
   if (crossed(hm(10, 0))) say(A.chibishiba, pick(linesFor('meeting', 'chibishiba')));
   if (crossed(hm(12, 0))) { say(A.minitaku, pick(linesFor('lunch', 'minitaku'))); say(A.rascalulu, pick(['お昼寝する…しっぽ枕で', '充電タイム…zzz'])); }
@@ -1741,7 +1940,7 @@ function idleChatter(now, t) {
   if (now < idleAt) return;
   if (actors.some(a => a.bubble)) { idleAt = now + 1500; return; }
   idleAt = now + 7000 + Math.random() * 3000;
-  const kind = t.min >= hm(12, 0) && t.min < hm(13, 0) ? 'lunch' : isNight(t) ? 'night' : 'idle';
+  const kind = t.min >= hm(12, 0) && t.min < hm(13, 0) ? 'lunch' : rawNight(t) ? 'night' : 'idle';
   for (let k = 0; k < actors.length; k++) {
     const a = actors[(chatterIdx + k) % actors.length];
     if (!a.visible || a.path.length || a.pose === 'nap' || a.busy || a.alpha < 0.5) continue;
@@ -1767,7 +1966,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const key = [canvas.width, scale, t.ymd, t.h, Math.floor(t.mi / 5), weatherKey(), state.trophies, (state.newspaper || {}).date, isNight(t), isDusk(t)].join('|');
+  const key = [canvas.width, scale, t.ymd, t.h, Math.floor(t.mi / 5), weatherKey(), state.trophies, (state.newspaper || {}).date, isNight(t), isDusk(t), lightMode].join('|');
   if (key !== bgKey) { drawBackground(t); bgKey = key; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1820,13 +2019,13 @@ window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
   applyCharacters(rows) {
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
-    renderChat(); renderTasks();
+    renderChat(); renderTasks(); renderRoutines(); renderPaper();
   },
   setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
   world: { GX, GY, actors, byId: A, CAST, seatOf, FLOOR, zoneOf, WINDOWS, MEET_C, NAP, effects, reduceMotion,
-    isSeated, isNight, isDusk, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
-    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(w.text)}` : ''; } } };
+    isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
+    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} 作業中：${short16(dispName(w.text))}` : ''; } } };
 preload().then(start);
 })();
