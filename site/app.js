@@ -482,9 +482,10 @@ function saveSeen() { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...se
 function sources() {
   const list = [];
   if (CFG.owner && CFG.repo && !qs.has('local')) {
+    // raw を先に読む（回数の上限がない。数分古いことはある）。読めないときだけ API（1時間に60回まで）
+    list.push({ url: `https://raw.githubusercontent.com/${CFG.owner}/${CFG.repo}/${CFG.branch}/${CFG.path}?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'GitHub' });
     list.push({ url: `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/${CFG.path}?ref=${encodeURIComponent(CFG.branch)}`,
       init: { cache: 'no-cache', headers: { Accept: 'application/vnd.github.raw+json' } }, name: 'GitHub' });
-    list.push({ url: `https://raw.githubusercontent.com/${CFG.owner}/${CFG.repo}/${CFG.branch}/${CFG.path}?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'GitHub' });
   }
   list.push({ url: `state.json?t=${Date.now()}`, init: { cache: 'no-store' }, name: 'ページ同梱' });
   return list;
