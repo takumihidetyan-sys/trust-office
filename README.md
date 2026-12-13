@@ -71,6 +71,13 @@ Mac が5分ごとに `tools/office_sync.py` を動かし、次を読んで `site
 
 手で試すとき：`python3 tools/office_sync.py --dry-run`（書き込まない）。ログは `~/Library/Logs/trust-office-sync.log`。
 
+## ルーティン
+右パネルの第3区画は「ルーティン」（るるの定期作業）。毎日／毎週／毎月に分けて時刻と内容を出し、今の時刻から見て次に来る1件を強調する。時刻になるとラスカるるがひとこと言う。
+
+- データ：`state.json` の `routines`（`daily` / `weekly` / `monthly`。各項目は `time`（HH:MM）・`approx`（「頃」）・`text`、毎週は `weekday`、毎月は `day`、毎時は `every: "hour"`）
+- るるは `MOC/オフィス/ルーティン.md` を書き換える。自動更新（`tools/office_sync.py`）が5分ごとに `routines` へ入れる
+- 投稿予定（`posts`）は右パネルには出さないが、ミニたくの投稿の動きに引き続き使う
+
 ## タスク（Supabase）
 右パネルの「タスク」は Supabase に保存する（朝刊・AIチャット・投稿予定は state.json のまま）。
 

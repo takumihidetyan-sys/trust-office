@@ -179,6 +179,64 @@ def read_posts(warn):
     return posts[:30]
 
 
+ROUTINE_GROUPS = {'毎日': 'daily', '毎週': 'weekly', '毎月': 'monthly'}
+
+
+def read_routines(warn):
+    """ルーティン.md を {daily, weekly, monthly} にする。各行は 時刻・頃・内容（毎週は曜日、毎月は日）"""
+    text = read(INBOX / 'ルーティン.md')
+    if text is None:
+        return None
+    _, body = frontmatter(text)
+    body = re.sub(r'<!--.*?-->', '', body, flags=re.S)
+    out = {'daily': [], 'weekly': [], 'monthly': []}
+    group = None
+    for line in body.splitlines():
+        line = line.strip()
+        m = re.match(r'^#{2,3}\s*(毎日|毎週|毎月)', line)
+        if m:
+            group = ROUTINE_GROUPS[m[1]]
+            continue
+        if not group or not (line.startswith('- ') or line.startswith('* ')):
+            continue
+        item = line[2:].strip()
+        r = {}
+        if group == 'weekly':
+            m = re.match(r'^([月火水木金土日])(?:曜日?)?\s+(.*)$', item)
+            if not m:
+                warn(f'ルーティン：毎週は「曜日 時刻 内容」→ {item[:40]}')
+                continue
+            r['weekday'], item = m[1], m[2]
+        elif group == 'monthly':
+            m = re.match(r'^(\d{1,2})日\s+(.*)$', item)
+            if not m or not 1 <= int(m[1]) <= 31:
+                warn(f'ルーティン：毎月は「日 時刻 内容」（例 1日 10:30）→ {item[:40]}')
+                continue
+            r['day'], item = int(m[1]), m[2]
+        m = re.match(r'^毎時\s+(.*)$', item)
+        if m:
+            r['every'], rest = 'hour', m[1]
+        else:
+            m = re.match(r'^(\d{1,2}):(\d{2})(頃)?\s+(.*)$', item)
+            if not m or int(m[1]) > 23 or int(m[2]) > 59:
+                warn(f'ルーティン：時刻の形がちがう（例 08:00 / 10:00頃 / 毎時）→ {item[:40]}')
+                continue
+            r['time'] = f'{int(m[1]):02d}:{m[2]}'
+            if m[3]:
+                r['approx'] = True
+            rest = m[4]
+        t = clean(rest, 40)
+        if not t:
+            if t is None:
+                warn(f'ルーティン：連絡先やURLらしきものがあるので出さない行 → {item[:30]}')
+            continue
+        r['text'] = t
+        out[group].append(r)
+    for k in out:
+        out[k] = out[k][:20]
+    return out
+
+
 def read_events(warn):
     text = read(INBOX / 'できごと.md')
     out = []
@@ -275,6 +333,11 @@ def build(state, warn):
     posts = read_posts(warn)
     if posts is not None:
         s['posts'] = posts
+
+    # ルーティン
+    routines = read_routines(warn)
+    if routines is not None:
+        s['routines'] = routines
 
     # できごと・会話
     for e in read_events(warn):

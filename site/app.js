@@ -93,7 +93,7 @@ const DEFAULT_LINES = {
   meeting: ['会議始めるぞ'],
   night: ['もう少しだけ…'],
 };
-let state = { newspaper: { date: '', headlines: [] }, events: [], chat: [], status: {}, tasks: [], posts: [], lines: {}, weather: {}, trophies: 0 };
+let state = { newspaper: { date: '', headlines: [] }, events: [], chat: [], status: {}, tasks: [], posts: [], routines: { daily: [], weekly: [], monthly: [] }, lines: {}, weather: {}, trophies: 0 };
 let stateLoaded = false;
 const localChat = [];
 
@@ -328,11 +328,11 @@ async function playEvent(e) {
       break;
     case 'post': {
       const m = A.minitaku;
-      if (!present('minitaku')) { flashCard('posts'); break; }
+      if (!present('minitaku')) { flashCard('routines'); break; }
       say(m, label ? `${short(label, 12)}、投稿します！` : '投稿します！');
       await wait(1600);
       popSign(exitOf(BY.minitaku), '✓ 投稿完了');
-      flashCard('posts');
+      flashCard('routines');
       hop(m); if (present('chibishiba')) hop(A.chibishiba);
       say(m, pick(linesFor('post')));
       await wait(900);
@@ -500,6 +500,15 @@ function sanitize(s) {
     status: (o.status && typeof o.status === 'object') ? o.status : {},
     tasks: arr(o.tasks).filter(t => t && t.title).slice(0, 30),
     posts: arr(o.posts).filter(p => p && (p.time || p.date)).slice(0, 30),
+    routines: (() => {
+      const r = (o.routines && typeof o.routines === 'object') ? o.routines : {};
+      const ok = x => x && typeof x.text === 'string' && x.text.trim() && (x.every === 'hour' || parseHM(x.time) != null);
+      return {
+        daily: arr(r.daily).filter(ok).slice(0, 20),
+        weekly: arr(r.weekly).filter(x => ok(x) && WD.includes(String(x.weekday || '').slice(0, 1))).slice(0, 20),
+        monthly: arr(r.monthly).filter(x => ok(x) && x.day >= 1 && x.day <= 31).slice(0, 20),
+      };
+    })(),
     lines: (o.lines && typeof o.lines === 'object') ? o.lines : {},
     weather: (o.weather && typeof o.weather === 'object') ? o.weather : {},
     trophies: Math.max(0, Math.floor(Number(o.trophies) || 0)),
@@ -533,7 +542,7 @@ function applyState(next) {
     fresh.forEach(e => { seen.add(e.id); enqueue(e); });
     if (fresh.length) saveSeen();
   }
-  renderPaper(); renderChat(); renderTasks(); renderPosts(); renderHeader(jst(nowMs()));
+  renderPaper(); renderChat(); renderTasks(); renderRoutines(); renderHeader(jst(nowMs()));
   bgKey = '';
 }
 
@@ -639,25 +648,62 @@ function nextPostTime(p, t) {
   if (add === 0 && t.min > m + 59) add = 7; // 今日の分は1時間後まで残す
   return todayStart + add * 864e5 + m * 60e3;
 }
-function renderPosts() {
-  const ul = $('posts'); ul.textContent = '';
-  const t = jst(nowMs());
-  const rows = state.posts.map(p => ({ p, at: nextPostTime(p, t) })).filter(r => r.at != null).sort((a, b) => a.at - b.at).slice(0, 8);
-  if (!rows.length) { ul.appendChild(el('li', 'empty', '投稿予定はありません')); return; }
-  rows.forEach(({ p, at }) => {
-    const pt = jst(at), today = pt.ymd === t.ymd;
-    const li = el('li', 'post' + (today ? ' today' : ''));
-    const when = el('div', 'post-when', clockText(pt));
-    when.appendChild(el('small', null, today ? '今日' : `${pt.mo}/${pt.d}（${WD[pt.wd]}）`));
-    li.appendChild(when);
-    const what = el('div', 'post-what');
-    what.appendChild(el('b', null, p.account || ''));
-    what.appendChild(document.createTextNode(' '));
-    what.appendChild(el('span', null, [p.platform, p.format].filter(Boolean).join('・')));
-    li.appendChild(what);
-    const st = String(p.status || '予定');
-    li.appendChild(el('span', 'badge' + (st === '予約済み' ? ' reserved' : st === '投稿済み' ? ' posted' : ''), st));
-    ul.appendChild(li);
+/* ---------- ルーティン（るるの定期作業）：毎日／毎週／毎月。次に来る1件を強調 ---------- */
+// 次にその作業が来る時刻（ミリ秒）。毎時は「次」の対象にしない
+function nextRoutineAt(kind, r, t) {
+  if (r.every === 'hour') return null;
+  const m = parseHM(r.time);
+  const dayStart = (y, mo, d) => Date.UTC(y, mo - 1, d) - JST;
+  const today = dayStart(t.y, t.mo, t.d);
+  if (kind === 'daily') return today + (m < t.min ? 864e5 : 0) + m * 60e3;
+  if (kind === 'weekly') {
+    let add = (WD.indexOf(String(r.weekday).slice(0, 1)) - t.wd + 7) % 7;
+    if (add === 0 && m < t.min) add = 7;
+    return today + add * 864e5 + m * 60e3;
+  }
+  // 毎月：その月にない日（31日など）は月末に寄せる
+  const at = (y, mo) => { const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return dayStart(y, mo, Math.min(r.day, last)) + m * 60e3; };
+  const nowMs0 = today + t.min * 60e3;
+  let v = at(t.y, t.mo);
+  if (v < nowMs0) v = t.mo === 12 ? at(t.y + 1, 1) : at(t.y, t.mo + 1);
+  return v;
+}
+function untilText(ms) {
+  const min = Math.max(0, Math.round(ms / 60e3));
+  if (min < 1) return 'まもなく';
+  if (min < 60) return `あと${min}分`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `あと${h}時間${min % 60 ? (min % 60) + '分' : ''}`;
+  return `あと${Math.floor(h / 24)}日`;
+}
+function renderRoutines() {
+  const ul = $('routines'); if (!ul) return;
+  const t = jst(nowMs()), now = nowMs();
+  renderRoutines.lastMin = Math.floor(t.min);
+  ul.textContent = '';
+  const R = state.routines;
+  const groups = [['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']];
+  if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); return; }
+  // いちばん近い1件
+  let next = null;
+  groups.forEach(([k]) => R[k].forEach(r => { const at = nextRoutineAt(k, r, t); if (at != null && (!next || at < next.at)) next = { r, at }; }));
+  const sortKey = (k, r) => (r.every === 'hour' ? -1 : (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time));
+  groups.forEach(([k, label]) => {
+    if (!R[k].length) return;
+    ul.appendChild(el('li', 'rt-group', label));
+    R[k].slice().sort((a, b) => sortKey(k, a) - sortKey(k, b)).forEach(r => {
+      const isNext = next && next.r === r;
+      const isToday = k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d);
+      const past = isToday && r.every !== 'hour' && parseHM(r.time) < t.min && !isNext;
+      const li = el('li', 'rt' + (isNext ? ' next' : '') + (past ? ' past' : '') + (isToday && k !== 'daily' ? ' today' : ''));
+      const when = r.every === 'hour' ? '毎時'
+        : (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
+      li.appendChild(el('span', 'rt-when', when));
+      li.appendChild(el('span', 'rt-what', r.text));
+      if (isNext) li.appendChild(el('span', 'badge next', `次・${untilText(next.at - now)}`));
+      else if (isToday && k !== 'daily' && !past) li.appendChild(el('span', 'badge', '今日'));
+      ul.appendChild(li);
+    });
   });
 }
 function todaysPosts(t) {
@@ -1393,14 +1439,23 @@ function tick(t, initial) {
   if (crossed(hm(18, 0))) say(A.obsidian, '今日の記録をしまうね');
   if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night'))); say(A.rascalulu, 'おやすみ…'); }
   if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, '忘れ物しちゃった…');
-  if (crossed(hm(0, 0))) { bgKey = ''; renderPosts(); }
+  if (crossed(hm(0, 0))) { bgKey = ''; }
   for (const { p, m } of todaysPosts(t)) {
     if (crossed(m) && present('minitaku')) {
       say(A.minitaku, pick(linesFor('post'))); hop(A.minitaku); hop(A.chibishiba);
       addLocalChat('minitaku', `投稿の時間です：${[p.account, p.format].filter(Boolean).join(' ')}`);
     }
   }
-  renderPosts();
+  // ルーティンの時刻になったら、ラスカるる（るる）がひとこと言い、ルーティン欄が光る
+  const R = state.routines;
+  [...R.daily.map(r => ['daily', r]), ...R.weekly.filter(r => String(r.weekday).startsWith(WD[t.wd])).map(r => ['weekly', r]), ...R.monthly.filter(r => r.day === t.d).map(r => ['monthly', r])]
+    .filter(([, r]) => { const m = parseHM(r.time); return m != null && crossed(m); })
+    .forEach(([, r], i, all) => {
+      if (i) return; // 同じ時刻に重なったら、1回だけ言う
+      flashCard('routines');
+      if (present('rascalulu')) say(A.rascalulu, `${r.text.length > 16 ? r.text.slice(0, 16) + '…' : r.text}の時間だよ${all.length > 1 ? `（ほか${all.length - 1}件）` : ''}`);
+    });
+  if (Math.floor(t.min) !== renderRoutines.lastMin) renderRoutines(); // 1分ごとに「次」を見直す
 }
 
 // ひとりごとは7人で順番に。だれかが話している間は待ち、間をあけて次の人へ
@@ -1466,7 +1521,7 @@ function start() {
   resize();
   const t = jst(nowMs());
   tick(t, true);
-  renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderPosts();
+  renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
   setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); }, 500);
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {

@@ -178,5 +178,89 @@
     "area": "福岡",
     "condition": ""
   },
-  "trophies": 4
+  "trophies": 4,
+  "routines": {
+    "daily": [
+      {
+        "time": "08:00",
+        "text": "朝刊（AI・イーロン/SpaceXニュースまとめ）"
+      },
+      {
+        "time": "10:00",
+        "approx": true,
+        "text": "Threads巡回（meguru・ちびたくのネタ出し）"
+      },
+      {
+        "time": "11:30",
+        "approx": true,
+        "text": "meguru 関連アカウント5件フォロー"
+      },
+      {
+        "time": "12:30",
+        "approx": true,
+        "text": "ちびたく Threads下書き"
+      },
+      {
+        "time": "13:00",
+        "approx": true,
+        "text": "ちびたく 関連アカウント5件フォロー"
+      },
+      {
+        "time": "20:00",
+        "text": "配達依頼メール既読処理"
+      },
+      {
+        "every": "hour",
+        "text": "Muse使用量チェック（70/80/90%で報告）"
+      }
+    ],
+    "weekly": [
+      {
+        "weekday": "月",
+        "time": "19:00",
+        "text": "ちびたく AI用語カルーセル投稿"
+      },
+      {
+        "weekday": "月",
+        "time": "21:00",
+        "text": "GitHubリポ週間ランキング Top5"
+      },
+      {
+        "weekday": "水",
+        "time": "21:00",
+        "text": "ちびたく 便利サイトランキング投稿"
+      },
+      {
+        "weekday": "木",
+        "time": "21:00",
+        "text": "ちびたく GitHubランキング投稿"
+      },
+      {
+        "weekday": "日",
+        "time": "11:30",
+        "approx": true,
+        "text": "るるのお部屋 週次整理"
+      },
+      {
+        "weekday": "日",
+        "time": "11:40",
+        "approx": true,
+        "text": "MOCコマンド自動バックアップ"
+      },
+      {
+        "weekday": "日",
+        "time": "20:30",
+        "approx": true,
+        "text": "MOC週報ダイジェスト"
+      }
+    ],
+    "monthly": [
+      {
+        "day": 1,
+        "time": "10:30",
+        "approx": true,
+        "text": "MOC月次棚卸し"
+      }
+    ]
+  }
 }

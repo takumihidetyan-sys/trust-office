@@ -83,7 +83,7 @@ img{image-rendering:pixelated;image-rendering:crisp-edges}
 .msg-to{color:var(--ink-soft)}
 .msg-time{margin-left:auto;color:var(--ink-soft);font-weight:600;font-variant-numeric:tabular-nums}
 .msg-text{margin-top:2px;background:#f4f1ea;border-radius:10px;padding:4px 9px;font-size:13px;line-height:1.6}
-.chat .empty,.tasks .empty,.posts .empty{color:var(--ink-soft);font-size:13px;padding:6px 0}
+.chat .empty,.tasks .empty,.posts .empty,.routines .empty{color:var(--ink-soft);font-size:13px;padding:6px 0}
 
 .tasks,.posts{list-style:none;margin:0;padding:0}
 .task{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
@@ -162,3 +162,17 @@ button.task-title:hover{background:#f4f1ea}
 }
 /* iPhone で入力欄を押したときに画面が拡大されないよう、スマホでは16px にする */
 @media (max-width:700px){.tform input,.tform select{font-size:16px}}
+
+/* ルーティン */
+.routines{list-style:none;margin:0;padding:0}
+.rt-group{font-size:12px;font-weight:800;color:var(--ink-soft);letter-spacing:.08em;padding:8px 0 2px;border-bottom:1px solid #efe4d2}
+.rt-group:first-child{padding-top:0}
+.rt{display:grid;grid-template-columns:6.2em 1fr auto;gap:2px 8px;align-items:baseline;padding:5px 6px;margin:0 -6px;font-size:13px;border-radius:8px}
+.rt + .rt{border-top:1px dashed #efe4d2}
+.rt-when{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#1f2a44}
+.rt-what{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.rt.past .rt-when,.rt.past .rt-what{color:var(--ink-soft);opacity:.75}
+.rt.next{background:#fff1c2;border-top-color:transparent;box-shadow:inset 3px 0 0 #e8873a}
+.rt.next + .rt{border-top-color:transparent}
+.rt.next .rt-what{font-weight:700}
+.badge.next{background:#e8873a;color:#fff}
