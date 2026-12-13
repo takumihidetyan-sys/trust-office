@@ -188,6 +188,7 @@
     let done = false;
     const finish = save => {
       if (done) return; done = true;
+      inp.classList.remove('tedit'); inp.blur(); // 直し終わったら、一覧を作り直せるようにする
       const text = inp.value.trim();
       if (!save || !text || text === tk.body) { render(); return; }
       act(() => api(`office_tasks?id=eq.${tk.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ body: text }) }), '直しました');
