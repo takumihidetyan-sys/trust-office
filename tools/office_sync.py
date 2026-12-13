@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -237,6 +238,22 @@ def read_routines(warn):
     return out
 
 
+def load_custom_names(warn):
+    """設定画面で変えたキャラの名前も、会話.md・できごと.md で使えるようにする（Supabase は読むだけ・公開用の鍵）"""
+    try:
+        cfg = (REPO / 'site' / 'config.js').read_text(encoding='utf-8')
+        url = re.search(r'url:\s*"([^"]+)"', cfg)[1]
+        key = re.search(r'key:\s*"([^"]+)"', cfg)[1]
+        req = urllib.request.Request(f'{url}/rest/v1/office_characters?select=id,name', headers={'apikey': key})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            for row in json.load(r):
+                if row.get('name') and row.get('id'):
+                    NAMES.setdefault(row['name'].strip(), row['id'])
+                    NAMES.setdefault(row['name'].strip().lower(), row['id'])
+    except Exception as e:  # 読めなくても、決まった名前で続ける
+        warn(f'設定画面のキャラ名を読めなかった（決まった名前で続ける）：{e}')
+
+
 def read_events(warn):
     text = read(INBOX / 'できごと.md')
     out = []
@@ -305,6 +322,7 @@ def load_seen():
 # ---------- 組み立て ----------
 
 def build(state, warn):
+    load_custom_names(warn)
     t = now()
     s = json.loads(json.dumps(state))   # 写し
     s.setdefault('events', [])
@@ -334,10 +352,7 @@ def build(state, warn):
     if posts is not None:
         s['posts'] = posts
 
-    # ルーティン
-    routines = read_routines(warn)
-    if routines is not None:
-        s['routines'] = routines
+    # ルーティンは設定画面（Supabase の office_routines）が正。ここでは読まない（state.json の routines は控え）
 
     # できごと・会話
     for e in read_events(warn):

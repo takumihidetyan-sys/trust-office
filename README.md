@@ -71,12 +71,17 @@ Mac が5分ごとに `tools/office_sync.py` を動かし、次を読んで `site
 
 手で試すとき：`python3 tools/office_sync.py --dry-run`（書き込まない）。ログは `~/Library/Logs/trust-office-sync.log`。
 
-## ルーティン
-右パネルの第3区画は「ルーティン」（るるの定期作業）。毎日／毎週／毎月に分けて時刻と内容を出し、今の時刻から見て次に来る1件を強調する。時刻になるとラスカるるがひとこと言う。
+## 設定画面（settings.html）
+ヘッダー右上の「⚙ 設定」から開く。だれでも見られるが、直せるのはタスクと同じ共用アカウントでログインしたときだけ（名簿 `office_editors` と RLS で守る）。
 
-- データ：`state.json` の `routines`（`daily` / `weekly` / `monthly`。各項目は `time`（HH:MM）・`approx`（「頃」）・`text`、毎週は `weekday`、毎月は `day`、毎時は `every: "hour"`）
-- るるは `MOC/オフィス/ルーティン.md` を書き換える。自動更新（`tools/office_sync.py`）が5分ごとに `routines` へ入れる
-- 投稿予定（`posts`）は右パネルには出さないが、ミニたくの投稿の動きに引き続き使う
+- **キャラ**：名前（12字まで）・役割（16字まで）・チャットのアイコン。保存先は Supabase の `office_characters`。アイコン画像は正方形に切り抜いて160pxにし、Storage の `office-icons`（だれでも見られる・置けるのは名簿の人だけ・1枚512KBまで）に置く。オフィスを歩くドット絵は変わらない
+- **ルーティン**：毎日・毎週・毎月の追加・修正・削除。保存先は `office_routines`（**設定画面が正**。`state.json` の `routines` は、Supabase が読めないときの控え）
+- 直すと Realtime でオフィスにすぐ出る
+- 名前を変えても、るるの 会話.md・できごと.md では前の名前も新しい名前も使える（`tools/office_sync.py` が設定画面の名前も読む）
+- 部品：`site/sb.js`（Supabase へのつなぎ方。オフィスと設定画面で共通）、`site/settings.js`・`settings.css`（設定画面）、`site/office-settings.js`（オフィスへの反映）
+
+## ルーティン
+右パネルの第3区画は「ルーティン」（るるの定期作業）。毎日／毎週／毎月に分けて時刻と内容を出し、今の時刻から見て次に来る1件を強調する。時刻になるとラスカるるがひとこと言う。中身は設定画面で直す。
 
 ## タスク（Supabase）
 右パネルの「タスク」は Supabase に保存する（朝刊・AIチャット・投稿予定は state.json のまま）。

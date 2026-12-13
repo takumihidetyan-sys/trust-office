@@ -1,48 +1,16 @@
 /* みんなのオフィス：タスク（Supabase）
    - だれでも一覧を見られる。追加・完了チェック・削除はログインした人（名簿に入っている共用アカウント）だけ（RLS で守る）
-   - ライブラリは使わず、Supabase の REST・Auth・Realtime を直接呼ぶ
-   - 変化は Realtime ですぐ届く（つながらないときは30秒ごとに読み直す）
+   - Supabase へのつなぎ方は sb.js（window.officeSB）。変化は Realtime ですぐ届く（つながらないときは30秒ごとに読み直す）
    - app.js のあとに読み込む（app.js が渡す window.__officeKit を使う） */
 (() => {
-  const SB = window.OFFICE_CONFIG && window.OFFICE_CONFIG.supabase;
+  const S = window.officeSB;
   const K = window.__officeKit;
-  if (!SB || !SB.url || !SB.key || !K) return; // 設定がなければ従来どおり state.json のタスクを出す
+  if (!S || !K) return; // 設定がなければ従来どおり state.json のタスクを出す
   const { $, el, CAST, nameOf } = K;
-  const KEY = 'trust-office-session';
+  const api = S.api;
   const POLL_MS = 30000, POLL_LIVE_MS = 120000, DONE_SHOWN = 3;
-  let session = load(), tasks = null, loadError = false, busy = false, formOpen = false, msg = '', showAllDone = false;
-  let live = false, formKey = '';
+  let tasks = null, loadError = false, busy = false, formOpen = false, msg = '', showAllDone = false, formKey = '';
   const popped = new Map(); // id → 光らせる期限
-
-  /* ---------- ログインの保存 ---------- */
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
-  function save(s) { session = s; if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); }
-  const pick = j => ({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600) });
-
-  async function token() {
-    if (!session) return null;
-    if (Date.now() / 1000 < session.expires_at - 60) return session.access_token;
-    const r = await fetch(`${SB.url}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    }).catch(() => null);
-    if (!r) return session.access_token;          // 通信できないだけなら、ログインは消さない
-    if (!r.ok) { save(null); return null; }
-    save(pick(await r.json())); return session.access_token;
-  }
-
-  async function api(path, opt = {}) {
-    const t = await token();
-    const headers = Object.assign({ apikey: SB.key, 'Content-Type': 'application/json' }, opt.headers || {});
-    if (t) headers.Authorization = `Bearer ${t}`;
-    let r = await fetch(`${SB.url}/rest/v1/${path}`, Object.assign({}, opt, { headers }));
-    if (r.status === 401 && t && !opt.method) { // ログインが切れていたら、ログアウトして読むだけにする
-      save(null); delete headers.Authorization;
-      r = await fetch(`${SB.url}/rest/v1/${path}`, Object.assign({}, opt, { headers }));
-    }
-    if (!r.ok) throw new Error(`${r.status}`);
-    return r.status === 204 || r.status === 201 ? null : r.json();
-  }
 
   /* ---------- 読み直しと、変化へのキャラの反応 ---------- */
   let refreshing = null;
@@ -73,52 +41,7 @@
     lines.slice(0, 2).forEach(([t, text], i) => setTimeout(() => { try { K.say(t.assignee, text); } catch (e) { /* 演出は失敗してよい */ } }, i * 1800));
   }
 
-  /* ---------- Realtime（Phoenix の WebSocket）：変化があれば読み直す ---------- */
-  let ws = null, hb = null, retry = 0, ref = 0;
-  function connect() {
-    if (!('WebSocket' in window)) return;
-    const u = SB.url.replace(/^http/, 'ws') + `/realtime/v1/websocket?apikey=${encodeURIComponent(SB.key)}&vsn=1.0.0`;
-    try { ws = new WebSocket(u); } catch (e) { return; }
-    const send = (topic, event, payload) => ws.readyState === 1 && ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
-    ws.onopen = async () => {
-      const t = session ? await token() : null;
-      const payload = { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: [{ event: '*', schema: 'public', table: 'office_tasks' }] } };
-      if (t) payload.access_token = t;
-      send('realtime:office-tasks', 'phx_join', payload);
-      clearInterval(hb); hb = setInterval(() => send('phoenix', 'heartbeat', {}), 25000);
-    };
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.event === 'phx_reply' && m.topic === 'realtime:office-tasks') {
-        const ok = m.payload && m.payload.status === 'ok';
-        if (ok && !live) { live = true; retry = 0; refresh(); }
-        if (!ok) console.warn('Realtime に入れませんでした', m.payload);
-      } else if (m.event === 'postgres_changes' || m.event === 'INSERT' || m.event === 'UPDATE' || m.event === 'DELETE') {
-        refresh();
-      } else if (m.event === 'phx_error' || m.event === 'phx_close') { live = false; }
-    };
-    ws.onclose = () => {
-      live = false; clearInterval(hb);
-      const wait = Math.min(60000, 2000 * 2 ** retry++);
-      setTimeout(connect, wait);
-    };
-    ws.onerror = () => { try { ws.close(); } catch (e) { /* なにもしない */ } };
-  }
-
-  /* ---------- ログイン・ログアウト・書き込み ---------- */
-  async function login(email, password) {
-    const r = await fetch(`${SB.url}/auth/v1/token?grant_type=password`, {
-      method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!r.ok) throw new Error('login');
-    save(pick(await r.json()));
-  }
-  async function logout() {
-    const t = session && session.access_token;
-    save(null);
-    if (t) fetch(`${SB.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: SB.key, Authorization: `Bearer ${t}` } }).catch(() => {});
-  }
+  /* ---------- 書き込み ---------- */
   async function act(fn, okMsg) {
     if (busy) return false; busy = true; msg = ''; render();
     let ok = true;
@@ -158,7 +81,7 @@
       const pw = el('input'); pw.type = 'password'; pw.placeholder = 'パスワード'; pw.required = true; pw.autocomplete = 'current-password';
       const go = el('button', 'tbtn primary', 'ログイン'); go.type = 'submit';
       f.append(em, pw, go);
-      f.onsubmit = ev => { ev.preventDefault(); act(async () => { await login(em.value.trim(), pw.value); formOpen = false; reconnect(); }, 'ログインしました'); };
+      f.onsubmit = ev => { ev.preventDefault(); act(async () => { await S.login(em.value.trim(), pw.value); formOpen = false; }, 'ログインしました'); };
       box.appendChild(f);
       setTimeout(() => em.focus(), 0);
     } else if (key === 'add') {
@@ -179,7 +102,6 @@
       box.appendChild(f);
     }
   }
-  function reconnect() { live = false; if (ws) { try { ws.close(); } catch (e) { /* なにもしない */ } } }
 
   // 文を直す：Enter か欄の外を押すと保存、Esc でやめる
   function startEdit(li, title, tk) {
@@ -224,7 +146,7 @@
 
   function render() {
     const ul = $('tasks'); if (!ul) return;
-    const inn = !!session;
+    const inn = S.loggedIn;
     let box = $('taskForms');
     if (!box) { box = el('div', 'tforms'); box.id = 'taskForms'; ul.parentNode.insertBefore(box, ul); }
     const head = $('taskTools'), note = $('taskNote');
@@ -233,7 +155,7 @@
     if (head) {
       head.textContent = '';
       const b = el('button', 'tbtn', inn ? 'ログアウト' : formOpen ? '閉じる' : 'ログイン'); b.type = 'button';
-      b.onclick = () => { if (inn) { logout(); reconnect(); msg = ''; } else formOpen = !formOpen; render(); };
+      b.onclick = () => { if (inn) { S.logout(); msg = ''; } else formOpen = !formOpen; render(); };
       head.appendChild(b);
     }
     renderForms(box, inn);
@@ -274,13 +196,14 @@
     const mine = tasks.filter(t => !t.done && t.assignee === id);
     return { open: mine.length, late: mine.some(t => overdue(t.due)) };
   }
-  window.officeTasks = { enabled: true, render, refresh, deskBadge, get live() { return live; } };
+  window.officeTasks = { enabled: true, render, refresh, deskBadge, get live() { return S.live; } };
   refresh();
-  connect();
+  S.subscribe('office_tasks', () => refresh());
+  S.onAuth(() => render());
   let lastPoll = Date.now();
   setInterval(() => {
     if (document.hidden || busy) return;
-    if (Date.now() - lastPoll < (live ? POLL_LIVE_MS : POLL_MS)) return;
+    if (Date.now() - lastPoll < (S.live ? POLL_LIVE_MS : POLL_MS)) return;
     lastPoll = Date.now(); refresh();
   }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

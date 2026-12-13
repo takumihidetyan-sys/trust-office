@@ -1,0 +1,59 @@
+/* みんなのオフィス：設定画面 */
+.settings-page .top{position:sticky;top:0;z-index:5}
+.gear.back{font-size:13px}
+.settings{max-width:760px;margin:16px auto 48px;padding:0 14px;display:flex;flex-direction:column;gap:14px}
+.settings .card{padding:14px 16px}
+.settings .card h2{font-size:17px;margin-bottom:4px}
+.hint{font-size:13px;color:var(--ink-soft);line-height:1.7;margin:0 0 10px}
+.settings .toast{position:fixed;bottom:20px}
+
+/* ログイン */
+.auth{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.auth .state{font-weight:700;font-size:14px;flex:1 1 auto}
+.auth .state.off{color:#7a4208}
+.auth input{font:inherit;font-size:16px;border:1.5px solid #cdd3e0;border-radius:8px;padding:6px 10px;min-width:0;flex:1 1 180px}
+
+/* ボタン・入力（タスク欄の .tbtn と同じ見た目） */
+.settings .tbtn{font-size:13px}
+.settings input[type=text],.settings input[type=time],.settings input[type=number],.settings select{
+  font:inherit;font-size:15px;border:1.5px solid #cdd3e0;border-radius:8px;padding:5px 8px;background:#fff;color:var(--ink);min-width:0}
+.settings input:focus,.settings select:focus{outline:2px solid var(--teal);outline-offset:0;border-color:var(--teal)}
+.settings input:disabled,.settings select:disabled{background:#f4f1ea;color:var(--ink-soft)}
+.dirty input[type=text],.dirty input[type=time],.dirty input[type=number],.dirty select{border-color:#e8a53a}
+
+/* キャラ */
+.chars{display:flex;flex-direction:column}
+.char{display:grid;grid-template-columns:64px 1fr;gap:6px 12px;align-items:center;padding:10px 0}
+.char + .char{border-top:1px dashed #efe4d2}
+.char-ava{width:64px;height:64px;border-radius:50%;background:#f3ead9;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;grid-row:span 2;border:2px solid var(--line)}
+.char-ava img{height:104px;width:auto;margin-top:-3px;image-rendering:pixelated}
+.char-ava.custom img{width:100%;height:100%;object-fit:cover;margin:0;image-rendering:auto}
+.char-fields{display:flex;flex-wrap:wrap;gap:6px}
+.char-fields label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:var(--ink-soft);flex:1 1 140px}
+.char-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.file-btn{position:relative;overflow:hidden}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.char-id{font-size:11px;color:var(--ink-soft);margin-left:auto}
+
+/* ルーティン */
+.rgroup + .rgroup{margin-top:12px}
+.rgroup h3{margin:0 0 4px;font-size:14px;letter-spacing:.06em;color:var(--ink-soft);display:flex;align-items:center;gap:8px}
+.rrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0}
+.rrow + .rrow{border-top:1px dashed #efe4d2}
+.rrow .rtext{flex:1 1 220px}
+.rrow input[type=number]{width:4.2em}
+.rrow input[type=time]{width:7.2em}
+.rrow select{width:4.2em}
+.chk{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.chk input{width:16px;height:16px;margin:0}
+.rrow .tdel{font-size:18px}
+.rrow.new{background:#fffbea;margin:0 -8px;padding:7px 8px;border-radius:8px}
+.unit{font-size:13px;font-weight:700;color:var(--ink-soft)}
+
+@media (max-width:700px){
+  .settings{margin-top:10px;padding:0 10px}
+  .char{grid-template-columns:52px 1fr}
+  .char-ava{width:52px;height:52px}
+  .char-ava img{height:86px}
+  .settings input[type=text],.settings input[type=time],.settings input[type=number],.settings select{font-size:16px}
+}

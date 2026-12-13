@@ -176,3 +176,10 @@ button.task-title:hover{background:#f4f1ea}
 .rt.next + .rt{border-top-color:transparent}
 .rt.next .rt-what{font-weight:700}
 .badge.next{background:#e8873a;color:#fff}
+
+/* 設定へのボタン（ヘッダー） */
+.gear{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:#d6def0;text-decoration:none;font-size:15px;font-weight:700;border:1.5px solid rgba(214,222,240,.35);border-radius:999px;padding:3px 10px}
+.gear span{font-size:12px}
+.gear:hover{background:rgba(255,255,255,.1);color:#fff}
+@media (max-width:700px){.gear span{display:none}.gear{padding:3px 8px}}
+.ava.custom img{width:100%;height:100%;object-fit:cover;margin-top:0;border-radius:50%}

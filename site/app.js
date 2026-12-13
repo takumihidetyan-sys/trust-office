@@ -58,6 +58,9 @@ const CAST = [
 ];
 const BY = Object.fromEntries(CAST.map(c => [c.id, c]));
 const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: 'chibishiba', clawd: 'claude', chatgpt: 'chappy', antigravity: 'gemini' };
+// 設定画面（Supabase）から来るもの：チャットのアイコン、ルーティン
+const ICONS = {};
+let routinesOverride = null;
 const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || null;
 
 const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
@@ -588,7 +591,7 @@ $('paper').addEventListener('click', () => setPaper(!paperOpen));
 
 function avatar(id) {
   const c = castOf(id); const box = el('span', 'ava');
-  if (c) { const im = el('img'); im.src = `assets/sprites/${c.id}.png`; im.alt = ''; box.appendChild(im); }
+  if (c) { const im = el('img'); im.src = ICONS[c.id] || `assets/sprites/${c.id}.png`; im.alt = ''; if (ICONS[c.id]) box.classList.add('custom'); box.appendChild(im); }
   return box;
 }
 const nameOf = who => (castOf(who) || {}).name || String(who || '');
@@ -682,7 +685,7 @@ function renderRoutines() {
   const t = jst(nowMs()), now = nowMs();
   renderRoutines.lastMin = Math.floor(t.min);
   ul.textContent = '';
-  const R = state.routines;
+  const R = routinesOverride || state.routines;
   const groups = [['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']];
   if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); return; }
   // いちばん近い1件
@@ -1448,7 +1451,7 @@ function tick(t, initial) {
     }
   }
   // ルーティンの時刻になったら、ラスカるる（るる）がひとこと言い、ルーティン欄が光る
-  const R = state.routines;
+  const R = routinesOverride || state.routines;
   [...R.daily.map(r => ['daily', r]), ...R.weekly.filter(r => String(r.weekday).startsWith(WD[t.wd])).map(r => ['weekly', r]), ...R.monthly.filter(r => r.day === t.d).map(r => ['monthly', r])]
     .filter(([, r]) => { const m = parseHM(r.time); return m != null && crossed(m); })
     .forEach(([, r], i, all) => {
@@ -1536,6 +1539,12 @@ function start() {
 }
 if (qs.has('debug')) window.__office = { actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)) };
 // タスク欄（tasks.js）に渡すもの
-window.__officeKit = { $, el, CAST, nameOf, getState: () => state, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); } };
+window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
+  // 設定画面の内容をオフィスに反映する
+  applyCharacters(rows) {
+    rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
+    renderChat(); renderTasks();
+  },
+  setRoutines(r) { routinesOverride = r; renderRoutines(); }, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); } };
 preload().then(start);
 })();
