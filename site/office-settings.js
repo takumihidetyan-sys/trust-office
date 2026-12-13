@@ -9,7 +9,7 @@
     try {
       const rows = await S.api('office_characters?select=id,name,role,icon_path');
       K.applyCharacters(rows.map(r => ({ id: r.id, name: r.name, role: r.role, icon: r.icon_path ? S.publicUrl(r.icon_path) : null })));
-    } catch (e) { console.warn('キャラの設定を読めませんでした', e); }
+    } catch (e) { console.warn('キャラの設定を読めませんでした', e); K.bootPart && K.bootPart('chars'); }
   }
   // 表の行を、app.js が使う { daily, weekly, monthly } の形にする
   function toRoutines(rows) {
@@ -25,7 +25,7 @@
   }
   async function loadRoutines() {
     try { K.setRoutines(toRoutines(await S.api('office_routines?select=kind,weekday,day,time,approx,every_hour,text&order=id'))); }
-    catch (e) { console.warn('ルーティンを読めませんでした', e); }
+    catch (e) { console.warn('ルーティンを読めませんでした', e); K.bootPart && K.bootPart('routines'); }
   }
   loadCharacters(); loadRoutines();
   S.subscribe('office_characters', loadCharacters);

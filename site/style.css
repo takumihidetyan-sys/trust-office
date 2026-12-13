@@ -706,3 +706,60 @@ html.is-day .rt-now + .rt-next{border-top-color:rgba(23,35,61,.12)}
 /* AIチャット：上の端で吹き出しが途中で切れて見えないよう、上をうっすら消す */
 .chat{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px);mask-image:linear-gradient(to bottom,transparent 0,#000 16px)}
 .nw{white-space:nowrap}
+
+/* ================= v9（2026-12-14） ================= */
+/* 固定の上の帯の下に、飛んだ先が隠れないように */
+html{scroll-padding-top:88px}
+.char-card{scroll-margin-top:88px;scroll-margin-bottom:12px}
+
+/* AIチャット：窓を短くする。最新（いちばん下）から始める。なめらかスクロールは途中で止まることがあるので使わない */
+.chat{max-height:40vh;scroll-behavior:auto}
+@media (min-width:1280px){
+  .panel-right{height:auto}
+  .panel-right .chat-card{flex:0 0 auto}
+  .panel-right .chat{flex:0 0 auto;max-height:min(52vh,520px);min-height:220px}
+}
+@media (max-width:900px){.chat{max-height:46vh}}
+.msg-tag{font-size:12px;font-weight:700;color:var(--ink-soft);border:1px solid var(--line);border-radius:999px;padding:0 7px;white-space:nowrap}
+.msg-tag.real{color:#1d5fa8;background:#e6f4ff;border-color:#b9dcff}
+html:not(.is-day) .msg-tag.real{color:#cfe7ff;background:rgba(80,150,230,.22);border-color:rgba(120,180,255,.45)}
+.chat-legend{margin:0 0 6px;font-size:12px;color:var(--ink-soft)}
+
+/* 日報：手動の朝モードで隠している理由だけを出すとき */
+.daily-card.why .daily-grid{display:none}
+.daily-card.why .daily-note{margin-top:2px;font-size:13px}
+
+/* ルーティン・カレンダー：オフィスのイベント（週はじめの朝礼など） */
+.rt .badge.event{background:#fff1d6;color:#8a4b00}
+html:not(.is-day) .rt .badge.event{background:rgba(240,160,64,.22);color:#ffd39a}
+.cal-list li.c-ev::before{background:var(--accent)}
+
+/* メンバー欄：7人のボタン（姿が見えないときもキーボードでも説明を開ける） */
+.members{display:flex;flex-wrap:wrap;gap:6px;margin:8px 2px 0}
+.mem{display:inline-flex;align-items:center;gap:6px;font:inherit;min-height:40px;padding:3px 10px 3px 4px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-align:left}
+.mem .ava{width:28px;height:28px}
+.mem .ava img{height:48px}
+.mem-tx{display:grid;line-height:1.15}
+.mem-tx b{font-size:13px}
+.mem-tx small{font-size:12px;font-weight:700;color:var(--ink-soft)}
+.mem.in .mem-tx small{color:#0b7468}
+html:not(.is-day) .mem.in .mem-tx small{color:#8eeee0}
+.mem.away .mem-tx small{color:#a8550f}
+html:not(.is-day) .mem.away .mem-tx small{color:#ffd39a}
+.mem.off{border-style:dashed} /* 薄くすると小さい文字が読みにくくなるので、枠を点線にするだけ */
+.mem:hover{border-color:var(--teal)}
+.mem:active{transform:scale(.96)}
+.mem:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+/* 1日デモの説明：広い画面では左下の床の外（休憩室の手前）に小さく。キャラにかぶさらないように */
+@media (min-width:641px){
+  .demo-cap{width:min(340px,40%);padding:8px 12px 10px}
+  .demo-cap .demo-title{font-size:16px}
+  .demo-cap .demo-text{font-size:13px;line-height:1.5}
+  .demo-cap:hover{opacity:.3}
+}
+
+/* 3D：不在のキャラの名札は、ふだんの居場所に薄く */
+.o3-tag.gone .o3-name{opacity:.85}
+/* スマホ：メンバー欄は1行にして横にずらす（縦に3段も取らないように） */
+@media (max-width:640px){.members{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.mem{flex:0 0 auto}}

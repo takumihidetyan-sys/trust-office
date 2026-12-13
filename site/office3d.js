@@ -519,9 +519,13 @@ export function mount(kit, host) {
     for (const A of actors) {
       const { a } = A;
       const vis = A.holder.visible && a.alpha > 0.3;
-      A.head.getWorldPosition(tmp); tmp.y += 0.12;
+      // 退社・外出で姿がないときも、2Dと同じように、ふだんの居場所の上に「不在」などの名札を出す（2Dと3Dで在席の見え方をそろえる）
+      if (vis) { A.head.getWorldPosition(tmp); tmp.y += 0.12; }
+      else { const hp = W.homeOf(a.c); tmp.set(hp[0], 1.55, hp[1]); }
       const p = toScreen(tmp, w, h);
-      if (!vis || !p.ok) { A.tag.style.display = 'none'; A.bubble.classList.remove('show'); continue; }
+      if (!p.ok) { A.tag.style.display = 'none'; A.bubble.classList.remove('show'); continue; }
+      A.tag.classList.toggle('gone', !vis);
+      if (!vis) A.bubble.classList.remove('show');
       A.tag.style.display = '';
       const work = a.c.id === 'rascalulu' && W.museWork ? W.museWork() : '';
       const st = W.presenceOf ? W.presenceOf(a) : { k: 'in', label: a.c.role };
@@ -536,7 +540,7 @@ export function mount(kit, host) {
       }
       A.tag.classList.toggle('work', !!work);
       A.tag.title = `${a.c.name}｜${a.c.role}`;
-      A.tag.style.opacity = W.isSeated(a) ? '1' : '0.85';
+      A.tag.style.opacity = !vis ? '0.7' : W.isSeated(a) ? '1' : '0.85';
       items.push({ A, x: p.x, y0: p.y, y: p.y, w: A.tag.offsetWidth, h: A.tag.offsetHeight });
     }
     // 手前（画面の下）から置き、重なった名札は上へずらす
@@ -570,7 +574,8 @@ export function mount(kit, host) {
       A.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       A.tag.style.setProperty('--lift', `${Math.max(0, y0 - y).toFixed(1)}px`);
       const napping = a.pose === 'nap' && !a.path.length;
-      const text = a.bubble && now <= a.bubble.until ? a.bubble.text : napping ? 'Z'.repeat(1 + Math.floor((now / 600) % 3)) : '';
+      const gone = !(A.holder.visible && a.alpha > 0.3);
+      const text = gone ? '' : a.bubble && now <= a.bubble.until ? a.bubble.text : napping ? 'Z'.repeat(1 + Math.floor((now / 600) % 3)) : '';
       if (A.bubble.textContent !== text) A.bubble.textContent = text;
       A.bubble.classList.toggle('show', !!text);
       A.bubble.classList.toggle('zzz', !!text && napping && !(a.bubble && now <= a.bubble.until));

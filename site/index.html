@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="booting">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -40,7 +40,7 @@
       <button class="paper-head" id="paperOpen" type="button" aria-haspopup="dialog" aria-controls="paperModal"><span class="paper-title">朝刊</span><span class="paper-date" id="paperDate"></span><span class="paper-first" id="paperFirst"></span><span class="paper-count" id="paperCount"></span><span class="paper-go">開いて読む</span></button>
     </section>
     <div class="view-wrap">
-      <button type="button" class="demo-btn" id="demoBtn" aria-pressed="false" title="1日の流れ（出社→朝刊→会議→相談→昼休み→調査→完了→投稿→退社）を数分で見せます">▶ 1日デモ</button>
+      <button type="button" class="demo-btn" id="demoBtn" aria-pressed="false" title="1日の流れを早回しで見せます">▶ 1日デモ</button>
       <div class="demo-cap" id="demoCap" hidden aria-live="polite">
         <div class="demo-top"><span class="demo-step" id="demoStep"></span><button type="button" class="demo-stop" id="demoStop" aria-label="デモを止める">止める</button></div>
         <div class="demo-title" id="demoTitle"></div>
@@ -88,6 +88,7 @@
         <p class="o3-msg" id="o3msg" hidden></p>
       </div>
     </div>
+    <div class="members" id="members" role="group" aria-label="メンバー（押すと説明カード）"></div>
     <p class="scroll-hint" id="scrollHint">← 横にずらすと、休憩室や資料室も見えます →</p>
     <p class="office-foot"><span id="phase">いつものオフィス</span><span class="dot" id="syncDot" title="状態ファイルの取得状況"></span><span id="sync">読み込み中</span></p>
   </section>
@@ -110,6 +111,7 @@
     </section>
     <section class="card chat-card">
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>AIチャット <small>表示のみ</small></h2>
+      <p class="chat-legend">📝記録＝本当の記録。ほかはオフィスの中の会話。リモート＝オフィスにいない時間の発言</p>
       <ol class="chat" id="chat"></ol>
     </section>
   </aside>

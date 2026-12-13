@@ -1,6 +1,7 @@
 /* みんなのオフィス：設定画面
    - キャラの名前・役割・チャットのアイコン、ルーティンを直す
-   - だれでも見られる。直せるのはログインした名簿の人だけ（RLS で守る） */
+   - 中身（キャラ・ルーティン）を見る・直すのは、ログインした名簿の人だけ。ログインしていないときはログインの欄だけ出す
+     （保存は RLS でも守る。内部のIDは画面に出さない） */
 (() => {
   const S = window.officeSB;
   const $ = id => document.getElementById(id);
@@ -32,7 +33,7 @@
       out.onclick = () => { S.logout(); };
       row.append(out);
     } else {
-      row.append(el('span', 'state off', '見るだけ：直すにはログインしてください'));
+      row.append(el('span', 'state off', '設定を見る・直すには、ログインしてください'));
       const f = el('form', 'auth'); f.style.flex = '1 1 100%';
       const em = el('input'); em.type = 'email'; em.placeholder = 'メールアドレス'; em.required = true; em.autocomplete = 'username';
       const pw = el('input'); pw.type = 'password'; pw.placeholder = 'パスワード'; pw.required = true; pw.autocomplete = 'current-password';
@@ -48,7 +49,12 @@
     }
     box.append(row);
   }
-  S.onAuth(() => { renderAuth(); renderChars(); renderRoutines(); });
+  // ログインしていないときは、キャラとルーティンの欄を隠す（入力欄が並んで、直せそうに見えないように）
+  function gate() {
+    document.querySelectorAll('.need-login').forEach(x => { x.hidden = !can(); });
+    if (can()) { loadChars(); loadRoutines(); } else { chars = []; routines = []; $('chars').textContent = ''; $('routines').textContent = ''; }
+  }
+  S.onAuth(() => { renderAuth(); gate(); });
 
   /* ---------- キャラ ---------- */
   async function loadChars() {
@@ -77,7 +83,7 @@
       const save = el('button', 'tbtn primary', '保存'); save.type = 'button'; save.disabled = true;
       const pickB = el('label', 'tbtn file-btn', 'アイコンを変える'); const file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp,image/gif'; pickB.append(file);
       const reset = el('button', 'tbtn', '元の絵に戻す'); reset.type = 'button'; reset.hidden = !c.icon_path;
-      acts.append(save, pickB, reset, el('span', 'char-id', c.id));
+      acts.append(save, pickB, reset);
       row.append(fields, acts);
       const ro = !can();
       [name, role, file].forEach(x => { x.disabled = ro; });
@@ -215,10 +221,10 @@
     if (!pendingReload || anyDirty()) return;
     pendingReload = false; loadChars(); loadRoutines();
   }
-  const onRemote = () => { pendingReload = true; if (!anyDirty()) flushReload(); };
+  const onRemote = () => { if (!can()) return; pendingReload = true; if (!anyDirty()) flushReload(); };
 
   renderAuth();
-  loadChars(); loadRoutines();
+  gate();
   S.subscribe('office_characters', onRemote);
   S.subscribe('office_routines', onRemote);
   window.addEventListener('beforeunload', ev => { if (anyDirty()) { ev.preventDefault(); ev.returnValue = ''; } });
