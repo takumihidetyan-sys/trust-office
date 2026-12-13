@@ -191,7 +191,7 @@ function museTarget(c, w, m) {
   switch (w.kind.place) {
     case 'news': return m - w.start < 1 ? { key: 'news-door', pos: DOOR_IN, visible: true, pose: 'stand' } : { key: 'news-hand', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
     case 'door': return { key: 'muse-door', pos: DOOR_IN, visible: true, pose: 'stand' };
-    case 'archive': return { key: 'muse-archive', pos: exitOf(BY.obsidian), visible: true, pose: 'stand' };
+    case 'archive': return { key: 'muse-archive', pos: [ARCHIVE_SPOT[0] - 1.0, ARCHIVE_SPOT[1] + 0.5], visible: true, pose: 'stand' };
     case 'minitaku': return m - w.start < 2 ? sit : { key: 'muse-post', pos: exitOf(BY.minitaku), visible: true, pose: 'stand' };
     default: return sit;
   }
