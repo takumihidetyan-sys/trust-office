@@ -963,3 +963,6 @@ html.is-day .us-at.warn{color:#8a4300}html.is-day #usageNote.warn{color:#8a4300;
 .pn-what{display:block;margin-top:2px}
 .pl-ticks span{white-space:nowrap}
 .pl-ticks span:last-child{transform:translateX(-100%)}
+/* 使用量の見出し：名前の途中で折れないように。狭いときは取得時刻を次の行の右へ */
+.us-head{flex-wrap:wrap;row-gap:0}
+.us-head b,.us-sub,.us-at{white-space:nowrap}
