@@ -46,7 +46,7 @@ KINDS = {
 ACCOUNTS = {
     'meguru': 'meguru', 'めぐる': 'meguru', '@meguru.app': 'meguru', 'meguru.app': 'meguru',
     'ちびたく': 'chibitaku', 'chibitaku': 'chibitaku', '@chibitaku.lab': 'chibitaku', 'chibitaku.lab': 'chibitaku',
-    'トラスト': 'trust', 'trust': 'trust',
+    'トラスト': 'trust', 'trust': 'trust', '@trust.7700': 'trust', 'trust.7700': 'trust',
 }
 WEATHER = {'晴れ': 'sunny', 'はれ': 'sunny', 'くもり': 'cloudy', '曇り': 'cloudy', '雨': 'rain', 'あめ': 'rain', '雪': 'snow', 'ゆき': 'snow'}
 STATUS_OK = {'予定', '予約済み', '投稿済み'}

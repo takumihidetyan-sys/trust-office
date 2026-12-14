@@ -541,11 +541,11 @@ function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
 // インスタの3アカウント（v11）。担当キャラが投稿ボタンを押し、伸びた・節目を知らせる
-// トラストのアカウント名（@）は未確定。決まるまで「トラスト（準備中）」と出し、実在しない名前は書かない
+// トラスト（合同会社トラスト）は @trust.7700（2026-12-15 代表が確定）
 const ACCTS = [
   { k: 'meguru', name: 'meguru', handle: '@meguru.app', owner: 'minitaku' },
   { k: 'chibitaku', name: 'ちびたく', handle: '@chibitaku.lab', owner: 'rascalulu' },
-  { k: 'trust', name: 'トラスト', handle: '', owner: 'chibishiba', soon: true },
+  { k: 'trust', name: 'トラスト', handle: '@trust.7700', owner: 'chibishiba' },
 ];
 const acctOf = k => ACCTS.find(a => a.k === k) || null;
 const lastPick = new WeakMap(); // 同じ一覧から続けて同じ文を選ばない
