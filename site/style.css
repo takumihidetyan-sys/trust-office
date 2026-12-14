@@ -870,3 +870,14 @@ html.is-day .flow-guide a{color:#0d7d73}
 .np-sec-name{break-after:avoid}
 /* 狭い画面では、朝刊の帯は一面の見出しだけ（2行目の見出しが途中で切れないように） */
 @media (max-width:700px){.paper-first{height:1.45em}.paper-first .pf:not(.lead){display:none}}
+/* v11 磨き：発信ボードの棒は、数字の欄を固定幅にして3本の始まりをそろえる（長さで比べられるように） */
+.ig-row{grid-template-columns:118px 1fr 64px}
+.ig-num{min-width:0}
+/* メンバー一覧：パネルと同じ角（6px）の、幅のそろった格子に。1行目は名前＋📱担当、2行目は状態＋役割 */
+.members{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px}
+.mem{border-radius:6px;padding:3px 8px 3px 4px;min-width:0}
+.mem-tx{min-width:0}
+.mem-top{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.mem-tx small{flex-wrap:nowrap;white-space:nowrap}
+.mem-acct{font-size:11px;font-weight:700;color:var(--ink-soft)}
+@media (max-width:640px){.members{display:flex}}

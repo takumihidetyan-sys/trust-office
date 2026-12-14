@@ -2861,10 +2861,12 @@ function renderMembers() {
     b.appendChild(avatar(c.id));
     // 役割・担当アカウント・状態は、キャラの上ではなくここに書く（v11）
     const ac = ACCTS.find(x => x.owner === c.id);
-    const tx = el('span', 'mem-tx'); tx.appendChild(el('b', null, c.name));
+    // 1行目：名前＋担当アカウント、2行目：状態＋役割（どのボタンも幅をそろえて2行に収める）
+    const tx = el('span', 'mem-tx'); const top = el('span', 'mem-top'); top.appendChild(el('b', null, c.name));
+    if (ac) top.appendChild(el('span', 'mem-acct', `📱${ac.name}`));
+    tx.appendChild(top);
     const sub = el('small', null); sub.appendChild(el('span', 'mem-st', st.k === 'in' ? '在席' : st.label));
     if (c.role) sub.appendChild(el('span', 'mem-role', c.role));
-    if (ac) sub.appendChild(el('span', 'mem-acct', `📱${ac.name}`));
     tx.appendChild(sub); b.appendChild(tx);
     b.setAttribute('aria-label', `${c.name}（${st.k === 'in' ? '在席' : st.label}・${c.role || ''}${ac ? '・' + ac.name + '担当' : ''}）の説明を見る`);
     b.onclick = () => openCard(c.id);
