@@ -966,3 +966,28 @@ html.is-day .us-at.warn{color:#8a4300}html.is-day #usageNote.warn{color:#8a4300;
 /* 使用量の見出し：名前の途中で折れないように。狭いときは取得時刻を次の行の右へ */
 .us-head{flex-wrap:wrap;row-gap:0}
 .us-head b,.us-sub,.us-at{white-space:nowrap}
+
+/* ================= 3列の配置（2026-12-15） ================= */
+/* 右の列は 日報・AIチャットだけにして、チャットを列の高さいっぱいにする。
+   発信ボード・使用量はオフィスの下（カレンダー・連携のしくみと同じ段）に並べる */
+@media (min-width:1280px){
+  .panel-right{height:calc(100vh - 90px);overflow:hidden}
+  .panel-right .chat-card{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .panel-right .chat{flex:1 1 auto;max-height:none;min-height:0}
+  .panel-right .daily-card{flex:0 0 auto}
+  .layout > .panel-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 右の列の日報：数のタイルを小さく4つ並べにして、AIチャットの高さを残す（チャットは最低でも 260px） */
+@media (min-width:1280px){
+  .panel-right .daily-card{max-height:45%;overflow-y:auto;scrollbar-width:thin}
+  .panel-right .daily-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .panel-right .daily-item{grid-template-columns:1fr;grid-template-rows:auto auto auto;justify-items:center;text-align:center;padding:4px 2px;row-gap:0}
+  .panel-right .daily-item.wide{justify-items:start;text-align:left;grid-template-columns:auto 1fr;grid-template-rows:auto auto}
+  .panel-right .daily-item:not(.wide):nth-child(odd):last-child,.panel-right .daily-item:not(.wide):nth-child(odd):has(+ .daily-item.wide){grid-column:auto}
+  .panel-right .daily-ic{grid-row:auto;font-size:15px}
+  .panel-right .daily-item.wide .daily-ic{grid-row:1 / span 2}
+  .panel-right .daily-label{font-size:11px;line-height:1.25;word-break:auto-phrase;overflow-wrap:normal}
+  .panel-right .daily-val{white-space:nowrap;font-size:11px}
+  .panel-right .daily-val b{font-size:16px}
+  .panel-right .chat-card{min-height:260px}
+}

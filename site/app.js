@@ -1760,13 +1760,26 @@ function renderPlan() {
   const lg = $('planLegend'); if (lg) lg.textContent = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`;
 }
 
-// 「今日の予定」欄の置き場所：3列（1280px以上）は左の列のいちばん上。それより狭いときは、右の列（オフィスのすぐ次に来る列）のいちばん上
+// 欄の置き場所（2026-12-15 たくみ「3列配置から」）
+//  3列（1280px以上）：左＝今日の予定・タスク・ルーティン／真ん中のオフィスの下＝発信ボード・使用量・カレンダー・連携のしくみ／右＝日報・AIチャット（列の高さいっぱい）
+//  それより狭いとき：右の列（オフィスのすぐ次に来る列）に 今日の予定→発信ボード→使用量→日報→AIチャット
 const planMQ = matchMedia('(min-width:1280px)');
 function placePlan() {
-  const c = $('planCard'), to = document.querySelector(planMQ.matches ? '.panel-left' : '.panel-right');
-  if (c && to && to.firstElementChild !== c) to.prepend(c);
-  const L = document.querySelector('.panel-left'), Rt = document.querySelector('.panel-right');
-  if (L && Rt) { L.setAttribute('aria-label', (planMQ.matches ? '今日の予定・' : '') + 'タスク・ルーティン'); Rt.setAttribute('aria-label', (planMQ.matches ? '' : '今日の予定・') + '発信ボード・使用量・日報・AIチャット'); }
+  const wide = planMQ.matches, L = document.querySelector('.panel-left'), Rt = document.querySelector('.panel-right'), B = document.querySelector('.panel-bottom');
+  const c = $('planCard'), ig = $('instaCard'), us = $('usageCard');
+  if (!L || !Rt || !B) return;
+  if (wide) {
+    if (c && L.firstElementChild !== c) L.prepend(c);
+    if (us && B.firstElementChild !== us) B.prepend(us);
+    if (ig && B.firstElementChild !== ig) B.prepend(ig);
+  } else {
+    if (us && Rt.firstElementChild !== us) Rt.prepend(us);
+    if (ig && Rt.firstElementChild !== ig) Rt.prepend(ig);
+    if (c && Rt.firstElementChild !== c) Rt.prepend(c);
+  }
+  L.setAttribute('aria-label', (wide ? '今日の予定・' : '') + 'タスク・ルーティン');
+  Rt.setAttribute('aria-label', wide ? '日報・AIチャット' : '今日の予定・発信ボード・使用量・日報・AIチャット');
+  B.setAttribute('aria-label', (wide ? '発信ボード・使用量・' : '') + 'カレンダー・連携のしくみ');
 }
 planMQ.addEventListener('change', placePlan); placePlan();
 
