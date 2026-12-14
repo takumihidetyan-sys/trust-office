@@ -2665,7 +2665,7 @@ window.__officeKit = { $, el, elP, CAST, nameOf, getState: () => state,
   toast: text => toast(text),
   world: { GX, GY, PLANTS, COPIER, DESK_CAST, actors, byId: A, CAST, seatOf, homeOf, FLOOR, FLOOR_DAY, zoneOf, WINDOWS, MEET_C, NAP, PENDING_BOX, pendingCount, effects, reduceMotion,
     isSeated, presenceOf, isNight, isDusk, isDark, lightMode: () => lightMode, isNightEmpty, skyColors, decorOf, weatherKey, drawView, getState: () => state,
-    time: () => jst(nowMs()), jstOf: jst, museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} ${short12(dispName(w.text))}` : ''; } } };
+    time: () => jst(nowMs()), jstOf: jst, special: () => specialOf(jst(nowMs())), museWork: () => { const w = museWorkNow(jst(nowMs())); return w ? `${w.kind.icon} ${short12(dispName(w.text))}` : ''; } } };
 /* ---------- キャラの説明カード：キャラ（2Dの絵・名札、3Dの名札、連携のしくみの図）を押すと出る ---------- */
 // 「どんなキャラ？」はオフィスでの設定。チャッピー＝ChatGPT、ジェミたん＝Gemini は名前からの対応（違えばここを直す）
 const CHAR_INFO = {

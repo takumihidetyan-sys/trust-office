@@ -778,3 +778,14 @@ html:not(.is-day) .mem.away .mem-tx small{color:#ffd39a}
 /* v11：文節のまとまり（.ph）は中で折らない。ルーティン欄・タスク欄の説明文も同じ */
 .ph{white-space:nowrap}
 .rt-what,.rt-v,.rt-k,.rt-hourly,.rt-legend span,.task-title,.task-legend{line-break:strict;word-break:auto-phrase}
+/* BGM（2026-12-14）：設定ボタンの左に「♪」。流れているあいだだけ音量のつまみを出す */
+.bgm-sw{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.mode-sw + .bgm-sw{margin-left:0}
+.bgm-sw + .gear{margin-left:0}
+button.gear.bgm{font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:transform .12s ease,background-color .2s ease}
+button.gear.bgm:active{transform:scale(.94)}
+button.gear.bgm[aria-pressed="true"]{background:rgba(44,201,181,.18);border-color:rgba(44,201,181,.7);color:#fff}
+html.is-day button.gear.bgm[aria-pressed="true"]{background:rgba(20,167,154,.14);border-color:#14a79a;color:#0f5f58}
+.bgm-vol{width:76px;accent-color:#2cc9b5}
+@media (max-width:700px){.bgm-vol{display:none}} /* スマホは本体の音量ボタンで */
+@media (prefers-reduced-motion:reduce){button.gear.bgm{transition:none}}
