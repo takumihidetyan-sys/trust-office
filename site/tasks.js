@@ -163,6 +163,7 @@
     const mocW = stt.moc_working != null ? stt.moc_working : cnt(mocAll.filter(t => t.status === 'doing'));
     const mocN = stt.moc_pending != null ? stt.moc_pending : mocAll.filter(t => t.status !== 'doing').reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
     // 「この欄で足したタスクの残り」と「MOCの未着手の依頼書」は別のもの。足し算に見えないよう、分けて書く
+    if (note) note.title = '「この欄の残り」＝ここで足したタスクのうち終わっていない数。「未着手の依頼書」＝MOCフォルダの未着手の指示書の数（承認待ちの棚と同じ数。日報の「届いた依頼書」は今日届いた数）';
     if (note) note.textContent = [tasks ? `この欄の残り${open.length}件` : '', mocN ? `未着手の依頼書${mocN}件` : '', mocW ? `作業中${mocW}件` : '', inn ? 'ログイン中' : '表示のみ'].filter(Boolean).join('・');
     if (head) {
       head.textContent = '';
@@ -194,7 +195,7 @@
     }
     // るるが自動で数える行（未着手の依頼書 N件 など）は、読むだけで下に出す
     const autoRows = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
-    if (autoRows.length) ul.appendChild(elP('li', 'task-legend', '「この欄の残り」はここで足したタスクのうち終わっていない数。「未着手の依頼書」は、MOCフォルダの未着手の指示書を自動で数えたもの（承認待ちの棚の数と同じ。日報の「届いた依頼書」は今日届いた数で、別のもの）'));
+    // 数の説明は欄に書かず、見出しの数にマウスを乗せたときに出す（2026-12-15 たくみ「この文言いる？」）
     autoRows.forEach(tk => {
       const li = el('li', 'task auto');
       li.appendChild(el('span', 'check auto', '・'));
