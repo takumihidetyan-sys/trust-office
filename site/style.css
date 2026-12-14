@@ -1307,14 +1307,9 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .otools .demo-btn:active{transform:translateY(1px)}
 
 
-/* 朝刊が開く（2026-12-15 作り直し。たくみ「新聞の折りたたみから開くイメージ」）
-   1) 二つ折りの新聞（見えているのは上半分＝題字の面）が、上の朝刊の帯から降りてくる
-   2) 後ろに折り返してあった下半分が、折り目を軸に手前へ倒れてきて開く（折り目の影が消えていく）
-   閉じるときは逆。動きは app.js の openPaper / closePaper（Web Animations）で付ける */
-.np-modal.np-anim{animation:none;overflow:visible;perspective:1800px;background:transparent;box-shadow:none}
-.np-modal.np-anim > .np{position:relative;z-index:1;background:#f6f1e4;border-radius:6px}
-.np-modal.np-anim.half > .np{clip-path:inset(0 0 50% 0)}
-.np-modal.np-anim > .np-flap{position:absolute;inset:0;z-index:0;transform-origin:50% 50%;transform-style:preserve-3d;pointer-events:none}
-.np-modal.np-anim > .np-flap > .np{position:absolute;inset:0;max-height:none;background:#f6f1e4;border-radius:6px;clip-path:inset(50% 0 0 0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.np-modal.np-anim > .np-crease{position:absolute;left:0;right:0;top:50%;height:26px;margin-top:-13px;z-index:2;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(60,48,24,.28) 48%,rgba(255,255,255,.35) 52%,transparent)}
+/* 朝刊が開く 3D（2026-12-15）：動いているあいだは本物の紙面を透明にして、three.js の紙（.np3d-stage）を画面いっぱいの上に重ねる */
+.np-modal.np3d{background:transparent;box-shadow:none;overflow:visible}
+.np-modal.np3d > .np{opacity:0}
+.np-modal.np3d > .np-close,.np-modal.np3d .np-close{opacity:0}
+.np3d-stage{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5;filter:drop-shadow(0 26px 36px rgba(0,0,0,.45))}
 .np-modal[open]{animation:none} /* 開く動きは openPaper が付ける（前のふわっと出る動きが、開き終わりにもう一度かからないように） */

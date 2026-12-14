@@ -1461,74 +1461,55 @@ function fillPaperModal() {
   $('npFoot').textContent = `毎朝8:00、${nameOf('rascalulu')}が玄関で受け取り、${nameOf('minitaku')}が掲示板に貼ります`;
 }
 let paperOpener = null;
-// 朝刊を開くモーション（2026-12-15 作り直し。たくみ「新聞の折りたたみから開くイメージ」）
-//  二つ折りの新聞が帯から降りてくる → 後ろに折り返した下半分が、折り目を軸に手前へ倒れて開く。閉じるときは逆
-//  下半分は、記事の写しを下半分だけ見せた「めくれる紙」（.np-flap）。動きが終わったら写しは消す
-const NP_T = { drop: 520, flap: 720 };
-function npFlap(d) {
-  const flap = el('div', 'np-flap'); flap.setAttribute('aria-hidden', 'true');
-  const copy = d.querySelector(':scope > .np').cloneNode(true); copy.style.clipPath = ''; copy.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); // 写しは下半分だけ見せる（本物に付けた「上半分だけ」を写さない）
-  copy.querySelectorAll('button,a,[tabindex]').forEach(e => e.setAttribute('tabindex', '-1'));
-  const sc = d.querySelector('.np-body'), cb = copy.querySelector('.np-body'); flap.appendChild(copy); d.prepend(flap);
-  if (sc && cb) cb.scrollTop = sc.scrollTop;
-  const crease = el('div', 'np-crease'); crease.setAttribute('aria-hidden', 'true'); d.appendChild(crease);
-  return { flap, copy, crease };
-}
-function npCleanup(d) { d.querySelectorAll(':scope > .np-flap, :scope > .np-crease').forEach(e => e.remove()); d.classList.remove('np-anim', 'half'); d.style.removeProperty('transform'); }
-function npGeom(d) {
-  const r = d.getBoundingClientRect(), b = $('paperOpen').getBoundingClientRect();
-  return { q: Math.round(r.height / 4), fy: Math.round(b.top + b.height / 2 - (r.top + r.height / 4)) }; // q＝二つ折りのあいだ画面の中ほどへ下げる量、fy＝帯までの距離
-}
-function npFinish(d, anims, then) {
-  d._npAnims = anims;
-  Promise.all(anims.map(a => a.finished)).then(() => { anims.forEach(a => a.cancel()); then && then(); npCleanup(d); d.querySelector(':scope > .np').style.clipPath = ''; d.classList.remove('closing'); }).catch(() => {});
-}
-function openPaper() {
+// 朝刊を開くモーション（2026-12-15 3Dで作り直し。たくみ「新聞の挙動がおかしい。3Dで作り込みして」）
+//  動きは paper3d.js（three.js の本物の紙）。紙面はダイアログの中身をその場で描き写すので、開ききった所で本物の紙面にすっと入れ替わる
+//  WebGL が使えない・読み込めないときや、動きを減らす設定のときは、動きなしで開く
+let paper3d = null, paperAnim = null;
+const loadPaper3d = () => (paper3d ||= import('./paper3d.js').catch(e => { paper3d = null; throw e; }));
+function npEnd(d) { if (paperAnim) { paperAnim.cancel(); paperAnim.cleanup && paperAnim.cleanup(); paperAnim = null; } d.classList.remove('np3d', 'closing'); }
+async function openPaper(opts = {}) {
   paperIdx = -1; fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (d.open) return;
-  npCleanup(d); d.showModal();
-  if (reduceMotion) return [];
-  const { q, fy } = npGeom(d), T = NP_T.drop, F = NP_T.flap, k = T / (T + F);
-  d.classList.add('np-anim');
-  const np = d.querySelector(':scope > .np'); np.style.clipPath = 'inset(0 0 50% 0)'; // 見えるのは上半分（題字の面）だけ
-  const { flap, copy, crease } = npFlap(d);
-  const anims = [
-    // 1) 二つ折りのまま帯から降りてくる → 2) 開きながら元の位置へ上がる
-    d.animate([
-      { offset: 0, opacity: 0, transform: `translateY(${fy + q}px) rotate(-4deg) scale(.34)`, easing: 'cubic-bezier(.2,.8,.25,1)' },
-      { offset: k * .3, opacity: 1 },
-      { offset: k, opacity: 1, transform: `translateY(${q}px)`, easing: 'cubic-bezier(.45,.05,.25,1)' },
-      { offset: 1, opacity: 1, transform: 'none' }], { duration: T + F, fill: 'both' }),
-    // 2) 後ろに折り返していた下半分が、折り目を軸に手前へ倒れてくる（倒れきるまでは影で暗い）
-    flap.animate([{ transform: 'rotateX(180deg)' }, { transform: 'rotateX(0deg)' }], { duration: F, delay: T, fill: 'both', easing: 'cubic-bezier(.45,.05,.25,1)' }),
-    copy.animate([{ filter: 'brightness(.55)' }, { filter: 'brightness(1)' }], { duration: F, delay: T, fill: 'both', easing: 'ease-out' }),
-    crease.animate([{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: F + 300, delay: T, fill: 'both' }),
-  ];
-  npFinish(d, anims);
-  return anims;
+  npEnd(d);
+  if (reduceMotion && opts.at == null) { d.showModal(); return; }
+  d.classList.add('np3d'); d.showModal(); // 紙面は見えないまま置いて（位置と中身を測るため）、3Dの紙で開く
+  try {
+    const m = await loadPaper3d();
+    if (!d.open) return;
+    paperAnim = m.play(d, 'open', { at: opts.at });
+    if (opts.at != null) return;
+    const ok = await paperAnim.done;
+    if (!ok) return;
+  } catch (e) { console.warn('朝刊の3D：動きなしで開きます', e && e.message); }
+  const a = paperAnim; paperAnim = null; d.classList.remove('np3d');
+  if (a) setTimeout(() => a.cleanup(), 60); // 本物の紙面が出てから、3Dの紙を片づける
 }
-function closePaper() {
+async function closePaper() {
   const d = $('paperModal'); if (!d.open || d.classList.contains('closing')) return;
+  npEnd(d);
   if (reduceMotion) { d.close(); return; }
-  (d._npAnims || []).forEach(a => a.cancel()); npCleanup(d);
-  const sc = d.querySelector(':scope > .np .np-body'); if (sc) sc.scrollTop = 0; // 題字の面を見せて折る
-  const { q, fy } = npGeom(d), F = 420, T = 380, k = F / (T + F);
-  d.classList.add('closing', 'np-anim');
-  const np = d.querySelector(':scope > .np'); np.style.clipPath = 'inset(0 0 50% 0)';
-  const { flap, copy, crease } = npFlap(d);
-  const anims = [
-    d.animate([
-      { offset: 0, opacity: 1, transform: 'none', easing: 'ease-in' },
-      { offset: k, opacity: 1, transform: `translateY(${q}px)`, easing: 'cubic-bezier(.5,0,.75,0)' },
-      { offset: k + (1 - k) * .6, opacity: 1 },
-      { offset: 1, opacity: 0, transform: `translateY(${fy + q}px) rotate(-4deg) scale(.34)` }], { duration: T + F, fill: 'both' }),
-    flap.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }], { duration: F, fill: 'both', easing: 'cubic-bezier(.55,0,.75,.4)' }),
-    copy.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.55)' }], { duration: F, fill: 'both' }),
-    crease.animate([{ opacity: 0 }, { opacity: 1 }], { duration: F, fill: 'both' }),
-  ];
-  npFinish(d, anims, () => d.close());
+  d.classList.add('closing');
+  try {
+    const sc = d.querySelector(':scope > .np .np-body'); if (sc) sc.scrollTop = 0; // 題字の面を見せてたたむ
+    const m = await loadPaper3d();
+    paperAnim = m.play(d, 'close'); d.classList.add('np3d');
+    await paperAnim.done;
+  } catch (e) { /* そのまま閉じる */ }
+  if (paperAnim) { paperAnim.cleanup(); paperAnim = null; }
+  d.classList.remove('np3d', 'closing'); d.close();
 }
-// 確認用：?npframe=ミリ秒 で、朝刊を開いてその時点で止める（例 ?local&npframe=800。開く動きは全部で約1.2秒）
-{ const f = new URLSearchParams(location.search).get('npframe'); if (f != null) setTimeout(() => { const a = openPaper() || []; a.forEach(x => { x.pause(); x.currentTime = +f; }); }, 2500); }
+$('paperOpen').addEventListener('pointerenter', () => { loadPaper3d().catch(() => {}); }, { once: true }); // 押す前に読み込んでおく
+setTimeout(() => { if (!reduceMotion) loadPaper3d().catch(() => {}); }, 8000);
+// 確認用：?npframe=ミリ秒 で、その時点の形で止める（開く動きは全部で約1.4秒）
+{ const f = new URLSearchParams(location.search).get('npframe'); if (f != null) setTimeout(() => openPaper({ at: +f }), 2500); }
+// 確認用：?nptest で、開く→読める→閉じる を通しで試し、結果を <pre id="npTest"> に書く
+if (new URLSearchParams(location.search).has('nptest')) setTimeout(async () => {
+  const d = $('paperModal'), st = () => `open=${d.open} cls=${d.className} np-op=${getComputedStyle(d.querySelector(':scope > .np')).opacity} stage=${d.querySelectorAll('.np3d-stage').length}`;
+  const log = []; const t0 = performance.now(); await openPaper(); log.push(`開いた後(${Math.round(performance.now() - t0)}ms) ${st()}`);
+  await new Promise(r => setTimeout(r, 300)); log.push(`少し後 ${st()}`);
+  const t1 = performance.now(); await closePaper(); log.push(`閉じた後(${Math.round(performance.now() - t1)}ms) ${st()}`);
+  openPaper(); await new Promise(r => setTimeout(r, 200)); await closePaper(); log.push(`開く途中で閉じた ${st()}`);
+  const pre = document.createElement('pre'); pre.id = 'npTest'; pre.textContent = 'NPTEST\n' + log.join('\n') + '\nNPTEST-END'; document.body.appendChild(pre);
+}, 3000);
 $('paperOpen').addEventListener('click', openPaper);
 $('modeSw').querySelectorAll('button[data-m]').forEach(b => b.addEventListener('click', () => setLight(b.dataset.m)));
 $('npClose').addEventListener('click', closePaper);
