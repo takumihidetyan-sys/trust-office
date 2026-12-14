@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T01:56:38+09:00",
+  "updated_at": "2026-12-15T02:01:38+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -240,6 +240,13 @@
       "type": "start",
       "at": "2026-12-15T01:56:38+09:00",
       "label": "開発の依頼書"
+    },
+    {
+      "id": "done-c2a8d163f5",
+      "type": "done",
+      "at": "2026-12-15T02:01:38+09:00",
+      "label": "資料（PDF）づくりの依頼書",
+      "missed": true
     }
   ],
   "chat": [
@@ -308,7 +315,7 @@
   ],
   "status": {
     "claude_working": true,
-    "moc_pending": 6,
+    "moc_pending": 5,
     "moc_working": 1
   },
   "tasks": [
@@ -328,7 +335,7 @@
       "status": "todo"
     },
     {
-      "title": "未着手の依頼書 6件",
+      "title": "未着手の依頼書 5件",
       "who": "claude",
       "status": "todo",
       "src": "moc"
@@ -396,7 +403,7 @@
     "area": "福岡",
     "condition": "rain"
   },
-  "trophies": 12,
+  "trophies": 13,
   "routines": {
     "daily": [
       {
@@ -525,5 +532,25 @@
       ],
       "weather": "rain"
     }
-  ]
+  ],
+  "insta": {
+    "date": "",
+    "accounts": {
+      "meguru": {
+        "followers": null,
+        "posts": null,
+        "last": null
+      },
+      "chibitaku": {
+        "followers": null,
+        "posts": null,
+        "last": null
+      },
+      "trust": {
+        "followers": null,
+        "posts": null,
+        "last": null
+      }
+    }
+  }
 }
