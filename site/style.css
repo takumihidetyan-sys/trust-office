@@ -789,3 +789,12 @@ html.is-day button.gear.bgm[aria-pressed="true"]{background:rgba(20,167,154,.14)
 .bgm-vol{width:76px;accent-color:#2cc9b5}
 @media (max-width:700px){.bgm-vol{display:none}} /* スマホは本体の音量ボタンで */
 @media (prefers-reduced-motion:reduce){button.gear.bgm{transition:none}}
+/* スマホの3D（2026-12-14）：名札は名前だけ（状態は点の色）で小さく、吹き出しも小さめ。名札とセリフはひとかたまりで重ならないように並べる */
+.o3-labels.compact .o3-tag{font-size:10.5px;padding:1px 6px 1px 5px;border-width:1px;border-radius:999px;gap:0}
+.o3-labels.compact .o3-role{display:none}
+.o3-labels.compact .o3-name{gap:3px}
+.o3-labels.compact .o3-bubble{font-size:11.5px;max-width:min(150px,46%);padding:3px 7px;border-radius:8px;line-height:1.4}
+.o3-labels.compact .o3-bubble.zzz{font-size:13px;padding:0}
+.o3-labels.compact .o3-sign{font-size:10.5px;padding:2px 7px}
+.o3-labels.compact .o3-badge{transform-origin:center;font-size:10px}
+.o3-labels.compact .o3-tag.squeezed{visibility:hidden}

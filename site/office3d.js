@@ -530,6 +530,9 @@ export function mount(kit, host) {
   const GAP = 3;
   function updateLabels(now, t) {
     const w = host.clientWidth, h = host.clientHeight;
+    // スマホなど狭い画面：名札は名前だけ（状態は点の色）にして小さくする。吹き出しも小さめ
+    const compact = w < 600;
+    if (labels.classList.contains('compact') !== compact) { labels.classList.toggle('compact', compact); actors.forEach(A => { A.tagKey = ''; }); }
     const items = [];
     for (const A of actors) {
       const { a } = A;
@@ -556,49 +559,17 @@ export function mount(kit, host) {
       A.tag.classList.toggle('work', !!work);
       A.tag.title = `${a.c.name}｜${a.c.role}`;
       A.tag.style.opacity = !vis ? '0.7' : W.isSeated(a) ? '1' : '0.85';
-      items.push({ A, x: p.x, y0: p.y, y: p.y, w: A.tag.offsetWidth, h: A.tag.offsetHeight });
-    }
-    // 手前（画面の下）から置き、重なった名札は上へずらす
-    items.sort((p, q) => q.y0 - p.y0 || p.x - q.x);
-    const placed = [];
-    const hitAt = (it, x, y) => placed.find(o => Math.abs(o.x - x) < (o.w + it.w) / 2 + GAP && y > o.y - o.h - GAP && y - it.h < o.y + GAP);
-    const TOP = 48; // 画面の上の端（速さ・2D/3D のボタンの段）より上には出さない
-    items.forEach(it => {
-      // まず上へ1〜2段ずらす。それでも重なる・上にはみ出すときは、左右へずらす（大勢が集まったときに名札が縦に長く積み上がらないように）
-      let y = it.y0, ok = false;
-      for (let n = 0; n < 3; n++) {
-        const hit = hitAt(it, it.x, y);
-        if (!hit) { ok = y - it.h >= TOP; break; }
-        y = hit.y - hit.h - GAP;
-      }
-      if (ok) { it.y = y; placed.push(it); return; }
-      const half = it.w / 2 + 2;
-      for (const yy of [it.y0, it.y0 - it.h - GAP]) {
-        if (yy - it.h < TOP && yy !== it.y0) continue;
-        for (let k = 1; k <= 8 && !ok; k++) for (const sgn of [1, -1]) {
-          const x = Math.max(half, Math.min(w - half, it.x + sgn * k * (it.w * 0.5 + GAP)));
-          if (!hitAt(it, x, yy)) { it.x = x; it.y = yy; ok = true; break; }
-        }
-        if (ok) break;
-      }
-      if (!ok) it.y = Math.max(it.h + TOP, y);
-      placed.push(it);
-    });
-    items.forEach(({ A, x, y, y0, h: th }) => {
-      const { a } = A;
-      A.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
-      A.tag.style.setProperty('--lift', `${Math.max(0, y0 - y).toFixed(1)}px`);
+      // 吹き出しも名札とひとかたまりにして並べる（名札とセリフ、セリフどうしが重ならないように）
       const napping = a.pose === 'nap' && !a.path.length;
-      const gone = !(A.holder.visible && a.alpha > 0.3);
-      const text = gone ? '' : a.bubble && now <= a.bubble.until ? a.bubble.text : napping ? 'Z'.repeat(1 + Math.floor((now / 600) % 3)) : '';
+      const text = !vis ? '' : a.bubble && now <= a.bubble.until ? a.bubble.text : napping ? 'Z'.repeat(1 + Math.floor((now / 600) % 3)) : '';
       if (A.bubble.textContent !== text) A.bubble.textContent = text;
       A.bubble.classList.toggle('show', !!text);
       A.bubble.classList.toggle('zzz', !!text && napping && !(a.bubble && now <= a.bubble.until));
-      if (text) {
-        const bx = Math.max(A.bubble.offsetWidth / 2 + 4, Math.min(w - A.bubble.offsetWidth / 2 - 4, x));
-        A.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${(y - th - 6).toFixed(1)}px) translate(-50%, -100%)`;
-      }
-    });
+      const tw = A.tag.offsetWidth, th = A.tag.offsetHeight;
+      const bw = text ? A.bubble.offsetWidth : 0, bh = text ? A.bubble.offsetHeight + 4 : 0;
+      items.push({ A, x: p.x, y0: p.y, y: p.y, w: Math.max(tw, bw), h: th + bh, th, tw, text });
+    }
+    const badgeAt = [];
     // 机のタスクの数（期限切れがあれば赤）
     W.CAST.forEach(c => {
       const b = badges[c.id];
@@ -609,6 +580,59 @@ export function mount(kit, host) {
       b.style.display = ''; b.textContent = tk.open > 99 ? '99+' : String(tk.open);
       b.classList.toggle('late', !!tk.late);
       b.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+      badgeAt.push({ x: p.x, y: p.y + 9, w: 20, h: 18, fixed: true }); // 名札をかぶせない
+    });
+    // 手前（画面の下）から置き、重なった名札は上へずらす
+    items.sort((p, q) => q.y0 - p.y0 || p.x - q.x);
+    const placed = [];
+    // 画面の上に乗っているボタン（1日デモ・正面に戻す・速さ・2D/3D）と承認待ちの札にも、名札をかぶせない
+    const hr = host.getBoundingClientRect();
+    document.querySelectorAll('#demoBtn, #demoCap, #o3home, #speedSw, .view-wrap .viewswitch').forEach(e => {
+      if (e.hidden || !e.offsetWidth) return; const r = e.getBoundingClientRect();
+      if (r.bottom < hr.top || r.top > hr.bottom) return;
+      placed.push({ x: r.left - hr.left + r.width / 2, y: r.bottom - hr.top, w: r.width, h: r.height, fixed: true });
+    });
+    if (pendEl && pendEl.style.display !== 'none' && pendEl.offsetWidth) {
+      const r = pendEl.getBoundingClientRect(); placed.push({ x: r.left - hr.left + r.width / 2, y: r.bottom - hr.top, w: r.width, h: r.height, fixed: true });
+    }
+    placed.push(...badgeAt);
+    const hitAt = (it, x, y) => placed.find(o => Math.abs(o.x - x) < (o.w + it.w) / 2 + GAP && y > o.y - o.h - GAP && y - it.h < o.y + GAP);
+    const TOP = compact ? 4 : 48; // 画面の上の端（速さ・2D/3D のボタンの段）より上には出さない。狭い画面はボタンそのものを避けるので、ボタンのすき間も使う
+    const place = it => {
+      // まず上へ1〜2段ずらす。それでも重なる・上にはみ出すときは、左右へずらす（大勢が集まったときに名札が縦に長く積み上がらないように）
+      let y = it.y0, ok = false;
+      for (let n = 0; n < 3; n++) {
+        const hit = hitAt(it, it.x, y);
+        if (!hit) { ok = y - it.h >= TOP; break; }
+        y = hit.y - hit.h - GAP;
+      }
+      if (ok) { it.y = y; return true; }
+      const half = it.w / 2 + 2;
+      for (const yy of [it.y0, it.y0 - it.h - GAP]) {
+        if (yy - it.h < TOP && yy !== it.y0) continue;
+        for (let k = 1; k <= 8; k++) for (const sgn of [1, -1]) {
+          const x = Math.max(half, Math.min(w - half, it.x + sgn * k * (it.w * 0.5 + GAP)));
+          if (!hitAt(it, x, yy)) { it.x = x; it.y = yy; return true; }
+        }
+      }
+      it.y = Math.max(it.h + TOP, y); return false;
+    };
+    items.forEach(it => {
+      const x0 = it.x;
+      // 狭い画面で吹き出しの置き場がないときは、吹き出しを出さずに名札だけにする（セリフはAIチャットに出る）
+      let ok = place(it);
+      if (!ok && compact && it.text) { it.text = ''; it.A.bubble.classList.remove('show'); it.h = it.th; it.w = it.tw; it.x = x0; ok = place(it); }
+      // それでも置き場がない名札は、狭い画面ではその間だけ隠す（重ねて読めなくするより、すっきり見せる）
+      it.A.tag.classList.toggle('squeezed', !ok && compact);
+      if (ok || !compact) placed.push(it);
+    });
+    items.forEach(({ A, x, y, y0, th, text }) => {
+      A.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      A.tag.style.setProperty('--lift', `${Math.max(0, y0 - y).toFixed(1)}px`);
+      if (text) {
+        const bx = Math.max(A.bubble.offsetWidth / 2 + 4, Math.min(w - A.bubble.offsetWidth / 2 - 4, x));
+        A.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${(y - th - 4).toFixed(1)}px) translate(-50%, -100%)`;
+      }
     });
     // 出来事の札（投稿完了・伸びた など）
     const live = new Set();
