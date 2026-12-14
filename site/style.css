@@ -1039,3 +1039,53 @@ html.is-day .top{background:#fff}
 /* 欄の中の行も、角を小さく */
 .panel .ig,.panel .us,.panel .daily-item,.panel .rt,.panel .task,.panel .pn,.panel .plan-next,.panel .cal-detail,.panel .flow-lane,.panel .msg{border-radius:3px}
 .panel .card h2 small#taskNote{border:0;padding:0;font-family:inherit;font-size:11.5px}
+
+/* ================= 外側をもっとシステムらしく（2026-12-15 たくみ「もっとして」） =================
+   方向：管制室の画面。オフィスの絵はそのまま、外側は「網目の台」「番号つきの見出しの帯」「状態の灯」「細い罫線の行」「角ばった記録」 */
+:root{--grid:rgba(125,200,225,.055);--hdr:rgba(125,200,225,.05);--ok:#2cc9b5;--warn:#f0a040}
+html.is-day{--grid:rgba(23,35,61,.05);--hdr:#f4f7fb;--ok:#14a79a;--warn:#b86a00}
+body,html.is-day body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg);background-attachment:fixed}
+/* 見出しの帯：面より一段ちがう色の帯＋左に等幅の番号 */
+.panel .card{padding-top:0}
+.panel .card h2,.flow-card details[open] summary h2{margin:0 -12px 10px;padding:8px 12px 7px;background:var(--hdr);border-bottom:1px solid var(--line)}
+.flow-card summary h2{margin:0 -12px;padding:8px 12px;background:var(--hdr)}
+.flow-card details:not([open]) summary h2{border-bottom:0;margin-bottom:-12px}
+.panel .card h2::before{font-family:var(--num);font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--teal-ink);border:1px solid var(--line);border-radius:2px;padding:0 4px;line-height:1.6;order:-1}
+html.is-day .panel .card h2::before{color:var(--teal)}
+#planCard h2::before{content:"SCH"}
+.card:has(#tasks) h2::before{content:"TSK"}
+.card:has(#routines) h2::before{content:"RTN"}
+#instaCard h2::before{content:"SNS"}
+#usageCard h2::before{content:"USG"}
+#dailyCard h2::before{content:"RPT"}
+.chat-card h2::before{content:"LOG"}
+.cal-card h2::before{content:"CAL"}
+.flow-card h2::before{content:"FLW"}
+.panel .card h2 .ic{display:none}
+/* 状態の灯：見出し横の札に小さな四角。古い・未取得は橙 */
+.panel .card h2 small::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;vertical-align:1px;background:var(--ok)}
+.panel .card h2 small.warn::before{background:var(--warn)}
+#taskNote::before,.chat-card h2 small::before{display:none}
+/* 行：細い実線で区切る */
+.panel .pr + .pr,.panel .msg + .msg{border-top:1px solid var(--line)}
+.panel .task + .task{border-top:1px solid var(--line)}
+.panel .rt{border-radius:0}
+.panel .plan-next,.panel .ig,.panel .us,.panel .daily-item{border-radius:2px;background:transparent;border:1px solid var(--line)}
+html.is-day .panel .plan-next,html.is-day .panel .ig,html.is-day .panel .us{background:transparent}
+.panel .daily-item{background:transparent}
+.panel .check{border-radius:2px;border-width:1.5px}
+/* 記録（AIチャット）：吹き出しではなく記録の行に */
+.panel .msg-text{border-radius:2px;background:transparent;border:0;border-left:2px solid var(--line);padding:2px 0 2px 9px;margin-top:3px}
+html.is-day .panel .msg-text{background:transparent}
+.panel .msg-time{font-size:11.5px;color:var(--ink-soft)}
+/* オフィスの下の名札と、取得の行も角ばらせる（オフィスの絵には触らない） */
+.mem{border-radius:3px}
+.office-foot{font-family:var(--num);font-size:11.5px;letter-spacing:.02em}
+.office-foot .dot{border-radius:1px}
+.kpi{border-radius:2px;background:transparent}
+.kpi-k{font-family:var(--num);letter-spacing:.04em}
+/* 連携のしくみ：狭い段でも言葉の途中で折らない（「確/認」「しま/う」を出さない）。角も小さく */
+.flow-lane{border-radius:2px}
+.flow-node{border-radius:2px}
+.flow-node b,.flow-node small{word-break:auto-phrase;overflow-wrap:normal}
+.flow-node small{font-size:10px;letter-spacing:-.02em}

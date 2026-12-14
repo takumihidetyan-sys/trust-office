@@ -3261,7 +3261,7 @@ function renderFlow() {
   const url = (CFG.guideUrl || '').trim();
   const g = el('p', 'flow-guide'); g.appendChild(el('span', 'flow-ic', '📱'));
   if (/^https:\/\//.test(url)) { const a = el('a', null, '発信の案内ページ（meguru・ちびたく・トラスト）'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; g.appendChild(a); }
-  else g.appendChild(el('span', null, '発信の案内ページ（meguru・ちびたく・トラスト）：準備中'));
+  else { const sp = el('span', null, '発信の案内ページ（meguru・ちびたく・トラスト）'); sp.appendChild(el('span', 'nw', '：準備中')); g.appendChild(sp); }
   box.appendChild(g);
 }
 function flowPulse(type) {
