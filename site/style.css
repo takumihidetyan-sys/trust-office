@@ -991,3 +991,4 @@ html.is-day .us-at.warn{color:#8a4300}html.is-day #usageNote.warn{color:#8a4300;
   .panel-right .daily-val b{font-size:16px}
   .panel-right .chat-card{min-height:260px}
 }
+.daily-note:empty{display:none}

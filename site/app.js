@@ -1730,7 +1730,7 @@ function renderPlan() {
     const at = Date.UTC(t.y, t.mo - 1, t.d) - JST + next.m * 60e3;
     const head = el('div', 'pn-head'); head.appendChild(el('span', 'pn-k', '次の予定')); head.appendChild(el('b', 'pn-until', untilText(at - now))); nx.appendChild(head);
     const main = el('div', 'pn-main'); main.appendChild(el('span', 'pn-time', next.when)); main.appendChild(elP('span', 'pn-what', next.text)); nx.appendChild(main);
-    const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? '代表の予定（10分前にRascaluluが知らせます）'.replace('Rascalulu', nameOf('rascalulu')) : `${nameOf(next.who)}の担当${next.kind === 'hourly' || next.kind === 'event' ? '' : '（10分前に知らせます）'}`)); nx.appendChild(who);
+    const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? '代表の予定' : `${nameOf(next.who)}の担当`)); nx.appendChild(who);
   } else {
     nx.appendChild(el('div', 'pn-done', items.length ? `今日の予定は、ぜんぶ終わりました ✓（${items.length}件）` : '今日の予定はありません'));
   }
@@ -1757,7 +1757,7 @@ function renderPlan() {
     li.appendChild(what);
     list.appendChild(li);
   });
-  const lg = $('planLegend'); if (lg) lg.textContent = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`;
+  const lg = $('planLegend'); if (lg) { lg.textContent = ''; const pc = $('planCard'); if (pc) pc.querySelector('h2').title = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`; }
 }
 
 // 欄の置き場所（2026-12-15 たくみ「3列配置から」）
@@ -1894,7 +1894,7 @@ function renderCalendar(force) {
   ].sort((a, b) => a.m - b.m);
   if (calSel === t.ymd && rows.length) {
     // 件数は「今日の予定」欄と同じ（同じ planItems で数える）
-    const go = el('button', 'cal-goto', `今日の予定（${planItems(t).length}件）は「今日の予定」欄にまとめています ↗`);
+    const go = el('button', 'cal-goto', `今日の予定 ${planItems(t).length}件 ↗`);
     go.type = 'button';
     go.onclick = () => { const c = $('planCard'); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('planList'); } };
     det.appendChild(go);
@@ -3213,7 +3213,7 @@ function renderDaily(t) {
   if (why) {
     if (dailyKey === 'why') return; dailyKey = 'why';
     $('dailyDate').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）`; $('dailyGrid').textContent = '';
-    $('dailyNote').textContent = '日報は夜の表示のときに出ます。いまは手動の朝モードなので隠しています（上の「自動」か「夜」を押すと見られます）';
+    $('dailyNote').textContent = '夜の表示のときに出ます';
     return;
   }
   const n = dailyCounts(t);
@@ -3235,9 +3235,10 @@ function renderDaily(t) {
     if (sp && t.min >= sp.start) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', sp.icon)); li.appendChild(el('span', 'daily-label', '今日のイベント')); li.appendChild(el('span', 'daily-text', `${sp.title}（${fmtHM(sp.start)}）`)); grid.appendChild(li); }
     if (t.min >= inc.at) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', inc.icon)); li.appendChild(el('span', 'daily-label', '今日の小さな事件')); li.appendChild(el('span', 'daily-text', `${dispName(inc.title)}（${fmtHM(inc.at)}）`)); grid.appendChild(li); }
   }
-  $('dailyNote').textContent = n.demo
-    ? 'デモで起きたできごとを数えています（本物の記録ではありません）'
-    : `まとめ：${nameOf('rascalulu')}。どれも今日の分。投稿〜届いた依頼書はできごと（できごと.md・依頼書・完了書）から、終えたタスクは左のタスク欄から数えています。タスク欄の「未着手の依頼書」は、まだ手をつけていない数で、今日届いた数とは別です`;
+  // 説明文は出さない（2026-12-15 たくみ「日報欄の説明はいらない」）。数の出どころは見出しにマウスを乗せたときだけ
+  $('dailyNote').textContent = '';
+  card.querySelector('h2').title = n.demo ? 'デモで起きたできごとの数（本物の記録ではありません）'
+    : '投稿〜届いた依頼書は、できごと.md・依頼書・完了書から。終えたタスクは左のタスク欄から。どれも今日の分';
 }
 
 /* ---------- 季節・曜日のイベント：その時間はみんなで集まる ---------- */
