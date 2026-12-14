@@ -1306,27 +1306,15 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .otools .demo-btn[aria-pressed="true"]{background:var(--accent);color:#2a1700}
 .otools .demo-btn:active{transform:translateY(1px)}
 
-/* 朝刊が開く（2026-12-15）：上の帯から、たたんだ新聞が降りてきて（下半分は折り返したまま）、折り目から下へ広がる */
-.np-modal.unfold{animation:npDrop .5s cubic-bezier(.2,.8,.3,1) both}
-.np-modal.unfold .np{animation:npOpen .55s .38s cubic-bezier(.25,.9,.3,1) both;transform-origin:50% 0}
-.np-modal.unfold::after{content:"";position:absolute;left:0;right:0;top:50%;height:22px;margin-top:-11px;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(60,50,30,.22) 50%,transparent);animation:npCrease 1.05s ease-out both}
-.np-modal{position:fixed;overflow:hidden}
-@keyframes npDrop{
-  0%{opacity:0;transform:translateY(var(--from-y,-40vh)) perspective(1400px) rotateX(58deg) rotateZ(-4deg) scale(.32)}
-  60%{opacity:1}
-  100%{opacity:1;transform:none}
-}
-@keyframes npOpen{
-  0%{clip-path:inset(0 0 50% 0);transform:perspective(1400px) rotateX(0)}
-  100%{clip-path:inset(0 0 0 0);transform:none}
-}
-@keyframes npCrease{0%,40%{opacity:1}100%{opacity:0}}
-.np-modal.closing{animation:npFold .38s cubic-bezier(.5,0,.75,0) both}
-.np-modal.closing::backdrop{animation:npFade .38s both}
-@keyframes npFold{
-  0%{clip-path:inset(0 0 0 0);transform:none;opacity:1}
-  45%{clip-path:inset(0 0 50% 0);transform:none;opacity:1}
-  100%{clip-path:inset(0 0 50% 0);transform:translateY(var(--from-y,-40vh)) rotateZ(-3deg) scale(.3);opacity:0}
-}
-@keyframes npFade{to{opacity:0}}
-@media (prefers-reduced-motion:reduce){.np-modal.unfold,.np-modal.unfold .np,.np-modal.unfold::after,.np-modal.closing{animation:none}}
+
+/* 朝刊が開く（2026-12-15 作り直し。たくみ「新聞の折りたたみから開くイメージ」）
+   1) 二つ折りの新聞（見えているのは上半分＝題字の面）が、上の朝刊の帯から降りてくる
+   2) 後ろに折り返してあった下半分が、折り目を軸に手前へ倒れてきて開く（折り目の影が消えていく）
+   閉じるときは逆。動きは app.js の openPaper / closePaper（Web Animations）で付ける */
+.np-modal.np-anim{animation:none;overflow:visible;perspective:1800px;background:transparent;box-shadow:none}
+.np-modal.np-anim > .np{position:relative;z-index:1;background:#f6f1e4;border-radius:6px}
+.np-modal.np-anim.half > .np{clip-path:inset(0 0 50% 0)}
+.np-modal.np-anim > .np-flap{position:absolute;inset:0;z-index:0;transform-origin:50% 50%;transform-style:preserve-3d;pointer-events:none}
+.np-modal.np-anim > .np-flap > .np{position:absolute;inset:0;max-height:none;background:#f6f1e4;border-radius:6px;clip-path:inset(50% 0 0 0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.np-modal.np-anim > .np-crease{position:absolute;left:0;right:0;top:50%;height:26px;margin-top:-13px;z-index:2;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(60,48,24,.28) 48%,rgba(255,255,255,.35) 52%,transparent)}
+.np-modal[open]{animation:none} /* 開く動きは openPaper が付ける（前のふわっと出る動きが、開き終わりにもう一度かからないように） */
