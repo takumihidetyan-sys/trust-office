@@ -2005,6 +2005,11 @@ function tipHide() { if (chtTip) chtTip.hidden = true; }
 function hoverable(node, rows) { node.setAttribute('tabindex', '0'); node.addEventListener('pointerenter', () => tipShow(node, rows())); node.addEventListener('pointerleave', tipHide); node.addEventListener('focus', () => tipShow(node, rows())); node.addEventListener('blur', tipHide); }
 const EV_KIND = { post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
 let chartKey = '';
+// グラフは入れ物の実際の幅（px）で描く。viewBox を固定にすると、広い窓で字や棒が引き伸ばされて大きくなるため（2026-12-15）
+const pxW = (id, d) => { const e = $(id); return Math.round((e && e.clientWidth) || 0) || d; };
+// 縦の目盛り：最大が4以下なら1ずつ、それより大きければ偶数にそろえて半分の所にも
+const yTicks = mx => mx <= 4 ? Array.from({ length: mx + 1 }, (_, i) => i) : [0, mx / 2, mx];
+const evenUp = m => m <= 4 ? m : Math.ceil(m / 2) * 2;
 function renderCharts() {
   const card = $('chartCard'); if (!card) return;
   const now = nowMs(), t = jst(now), hourMs = 3600e3, end = Math.floor(now / hourMs) * hourMs + hourMs;
@@ -2012,7 +2017,7 @@ function renderCharts() {
   const pend = (state.status && state.status.moc_pending) || 0, work = (state.status && state.status.moc_working) || 0;
   const doneToday = (state.events || []).filter(e => e.type === 'done' && e.at && jst(Date.parse(e.at)).ymd === t.ymd).length;
   const uh = state.usage_history || [];
-  const key = JSON.stringify([Math.floor(now / 60e3), evs.length, pend, work, doneToday, uh.length, uh[uh.length - 1], state.usage, document.documentElement.className]);
+  const key = JSON.stringify([Math.floor(now / 60e3), evs.length, pend, work, doneToday, uh.length, uh[uh.length - 1], state.usage, document.documentElement.className, pxW('chtAct', 0), pxW('usageTrend', 0)]);
   if (key === chartKey) return; chartKey = key;
   $('chartNote').textContent = `直近24時間 ${evs.length}件`;
   // 直近24時間の動き：1時間ごとの棒（1系列なので凡例なし）
@@ -2020,15 +2025,15 @@ function renderCharts() {
   fa.appendChild(el('figcaption', 'cht-cap', '直近24時間の動き'));
   const bins = Array.from({ length: 24 }, (_, i) => ({ from: end - (24 - i) * hourMs, items: [] }));
   evs.forEach(e => { const i = Math.floor((Date.parse(e.at) - (end - 24 * hourMs)) / hourMs); if (bins[i]) bins[i].items.push(e); });
-  const W = 300, H = 80, pl = 18, pr = 4, pt = 6, pb = 18, iw = W - pl - pr, ih = H - pt - pb;
-  const mx = Math.max(2, ...bins.map(b => b.items.length)), step = iw / 24, bw = Math.max(3, step - 2);
+  const W = pxW('chtAct', 300), H = 128, pl = 22, pr = 4, pt = 8, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
+  const mx = evenUp(Math.max(2, ...bins.map(b => b.items.length))), step = iw / 24, bw = Math.max(3, Math.min(14, step * .62));
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cht-svg', role: 'img', 'aria-label': `直近24時間の動き。合計${evs.length}件。いちばん多い時間は${Math.max(...bins.map(b => b.items.length))}件` });
-  [0, Math.ceil(mx / 2), mx].forEach(v => { const y = pt + ih - v / mx * ih; sv('line', { x1: pl, x2: W - pr, y1: y, y2: y, class: v ? 'cht-grid' : 'cht-base' }, svg); const tx = sv('text', { x: pl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
+  yTicks(mx).forEach(v => { const y = pt + ih - v / mx * ih; sv('line', { x1: pl, x2: W - pr, y1: y, y2: y, class: v ? 'cht-grid' : 'cht-base' }, svg); const tx = sv('text', { x: pl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
   bins.forEach((b, i) => {
     const x = pl + i * step + (step - bw) / 2, n = b.items.length, h = n / mx * ih, y = pt + ih - h, r = Math.min(3, h / 2, bw / 2);
     if (n) sv('path', { d: `M${x},${pt + ih}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${pt + ih}Z`, class: 'cht-bar' }, svg);
     const hr = jst(b.from).h;
-    if (hr % 6 === 0) { const tx = sv('text', { x: x + bw / 2, y: H - 5, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = hr + '時'; }
+    if (hr % 6 === 0) { const tx = sv('text', { x: x + bw / 2, y: H - 6, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = hr + '時'; }
     const hit = sv('rect', { x: pl + i * step, y: pt, width: step, height: ih, class: 'cht-hit' }, svg);
     hoverable(hit, () => {
       const kinds = {}; b.items.forEach(e => { const k = EV_KIND[e.type] || 'そのほか'; kinds[k] = (kinds[k] || 0) + 1; });
@@ -2071,13 +2076,15 @@ function renderForecast(now, t, uh) {
   const ws = [['muse', nameOf('rascalulu'), 's2'], ['claude', 'Claude', 's1']].map(([k, label, cls]) => { const w = weekOf(k, now); return w && Object.assign(w, { label, cls }); }).filter(Boolean);
   if (!ws.length) { tr.appendChild(el('p', 'cht-empty', '今週の使用率がまだありません')); return; }
   const x0 = Math.min(...ws.map(w => w.S)), x1 = Math.max(...ws.map(w => w.R));
-  const TW = 300, TH = 104, tl = 24, trr = 8, tt = 8, tb = 16, tw = TW - tl - trr, th = TH - tt - tb;
+  const TW = pxW('usageTrend', 300), TH = 156, tl = 28, trr = 10, tt = 20, tb = 22, tw = TW - tl - trr, th = TH - tt - tb;
   const X = ms => tl + (ms - x0) / (x1 - x0) * tw, Y = v => tt + th - Math.min(100, v) / 100 * th;
   const svg = sv('svg', { viewBox: `0 0 ${TW} ${TH}`, class: 'cht-svg', role: 'img', 'aria-label': '今週の使用率と見通し。' + ws.map(w => `${w.label} いま${w.p}%、${w.hit ? fmtDT(w.hit) + 'ごろ100%に届く見通し' : 'リセット時に約' + Math.round(w.proj) + '%の見通し'}`).join('。') });
-  [0, 70, 80, 90, 100].forEach(v => { const y = Y(v); sv('line', { x1: tl, x2: tl + tw, y1: y, y2: y, class: v === 0 ? 'cht-base' : v === 100 ? 'cht-grid' : 'cht-grid th' }, svg); const tx = sv('text', { x: tl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
-  for (let d = Math.ceil((x0 + JST) / 864e5) * 864e5 - JST; d <= x1; d += 864e5) { const j = jst(d); const tx = sv('text', { x: X(d), y: TH - 4, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = `${j.mo}/${j.d}`; sv('line', { x1: X(d), x2: X(d), y1: tt + th, y2: tt + th + 3, class: 'cht-base' }, svg); }
+  // 目盛りの数字は 0・50・100 だけ（70〜90 に字を詰めない）。80 は字なしの点線で目安に
+  [0, 50, 80, 100].forEach(v => { const y = Y(v); sv('line', { x1: tl, x2: tl + tw, y1: y, y2: y, class: v === 0 ? 'cht-base' : v === 80 ? 'cht-grid th' : 'cht-grid' }, svg); if (v !== 80) { const tx = sv('text', { x: tl - 5, y: y + 4, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; } });
+  const dstep = tw / ((x1 - x0) / 864e5) < 44 ? 2 : 1; let di = 0; // 1日の幅が狭いときは、日付を1日おきに
+  for (let d = Math.ceil((x0 + JST) / 864e5) * 864e5 - JST; d <= x1; d += 864e5) { if (di++ % dstep) continue; const j = jst(d); const tx = sv('text', { x: X(d), y: TH - 5, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = `${j.mo}/${j.d}`; sv('line', { x1: X(d), x2: X(d), y1: tt + th, y2: tt + th + 3, class: 'cht-base' }, svg); }
   const nx = X(Math.min(now, x1)); sv('line', { x1: nx, x2: nx, y1: tt, y2: tt + th, class: 'cht-now' }, svg);
-  const tn = sv('text', { x: nx, y: tt - 1, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tn.textContent = '今';
+  const tn = sv('text', { x: nx, y: tt - 8, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tn.textContent = '今';
   ws.forEach(w => {
     const rec = [[w.S, 0], ...uh.filter(x => x[w.k] != null).map(x => [Date.parse(x.h + ':00:00+09:00'), x[w.k]]).filter(([ms]) => ms > w.S && ms < w.at), [w.at, w.p]];
     sv('path', { d: rec.map(([ms, v], i) => `${i ? 'L' : 'M'}${X(ms).toFixed(1)},${Y(v).toFixed(1)}`).join(''), class: 'cht-line ' + w.cls }, svg);
@@ -2101,6 +2108,7 @@ function renderForecast(now, t, uh) {
     r.appendChild(el('td', w.proj >= 100 ? 'warn' : null, w.proj >= 100 ? '100%を超える' : `約${Math.round(w.proj)}%`));
     r.appendChild(el('td', w.hit ? 'warn' : null, w.hit ? `${fmtDT(w.hit)}ごろ` : '届かない見込み'));
     r.appendChild(el('td', null, w.budget == null ? '—' : `1日 ${w.budget < 10 ? Math.round(w.budget * 10) / 10 : Math.round(w.budget)}%まで`));
+    [...r.querySelectorAll('td')].forEach((td, i) => td.dataset.l = ['いま', 'リセット時の見通し', '100%に届く', '残りを均等に使うと'][i]); // 狭い幅で縦に並べるときの見出し
     body.appendChild(r);
   });
   tb2.appendChild(body); tr.appendChild(tb2);
@@ -2113,7 +2121,7 @@ let workKey = '';
 function renderWork() {
   const card = $('workCard'); if (!card) return;
   const now = nowMs(), f = state.moc_flow || { queue: [], working: [], log: [] };
-  const key = JSON.stringify([Math.floor(now / 600e3), f, document.documentElement.className]);
+  const key = JSON.stringify([Math.floor(now / 600e3), f, document.documentElement.className, pxW('workDaily', 0), pxW('workSpread', 0)]);
   if (key === workKey) return; workKey = key;
   const log = f.log.map(x => Object.assign({ t: Date.parse(x.at) }, x)).filter(x => x.t <= now);
   const in7 = log.filter(x => x.t > now - 7 * 864e5), prev7 = log.filter(x => x.t <= now - 7 * 864e5 && x.t > now - 14 * 864e5);
@@ -2132,13 +2140,13 @@ function renderWork() {
   const fd = $('workDaily'); fd.textContent = ''; fd.appendChild(el('figcaption', 'cht-cap', '日ごとの完了 14日'));
   const t = jst(now), day0 = Date.UTC(t.y, t.mo - 1, t.d) - JST, days = Array.from({ length: 14 }, (_, i) => ({ from: day0 - (13 - i) * 864e5, n: 0, items: [] }));
   log.forEach(x => { const i = Math.floor((x.t - (day0 - 13 * 864e5)) / 864e5); if (days[i]) { days[i].n++; days[i].items.push(x); } });
-  const W = 300, H = 84, pl = 18, pr = 4, pt = 6, pb = 18, iw = W - pl - pr, ih = H - pt - pb, mx = Math.max(2, ...days.map(d => d.n)), step = iw / 14, bw = step - 3;
+  const W = pxW('workDaily', 300), H = 128, pl = 22, pr = 4, pt = 8, pb = 22, iw = W - pl - pr, ih = H - pt - pb, mx = evenUp(Math.max(2, ...days.map(d => d.n))), step = iw / 14, bw = Math.max(4, Math.min(22, step * .62));
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cht-svg', role: 'img', 'aria-label': '日ごとの完了。' + days.filter(d => d.n).map(d => { const j = jst(d.from); return `${j.mo}/${j.d} ${d.n}件`; }).join('、') });
-  [0, Math.ceil(mx / 2), mx].forEach(v => { const y = pt + ih - v / mx * ih; sv('line', { x1: pl, x2: W - pr, y1: y, y2: y, class: v ? 'cht-grid' : 'cht-base' }, svg); const tx = sv('text', { x: pl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
+  yTicks(mx).forEach(v => { const y = pt + ih - v / mx * ih; sv('line', { x1: pl, x2: W - pr, y1: y, y2: y, class: v ? 'cht-grid' : 'cht-base' }, svg); const tx = sv('text', { x: pl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
   days.forEach((d, i) => {
-    const x = pl + i * step + 1.5, h = d.n / mx * ih, y = pt + ih - h, r = Math.min(3, h / 2, bw / 2), j = jst(d.from);
+    const x = pl + i * step + (step - bw) / 2, h = d.n / mx * ih, y = pt + ih - h, r = Math.min(3, h / 2, bw / 2), j = jst(d.from);
     if (d.n) sv('path', { d: `M${x},${pt + ih}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${pt + ih}Z`, class: 'cht-bar' + (i === 13 ? ' today' : '') }, svg);
-    if (i % 2 === 1 || i === 13) { const tx = sv('text', { x: x + bw / 2, y: H - 5, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = i === 13 ? '今日' : `${j.d}`; }
+    if (i % 2 === 1 || i === 13) { const tx = sv('text', { x: x + bw / 2, y: H - 6, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = i === 13 ? '今日' : `${j.d}`; }
     const hit = sv('rect', { x: pl + i * step, y: pt, width: step, height: ih, class: 'cht-hit' }, svg);
     hoverable(hit, () => [[`${d.n}件`, `${j.mo}/${j.d}（${WD[j.wd]}）の完了`, 'k1'], ...(d.n ? [[fmtDur(median(d.items.map(x => x.lead_h))), '届いてから完了まで（中央値）']] : [])]);
   });
@@ -2159,13 +2167,13 @@ function renderWork() {
   // 完了までの時間の散らばり（30日）：1件＝1つの点。横は時間（対数の目盛り）、重なる点は上に積む
   const fs = $('workSpread'); fs.textContent = ''; fs.appendChild(el('figcaption', 'cht-cap', '届いてから完了までの時間 30日'));
   if (!log.length) { fs.appendChild(el('p', 'cht-empty', 'まだ完了の記録がありません')); return; }
-  const SW = 620, SH = 74, sl = 10, sr = 10, sb = 16, lo = Math.log10(5 / 60), hi = Math.log10(24 * 14), sx = h => sl + (Math.log10(Math.min(24 * 14, Math.max(5 / 60, h))) - lo) / (hi - lo) * (SW - sl - sr);
+  const SW = pxW('workSpread', 620), SH = 92, sl = 14, sr = 14, sb = 22, lo = Math.log10(5 / 60), hi = Math.log10(24 * 14), sx = h => sl + (Math.log10(Math.min(24 * 14, Math.max(5 / 60, h))) - lo) / (hi - lo) * (SW - sl - sr);
   const s3 = sv('svg', { viewBox: `0 0 ${SW} ${SH}`, class: 'cht-svg', role: 'img', 'aria-label': `届いてから完了までの時間。30日で${log.length}件、中央値 ${fmtDur(median(log.map(x => x.lead_h)))}` });
   const base = SH - sb; sv('line', { x1: sl, x2: SW - sr, y1: base, y2: base, class: 'cht-base' }, s3);
-  [[10 / 60, '10分'], [1, '1時間'], [6, '6時間'], [24, '1日'], [72, '3日'], [168, '7日']].forEach(([h, lb]) => { const x = sx(h); sv('line', { x1: x, x2: x, y1: 4, y2: base, class: 'cht-grid' }, s3); const tx = sv('text', { x, y: SH - 4, class: 'cht-ax', 'text-anchor': 'middle' }, s3); tx.textContent = lb; });
+  [[10 / 60, '10分'], [1, '1時間'], [6, '6時間'], [24, '1日'], [72, '3日'], [168, '7日']].forEach(([h, lb]) => { const x = sx(h); sv('line', { x1: x, x2: x, y1: 4, y2: base, class: 'cht-grid' }, s3); const tx = sv('text', { x, y: SH - 6, class: 'cht-ax', 'text-anchor': 'middle' }, s3); tx.textContent = lb; });
   const md = median(log.map(x => x.lead_h)), mx2 = sx(md);
-  sv('line', { x1: mx2, x2: mx2, y1: 2, y2: base, class: 'cht-med' }, s3);
-  const ml = sv('text', { x: mx2 + 4, y: 10, class: 'cht-lab' }, s3); ml.textContent = `中央値 ${fmtDur(md)}`;
+  sv('line', { x1: mx2, x2: mx2, y1: 0, y2: base, class: 'cht-med' }, s3);
+  const ml = sv('text', { x: mx2 + 5, y: 12, class: 'cht-lab' }, s3); ml.textContent = `中央値 ${fmtDur(md)}`;
   const stacks = {};
   log.forEach(x => {
     const cx = sx(x.lead_h), b = Math.round(cx / 9), lvl = stacks[b] = (stacks[b] || 0) + 1, cy = base - 5 - (lvl - 1) * 9;

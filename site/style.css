@@ -1201,7 +1201,7 @@ html.is-day .cht-tip{background:#fff;color:#17233d;box-shadow:0 6px 18px rgba(23
 .wt-v{font-family:var(--num);font-size:22px;line-height:1.15;color:var(--ink);font-weight:700;white-space:nowrap}
 .wt-s{font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden}
 .wt.warn .wt-v{color:var(--warn)}
-.wt.warn .wt-l::after{content:" ▲";color:var(--warn);font-size:9px}
+.wt.warn .wt-l::after{content:"\2060\00a0▲";color:var(--warn);font-size:9px}
 .cht-bar.today{fill:var(--c1);opacity:1}
 .w-spread{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
 .cht-med{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 2;opacity:.7}
@@ -1313,3 +1313,32 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .np-modal.np3d > .np-close,.np-modal.np3d .np-close{opacity:0}
 .np3d-stage{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5;filter:drop-shadow(0 26px 36px rgba(0,0,0,.45))}
 .np-modal[open]{animation:none} /* 開く動きは openPaper が付ける（前のふわっと出る動きが、開き終わりにもう一度かからないように） */
+
+/* 下の窓の磨き（2026-12-15）
+   - グラフは実際の幅で描くので、字は本文に合わせた 11px（前は固定の viewBox で 2倍近くに拡大されていた）
+   - タブと同じ名前の見出し（稼働・連携のしくみ）は、タブにまとめたときは出さない
+   - 依頼書の流れは、数を大きく縦に並べて右の列を埋める */
+.cht-svg text{font-size:11px}
+.cht-lab{font-size:11.5px}
+.cht-dot{stroke-width:1.5}
+@media (min-width:1280px){
+  .win #chartCard > h2,.win #flowCard summary{display:none}
+  .win #flowCard{padding-top:12px}
+  .win #chartCard{padding-top:14px}
+  #chtPipe .pipe-bar{height:12px;margin:8px 0 12px}
+  #chtPipe .pipe-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+  #chtPipe .pl-item{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:6px;padding:10px 8px 4px 0;align-items:center}
+  #chtPipe .pl-item + .pl-item{padding-left:10px;border-left:1px solid var(--line)}
+  #chtPipe .pl-item b{grid-column:1 / -1;font-family:var(--num);font-size:24px;line-height:1.15;color:var(--ink);font-weight:700}
+}
+
+/* 狭い幅（1279px以下）：グラフは縦1列、見通しの表は行ごとに縦へ、タイルの見出しは折り返す */
+@media (max-width:1279px){
+  .chart-card .charts,.work-card .charts{grid-template-columns:minmax(0,1fr)}
+  .fc-table thead{display:none}
+  .fc-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .fc-table tbody th{grid-column:1 / -1;border:0;padding:0 0 2px}
+  .fc-table tbody td{border:0;text-align:left;padding:2px 0;white-space:normal}
+  .fc-table tbody td::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--ink-soft);font-weight:400}
+  .wt-l{white-space:normal;word-break:auto-phrase}
+}
