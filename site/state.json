@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T02:26:39+09:00",
+  "updated_at": "2026-12-15T02:51:39+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -247,6 +247,12 @@
       "at": "2026-12-15T02:01:38+09:00",
       "label": "資料（PDF）づくりの依頼書",
       "missed": true
+    },
+    {
+      "id": "start-f718ff1742",
+      "type": "start",
+      "at": "2026-12-15T02:51:39+09:00",
+      "label": "開発の依頼書"
     }
   ],
   "chat": [
@@ -314,9 +320,9 @@
     }
   ],
   "status": {
-    "claude_working": false,
-    "moc_pending": 6,
-    "moc_working": 0
+    "claude_working": true,
+    "moc_pending": 5,
+    "moc_working": 1
   },
   "tasks": [
     {
@@ -335,9 +341,15 @@
       "status": "todo"
     },
     {
-      "title": "未着手の依頼書 6件",
+      "title": "未着手の依頼書 5件",
       "who": "claude",
       "status": "todo",
+      "src": "moc"
+    },
+    {
+      "title": "作業中の依頼書 1件",
+      "who": "claude",
+      "status": "doing",
       "src": "moc"
     }
   ],
