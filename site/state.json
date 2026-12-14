@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T07:31:46+09:00",
+  "updated_at": "2026-12-15T07:36:46+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -253,6 +253,18 @@
       "type": "start",
       "at": "2026-12-15T02:51:39+09:00",
       "label": "開発の依頼書"
+    },
+    {
+      "id": "ev-4067ea65a5",
+      "type": "work",
+      "at": "2026-12-15T07:33:00+09:00",
+      "label": "オフィス連携の開始"
+    },
+    {
+      "id": "start-0e893cdd71",
+      "type": "start",
+      "at": "2026-12-15T07:36:46+09:00",
+      "label": "その他の依頼書"
     }
   ],
   "chat": [
@@ -317,12 +329,18 @@
       "who": "claude",
       "text": "受け取った。静かに燃えてる",
       "src": "file"
+    },
+    {
+      "at": "2026-12-15T07:33:00+09:00",
+      "who": "rascalulu",
+      "text": "今日から作業の記録をオフィスに届けるよ。みんな見ててね",
+      "src": "file"
     }
   ],
   "status": {
-    "claude_working": false,
-    "moc_pending": 6,
-    "moc_working": 0
+    "claude_working": true,
+    "moc_pending": 5,
+    "moc_working": 1
   },
   "tasks": [
     {
@@ -341,16 +359,54 @@
       "status": "todo"
     },
     {
-      "title": "未着手の依頼書 6件",
+      "title": "未着手の依頼書 5件",
       "who": "claude",
       "status": "todo",
+      "src": "moc"
+    },
+    {
+      "title": "作業中の依頼書 1件",
+      "who": "claude",
+      "status": "doing",
       "src": "moc"
     }
   ],
   "posts": [
     {
+      "time": "19:00",
+      "account": "ちびたく",
+      "platform": "Instagram",
+      "format": "カルーセル",
+      "status": "予定",
+      "weekday": "月"
+    },
+    {
       "time": "21:00",
+      "account": "ちびたく",
+      "platform": "Instagram",
+      "format": "リール",
+      "status": "予定",
+      "weekday": "火"
+    },
+    {
+      "time": "20:00",
       "account": "meguru",
+      "platform": "Instagram",
+      "format": "カルーセル",
+      "status": "予定",
+      "weekday": "水"
+    },
+    {
+      "time": "21:00",
+      "account": "ちびたく",
+      "platform": "Instagram",
+      "format": "カルーセル",
+      "status": "予定",
+      "weekday": "水"
+    },
+    {
+      "time": "21:00",
+      "account": "ちびたく",
       "platform": "Instagram",
       "format": "カルーセル",
       "status": "予定",
@@ -358,11 +414,19 @@
     },
     {
       "time": "20:00",
+      "account": "meguru",
+      "platform": "Instagram",
+      "format": "リール",
+      "status": "予定",
+      "weekday": "金"
+    },
+    {
+      "time": "21:00",
       "account": "ちびたく",
       "platform": "Instagram",
       "format": "リール",
       "status": "予定",
-      "weekday": "木"
+      "weekday": "土"
     }
   ],
   "lines": {
@@ -606,14 +670,15 @@
   ],
   "moc_flow": {
     "queue": [
-      142.6,
+      142.7,
       77.5,
-      69.6,
-      23.9,
-      23.9,
-      6.0
+      24.0,
+      24.0,
+      6.1
     ],
-    "working": [],
+    "working": [
+      0.0
+    ],
     "log": [
       {
         "at": "2026-12-13T10:55+09:00",
@@ -682,12 +747,12 @@
     "insta": "2026-12-15T03:29+09:00",
     "usage": "2026-12-15T06:57+09:00",
     "plans": "2026-12-15T02:59+09:00",
-    "posts": "2026-12-13T10:08+09:00",
-    "events": "2026-12-13T20:34+09:00",
-    "chat": "2026-12-13T21:20+09:00",
-    "moc": "2026-12-15T03:13+09:00",
+    "posts": "2026-12-15T07:33+09:00",
+    "events": "2026-12-15T07:33+09:00",
+    "chat": "2026-12-15T07:33+09:00",
+    "moc": "2026-12-15T07:36+09:00",
     "done": "2026-12-15T02:46+09:00",
     "claude_usage": "2026-12-15T07:25+09:00",
-    "sync": "2026-12-15T07:31:46+09:00"
+    "sync": "2026-12-15T07:36:46+09:00"
   }
 }
