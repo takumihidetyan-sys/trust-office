@@ -688,6 +688,21 @@ def build(state, warn):
     s['status']['moc_pending'] = len(pending)
     s['status']['moc_working'] = len(working)
     s['status']['claude_working'] = bool(working)
+    # 連携の点検（2026-12-15）：それぞれのファイルが最後に書かれた時刻。ページの「連携のしくみ」で、止まっていないかを灯で出す（中身は出さない）
+    def mt(path):
+        try:
+            return datetime.fromtimestamp(path.stat().st_mtime, JST).isoformat(timespec='minutes')
+        except OSError:
+            return None
+    def latest(folder):
+        ts = [q.stat().st_mtime for q in folder.glob('*.md')] if folder.is_dir() else []
+        return datetime.fromtimestamp(max(ts), JST).isoformat(timespec='minutes') if ts else None
+    s['links'] = {k: v for k, v in {
+        'newspaper': mt(INBOX / '朝刊.md'), 'insta': mt(INBOX / 'インスタ.md'), 'usage': mt(INBOX / '使用量.md'),
+        'plans': mt(INBOX / '予定.md'), 'posts': mt(INBOX / '投稿予定.md'), 'events': mt(INBOX / 'できごと.md'),
+        'chat': mt(INBOX / '会話.md'), 'moc': latest(MOC / '依頼書'), 'done': latest(MOC / '完了書'),
+        'claude_usage': mt(CLAUDE_USAGE), 'sync': iso(t),
+    }.items() if v}
     # 仕事の流れの数（公開）：題名は出さず、時間（時間単位）と数だけ。届いた時刻が分からないものはファイルができた時刻で代える
     nw = datetime.now(JST)
     born = {d['key']: d['born'] for d in pending + working + done}

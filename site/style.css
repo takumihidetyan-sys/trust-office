@@ -1240,3 +1240,93 @@ html.is-day .cht-tip{background:#fff;color:#17233d;box-shadow:0 6px 18px rgba(23
 .ig-late{color:var(--warn)}
 @media (min-width:1280px){.win-pane.multi > .work-card{grid-column:1 / -1}}
 @media (max-width:700px){.w-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 字の重なりの修正（2026-12-15）：時刻の欄は中身の幅に合わせる（決め打ちの幅だと「日 11:30頃」がはみ出して名前に重なった） */
+.rt{grid-template-columns:minmax(6.2em,max-content) minmax(0,1fr) auto}
+@media (min-width:1280px){
+  .panel-left .rt{grid-template-columns:minmax(4.8em,max-content) minmax(0,1fr)}
+  .panel-left .rt > .badge{grid-column:2;justify-self:start}
+}
+@media (max-width:1279px){.w-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ================= 連携のしくみ（2026-12-15 作り直し） ================= */
+.lk-path{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 10px;padding:0;border:1px solid var(--line)}
+.lk-step{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:7px 10px 7px 12px;min-width:0}
+.lk-step + .lk-step{border-left:1px solid var(--line)}
+.lk-step + .lk-step::before{content:"▶";position:absolute;left:-6px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--teal);background:var(--bg);line-height:1}
+.lk-step .flow-ic{grid-row:1 / span 2;font-size:18px}
+.lk-step b{font-size:12.5px;white-space:nowrap}
+.lk-step small{font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden}
+.lk-sum{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin:0 0 8px;font-size:12.5px}
+.lk-sum b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--ok);vertical-align:1px}
+.lk-sum.warn b::before{background:var(--warn)}
+.lk-sum span{color:var(--warn);font-weight:700}
+.lk-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.lk-table thead th{font-size:10.5px;font-weight:700;color:var(--ink-soft);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.lk-table thead th:nth-child(1){width:30%}.lk-table thead th:nth-child(2){width:19%}.lk-table thead th:nth-child(3){width:25%}.lk-table thead th:nth-child(4){width:14%}.lk-table thead th:nth-child(5){width:12%}
+.lk-who th{text-align:left;padding:9px 6px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.lk-who th > *{vertical-align:middle}
+.lk-who b{margin-right:6px}
+.lk-who small{color:var(--ink-soft);font-family:var(--num);font-size:10.5px}
+.lk-who .flow-ic{margin-right:6px}
+.lk-av{border:0;background:none;padding:0;margin-right:6px;cursor:pointer;display:inline-flex}
+.lk-av .av,.lk-av img,.lk-av canvas{width:22px;height:22px}
+.lk-table td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5;word-break:auto-phrase;overflow-wrap:anywhere}
+.lk-row.flow-lane{border:0;border-radius:0;padding:0}
+.lk-row.live td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.lk-what{color:var(--ink)}
+.lk-file{font-family:var(--num);font-size:11px;color:var(--teal)}
+.lk-shows{color:var(--ink)}
+.lk-when{color:var(--ink-soft)}
+.lk-st{white-space:nowrap;font-family:var(--num);font-size:11px}
+.lk-led{display:inline-block;width:8px;height:8px;margin-right:5px;vertical-align:0}
+.lk-st.ok .lk-led{background:var(--ok)}.lk-st.warn .lk-led{background:var(--warn)}.lk-st.na .lk-led{background:var(--ink-soft);opacity:.5}
+.lk-st.warn{color:var(--warn);font-weight:700}
+@media (max-width:1279px){ /* 細い列では表をやめ、1本ずつ縦に積む */
+  .lk-path{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lk-step:nth-child(3){border-left:0}.lk-step:nth-child(n+3){border-top:1px solid var(--line)}.lk-step:nth-child(3)::before{display:none}
+  .lk-table thead{display:none}
+  .lk-table,.lk-table tbody,.lk-table tr,.lk-table td,.lk-table th{display:block;width:auto}
+  .lk-row{display:grid!important;grid-template-columns:1fr auto;padding:6px 0;border-bottom:1px solid var(--line)}
+  .lk-row td{border:0;padding:1px 4px}
+  .lk-row .lk-what{grid-column:1}.lk-row .lk-st{grid-column:2;grid-row:1}
+  .lk-row .lk-file,.lk-row .lk-shows,.lk-row .lk-when{grid-column:1 / -1;font-size:11px}
+  .lk-row .lk-shows::before{content:"→ ";color:var(--teal)}
+}
+/* チャット欄を短く（2026-12-15 たくみ「チャット欄が長すぎるかも」）：右の窓はオフィスと同じ高さで止め、下の窓を右まで広げる */
+@media (min-width:1280px){
+  .layout{grid-template-areas:"left office right" "left bottom bottom"}
+  .panel-right.win{align-self:stretch;contain:size;min-height:420px;height:auto;max-height:none;position:static}
+}
+
+/* 1日デモのスイッチ（2026-12-15）：オフィスの絵の上の大きな橙の丸をやめ、右上の道具の帯（速さ・2D/3D）の先頭に並べる */
+.otools .demosw{display:flex;padding:3px;border-radius:999px;background:rgba(9,16,31,.82);box-shadow:0 2px 10px rgba(0,0,0,.35);border:1px solid var(--line)}
+html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(36,48,79,.18)}
+.otools .demo-btn,.view-wrap .otools .demo-btn,.view-wrap[data-view="3d"] .otools .demo-btn{position:static;top:auto;left:auto;min-height:32px;padding:4px 12px;font-size:12.5px;font-weight:800;border-radius:4px;box-shadow:none;background:transparent;color:var(--accent)}
+.otools .demo-btn:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);filter:none}
+.otools .demo-btn[aria-pressed="true"]{background:var(--accent);color:#2a1700}
+.otools .demo-btn:active{transform:translateY(1px)}
+
+/* 朝刊が開く（2026-12-15）：上の帯から、たたんだ新聞が降りてきて（下半分は折り返したまま）、折り目から下へ広がる */
+.np-modal.unfold{animation:npDrop .5s cubic-bezier(.2,.8,.3,1) both}
+.np-modal.unfold .np{animation:npOpen .55s .38s cubic-bezier(.25,.9,.3,1) both;transform-origin:50% 0}
+.np-modal.unfold::after{content:"";position:absolute;left:0;right:0;top:50%;height:22px;margin-top:-11px;pointer-events:none;background:linear-gradient(to bottom,transparent,rgba(60,50,30,.22) 50%,transparent);animation:npCrease 1.05s ease-out both}
+.np-modal{position:fixed;overflow:hidden}
+@keyframes npDrop{
+  0%{opacity:0;transform:translateY(var(--from-y,-40vh)) perspective(1400px) rotateX(58deg) rotateZ(-4deg) scale(.32)}
+  60%{opacity:1}
+  100%{opacity:1;transform:none}
+}
+@keyframes npOpen{
+  0%{clip-path:inset(0 0 50% 0);transform:perspective(1400px) rotateX(0)}
+  100%{clip-path:inset(0 0 0 0);transform:none}
+}
+@keyframes npCrease{0%,40%{opacity:1}100%{opacity:0}}
+.np-modal.closing{animation:npFold .38s cubic-bezier(.5,0,.75,0) both}
+.np-modal.closing::backdrop{animation:npFade .38s both}
+@keyframes npFold{
+  0%{clip-path:inset(0 0 0 0);transform:none;opacity:1}
+  45%{clip-path:inset(0 0 50% 0);transform:none;opacity:1}
+  100%{clip-path:inset(0 0 50% 0);transform:translateY(var(--from-y,-40vh)) rotateZ(-3deg) scale(.3);opacity:0}
+}
+@keyframes npFade{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.np-modal.unfold,.np-modal.unfold .np,.np-modal.unfold::after,.np-modal.closing{animation:none}}

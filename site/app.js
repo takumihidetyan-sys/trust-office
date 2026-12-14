@@ -73,6 +73,9 @@ const ALIAS = { ruru: 'rascalulu', lulu: 'rascalulu', taku: 'minitaku', shiba: '
 // 設定画面（Supabase）から来るもの：チャットのアイコン、ルーティン
 const ICONS = {};
 let routinesOverride = null;
+// ルーティン名の（）書きは出さない（2026-12-15 たくみ「見たらわかることは（）で書かなくていい」）。例：朝刊（AIニュースまとめ）→ 朝刊
+const plainName = s => { const x = String(s || '').replace(/\s*[（(][^）)]*[）)]/g, '').trim(); return x || String(s || ''); };
+const plainRoutines = R => R && { daily: (R.daily || []).map(r => ({ ...r, text: plainName(r.text) })), weekly: (R.weekly || []).map(r => ({ ...r, text: plainName(r.text) })), monthly: (R.monthly || []).map(r => ({ ...r, text: plainName(r.text) })) };
 const castOf = who => BY[who] || BY[ALIAS[String(who || '').toLowerCase()]] || null;
 
 const seatOf = c => [c.desk[0] - 0.72, c.desk[1] - 0.72];
@@ -1173,6 +1176,7 @@ function sanitize(s) {
     })(),
     usage_history: arr(o.usage_history).filter(x => x && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(String(x.h))).slice(-168)
       .map(x => ({ h: x.h, muse: Number.isInteger(x.muse) && x.muse >= 0 && x.muse <= 100 ? x.muse : null, claude: Number.isInteger(x.claude) && x.claude >= 0 && x.claude <= 100 ? x.claude : null })),
+    links: (() => { const l = o.links; if (!l || typeof l !== 'object') return {}; const out = {}; for (const k in l) if (typeof l[k] === 'string' && !isNaN(Date.parse(l[k]))) out[k] = l[k]; return out; })(),
     moc_flow: (() => {
       const f = o.moc_flow; if (!f || typeof f !== 'object') return null;
       const hr = v => (typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e5 ? v : null);
@@ -1200,11 +1204,11 @@ function sanitize(s) {
     routines: (() => {
       const r = (o.routines && typeof o.routines === 'object') ? o.routines : {};
       const ok = x => x && typeof x.text === 'string' && x.text.trim() && (x.every === 'hour' || parseHM(x.time) != null);
-      return {
+      return plainRoutines({
         daily: arr(r.daily).filter(ok).slice(0, 20),
         weekly: arr(r.weekly).filter(x => ok(x) && WD.includes(String(x.weekday || '').slice(0, 1))).slice(0, 20),
         monthly: arr(r.monthly).filter(x => ok(x) && x.day >= 1 && x.day <= 31).slice(0, 20),
-      };
+      });
     })(),
     lines: (o.lines && typeof o.lines === 'object') ? o.lines : {},
     weather: (o.weather && typeof o.weather === 'object') ? o.weather : {},
@@ -1289,7 +1293,7 @@ function renderInsta() {
     const v = acc[a.k] || {}, has = v.followers != null;
     const li = el('li', 'ig' + (has ? '' : ' none') + (marks[a.k] ? ' mark' : '')); li.dataset.acct = a.k;
     const head = el('div', 'ig-head');
-    const nm = el('span', 'ig-name', a.soon ? `${a.name}（準備中）` : a.name);
+    const nm = el('span', 'ig-name', a.name);
     head.appendChild(nm);
     if (a.handle) head.appendChild(el('span', 'ig-handle', a.handle));
     head.appendChild(el('span', 'ig-owner', `担当 ${nameOf(a.owner)}`));
@@ -1309,13 +1313,13 @@ function renderInsta() {
     const meta = el('div', 'ig-meta');
     meta.appendChild(el('span', null, `投稿 ${v.posts != null ? fmtNum(v.posts) : '—'}`));
     const ago = v.last ? daysAgo(v.last) : null;
-    const lastEl = el('span', ago != null && ago >= 7 ? 'ig-late' : null, `直近の投稿 ${v.last ? `${mdOf(v.last)}（${ago === 0 ? '今日' : ago + '日前'}）` : '—'}`); meta.appendChild(lastEl);
+    const lastEl = el('span', ago != null && ago >= 7 ? 'ig-late' : null, `直近の投稿 ${v.last ? (ago === 0 ? '今日' : ago + '日前') : '—'}`); meta.appendChild(lastEl);
     // 伸び（2026-12-15）：7日前（なければ記録のいちばん古い日）と比べた増減。比べる記録がない日は出さない
     const gr = growthOf(a.k);
     if (gr) {
       const g = el('div', 'ig-grow');
       const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmtNum(Math.abs(n));
-      g.appendChild(el('span', 'ig-g ' + (gr.df > 0 ? 'up' : gr.df < 0 ? 'down' : ''), `${gr.days}日で ${sign(gr.df)}人${gr.base ? `（${gr.df >= 0 ? '+' : '−'}${Math.abs(Math.round(gr.df / gr.base * 1000) / 10)}%）` : ''}`));
+      g.appendChild(el('span', 'ig-g ' + (gr.df > 0 ? 'up' : gr.df < 0 ? 'down' : ''), `${gr.days}日で ${sign(gr.df)}人${gr.base ? ` ${gr.df >= 0 ? '+' : '−'}${Math.abs(Math.round(gr.df / gr.base * 1000) / 10)}%` : ''}`));
       if (gr.dp != null) g.appendChild(el('span', 'ig-g', `投稿 ${gr.days}日で ${gr.dp}件`));
       if (gr.perPost != null) g.appendChild(el('span', 'ig-g', `1投稿あたり ${sign(Math.round(gr.perPost))}人`));
       li.appendChild(g);
@@ -1356,7 +1360,7 @@ function applyLight(t) {
   let now;
   if (lightMode === 'auto') { const n = nextAutoSwitch(t); now = `自動・いま${dark ? '夜' : '朝'}｜次は${n.at}に${n.to}`; }
   else now = `${lightMode === 'day' ? '朝' : '夜'}モード（手動・次に開いても${lightMode === 'day' ? '朝' : '夜'}のまま）`;
-  $('modeNow').textContent = now;
+  const mn = $('modeNow'); if (mn) mn.textContent = ''; sw.title = now;
 }
 function setLight(m) {
   if (m === lightMode) return;
@@ -1426,7 +1430,7 @@ function fillPaperModal() {
   if (np.date) { const [y, m, d] = np.date.split('-').map(Number); dateText = `${y}年${m}月${d}日（${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`; }
   const wk = String(np.weather || '').toLowerCase(), w = WEATHER_JA[wk === 'clear' ? 'sunny' : wk];
   const meta = $('npMeta'); meta.textContent = '';
-  [dateText, np.sample ? '見本（本物は毎朝8:00に届きます）' : '', w ? `${(state.weather && state.weather.area) || '福岡'}・${w}` : '', '発行：Muse（AIニュース）', `配達：${nameOf('rascalulu')}`].filter(Boolean).forEach(x => meta.appendChild(el('span', null, x)));
+  [dateText, np.sample ? '見本' : '', w ? `${(state.weather && state.weather.area) || '福岡'}・${w}` : '', '発行：Muse', `配達：${nameOf('rascalulu')}`].filter(Boolean).forEach(x => meta.appendChild(el('span', null, x)));
   // 前の号・次の号
   const nav = $('npNav');
   if (nav) {
@@ -1438,7 +1442,7 @@ function fillPaperModal() {
       nav.appendChild(btn(prev ? `◀ 前の号（${md(prev)}）` : '◀ 前の号', -1, prev));
       nav.appendChild(el('span', 'np-navc', `${paperIdx + 1} / ${issues.length}号`));
       nav.appendChild(btn(next ? `次の号（${md(next)}）▶` : '次の号 ▶', 1, next));
-    } else nav.appendChild(el('span', 'np-navc', '本物の朝刊が届くと、ここで前の号・次の号を読めるようになります（14号まで）'));
+    } else nav.appendChild(el('span', 'np-navc', '前の号は本物が届くと読めます'));
   }
   const body = $('npBody'); body.textContent = '';
   if (!secs.length) { body.appendChild(el('p', 'np-empty', '朝刊は毎朝8:00に届きます。まだ今日の朝刊はありません')); }
@@ -1457,11 +1461,22 @@ function fillPaperModal() {
   $('npFoot').textContent = `毎朝8:00、${nameOf('rascalulu')}が玄関で受け取り、${nameOf('minitaku')}が掲示板に貼ります`;
 }
 let paperOpener = null;
-function openPaper() { paperIdx = -1; fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (!d.open) d.showModal(); }
-function closePaper() { const d = $('paperModal'); if (d.open) d.close(); }
+// 朝刊を開くモーション（2026-12-15 たくみ「ほんとに新聞が開くモーション」）：たたんだ新聞が上の帯から降りてきて、折り目から上下に広がる。閉じるときは折りたたんで戻る
+function openPaper() {
+  paperIdx = -1; fillPaperModal(); paperOpener = document.activeElement; const d = $('paperModal'); if (d.open) return;
+  const b = $('paperOpen').getBoundingClientRect(); d.style.setProperty('--from-y', `${Math.round(b.top + b.height / 2 - innerHeight / 2)}px`);
+  d.classList.remove('closing'); d.classList.add('unfold'); d.showModal();
+  clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('unfold'), 1100);
+}
+function closePaper() {
+  const d = $('paperModal'); if (!d.open || d.classList.contains('closing')) return;
+  if (reduceMotion) { d.close(); return; }
+  d.classList.remove('unfold'); d.classList.add('closing'); clearTimeout(d._t); d._t = setTimeout(() => { d.classList.remove('closing'); d.close(); }, 380);
+}
 $('paperOpen').addEventListener('click', openPaper);
 $('modeSw').querySelectorAll('button[data-m]').forEach(b => b.addEventListener('click', () => setLight(b.dataset.m)));
 $('npClose').addEventListener('click', closePaper);
+$('paperModal').addEventListener('cancel', e => { e.preventDefault(); closePaper(); }); // Esc でも折りたたんで閉じる
 $('paperModal').addEventListener('click', e => { if (e.target === $('paperModal')) closePaper(); }); // 窓の外を押しても閉じる
 $('paperModal').addEventListener('close', () => { if (paperOpener && paperOpener.focus) paperOpener.focus(); });
 function flashPaper() {
@@ -1692,7 +1707,7 @@ function renderRoutines() {
   const working = museWorkNow(t);
   const top = el('li', 'rt-summary');
   // 「いま作業中」「次の作業」「今日の作業」は、上の「今日の予定」欄に移した（v11）。ここは毎時の作業と、毎日・毎週・毎月の一覧
-  hourly.forEach(r => top.appendChild(elP('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
+  hourly.forEach(r => top.appendChild(elP('div', 'rt-hourly', `毎時 ${dispName(r.text)}`)));
   if (top.childNodes.length) ul.appendChild(top);
   const whenOf = (k, r) => (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
   const row = (k, r, { todayList } = {}) => {
@@ -1781,13 +1796,13 @@ function planItems(t) {
     out.push({ m, when: p.time, text: '📱 ' + [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', who: ac ? ac.owner : 'minitaku', acct: ac ? ac.name : nm, kind: 'post', tag: '投稿' });
   });
   const sp = specialOf(t);
-  if (sp) out.push({ m: sp.start, end: sp.end, when: hhmm(sp.start), text: `${sp.icon} ${sp.title}（オフィスのイベント）`, who: sp.host || 'rascalulu', kind: 'event', tag: 'イベント' });
+  if (sp) out.push({ m: sp.start, end: sp.end, when: hhmm(sp.start), text: `${sp.icon} ${sp.title}`, who: sp.host || 'rascalulu', kind: 'event', tag: 'イベント' });
   (state.plans || []).filter(p => p.date === t.ymd).forEach(p => { const m = parseHM(p.time); if (m != null) out.push({ m, when: p.time + (p.approx ? '頃' : ''), text: p.text, who: 'chibishiba', kind: 'boss', tag: '代表' }); });
   return out.sort((a, b) => a.m - b.m || (a.kind === 'boss') - (b.kind === 'boss'));
 }
 function remindLine(x) {
   const w = String(x.when || '').replace('頃', '');
-  if (x.kind === 'post') return `もう少しで${x.acct || ''}は投稿だ！（${w}）`;
+  if (x.kind === 'post') return `もう少しで${x.acct || ''}は投稿だ！`;
   if (x.kind === 'boss') return `代表、${w}から「${short(x.text, 14)}」ですよ`;
   return `もうすぐ${w}、${short(x.text, 16)}だ！`;
 }
@@ -1812,7 +1827,7 @@ function renderPlan() {
     const main = el('div', 'pn-main'); main.appendChild(el('span', 'pn-time', next.when)); main.appendChild(elP('span', 'pn-what', next.text)); nx.appendChild(main);
     const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? '代表の予定' : `${nameOf(next.who)}の担当`)); nx.appendChild(who);
   } else {
-    nx.appendChild(el('div', 'pn-done', items.length ? `今日の予定は、ぜんぶ終わりました ✓（${items.length}件）` : '今日の予定はありません'));
+    nx.appendChild(el('div', 'pn-done', items.length ? '今日の予定は、ぜんぶ終わりました ✓' : '今日の予定はありません'));
   }
   // 1日の線：6時〜24時（もっと早い予定があればそこから）。終わった分は塗り、予定は点、いまは縦線
   const line = $('planLine'); line.textContent = '';
@@ -1930,6 +1945,7 @@ function revealCard(id) {
 function layoutWins() { placePlan(); if (planMQ.matches) buildWins(); }
 planMQ.addEventListener('change', () => { unbuildWins(); layoutWins(); });
 layoutWins();
+{ const qt = new URLSearchParams(location.search).get('tab'); if (qt) setTimeout(() => { const b = $('tab-' + qt); if (b) b.click(); }, 0); } // ?tab=flw などで開くタブを選ぶ（確認用）
 
 /* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
    取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
@@ -2051,7 +2067,7 @@ function renderForecast(now, t, uh) {
     body.appendChild(r);
   });
   tb2.appendChild(body); tr.appendChild(tb2);
-  tr.appendChild(el('p', 'fc-note', '見通しは、週の始まり（前のリセット）から取得した時点までの平均ペースで伸ばしたもの'));
+  tr.appendChild(el('p', 'fc-note', '今週の平均ペースで伸ばした見通し'));
 }
 // 仕事の流れ（2026-12-15 たくみ「指標をもっと深掘りしたい」）：依頼書が届いてから完了するまで。題名は出さず、時間と数だけ
 const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
@@ -2072,11 +2088,11 @@ function renderWork() {
   const tile = (label, big, sub, cls) => { const d = el('div', 'wt' + (cls ? ' ' + cls : '')); d.appendChild(el('span', 'wt-l', label)); d.appendChild(el('b', 'wt-v', big)); d.appendChild(el('span', 'wt-s', sub)); tiles.appendChild(d); };
   tile('届いてから完了まで', fmtDur(lead), lead == null ? '7日の完了なし' : `中央値・7日 ${in7.length}件`);
   tile('作業時間', fmtDur(work), work == null ? '着手の記録がまだない' : `中央値・着手から完了`);
-  tile('7日の完了', `${in7.length}件`, full14 ? `前の7日 ${prev7.length}件（${in7.length - prev7.length >= 0 ? '+' : ''}${in7.length - prev7.length}）` : `記録は${jst(since ?? now).mo}/${jst(since ?? now).d}から`);
+  tile('7日の完了', `${in7.length}件`, full14 ? `前の7日 ${prev7.length}件` : `記録は${jst(since ?? now).mo}/${jst(since ?? now).d}から`);
   const oldest = f.queue.length ? f.queue[0] : null;
   tile('いちばん長く待っている', oldest == null ? 'なし' : fmtDur(oldest), oldest == null ? '未着手の依頼書なし' : `未着手 ${f.queue.length}件のうち`, oldest != null && oldest >= 72 ? 'warn' : '');
   // 日ごとの完了（14日）
-  const fd = $('workDaily'); fd.textContent = ''; fd.appendChild(el('figcaption', 'cht-cap', '日ごとの完了（14日）'));
+  const fd = $('workDaily'); fd.textContent = ''; fd.appendChild(el('figcaption', 'cht-cap', '日ごとの完了 14日'));
   const t = jst(now), day0 = Date.UTC(t.y, t.mo - 1, t.d) - JST, days = Array.from({ length: 14 }, (_, i) => ({ from: day0 - (13 - i) * 864e5, n: 0, items: [] }));
   log.forEach(x => { const i = Math.floor((x.t - (day0 - 13 * 864e5)) / 864e5); if (days[i]) { days[i].n++; days[i].items.push(x); } });
   const W = 300, H = 84, pl = 18, pr = 4, pt = 6, pb = 18, iw = W - pl - pr, ih = H - pt - pb, mx = Math.max(2, ...days.map(d => d.n)), step = iw / 14, bw = step - 3;
@@ -2104,7 +2120,7 @@ function renderWork() {
   fq.appendChild(list);
   if (rows.length > 7) fq.appendChild(el('p', 'q-more', `ほか ${rows.length - 7}件`));
   // 完了までの時間の散らばり（30日）：1件＝1つの点。横は時間（対数の目盛り）、重なる点は上に積む
-  const fs = $('workSpread'); fs.textContent = ''; fs.appendChild(el('figcaption', 'cht-cap', '届いてから完了までの時間（30日・1点＝1件）'));
+  const fs = $('workSpread'); fs.textContent = ''; fs.appendChild(el('figcaption', 'cht-cap', '届いてから完了までの時間 30日'));
   if (!log.length) { fs.appendChild(el('p', 'cht-empty', 'まだ完了の記録がありません')); return; }
   const SW = 620, SH = 74, sl = 10, sr = 10, sb = 16, lo = Math.log10(5 / 60), hi = Math.log10(24 * 14), sx = h => sl + (Math.log10(Math.min(24 * 14, Math.max(5 / 60, h))) - lo) / (hi - lo) * (SW - sl - sr);
   const s3 = sv('svg', { viewBox: `0 0 ${SW} ${SH}`, class: 'cht-svg', role: 'img', 'aria-label': `届いてから完了までの時間。30日で${log.length}件、中央値 ${fmtDur(median(log.map(x => x.lead_h)))}` });
@@ -2121,7 +2137,7 @@ function renderWork() {
     hoverable(hit, () => [[fmtDur(x.lead_h), `届いてから完了まで`, 's1'], [x.work_h != null ? fmtDur(x.work_h) : '記録なし', '作業時間'], [`${j.mo}/${j.d} ${pad2(j.h)}:${pad2(j.mi)}`, '完了']]);
   });
   fs.appendChild(s3);
-  fs.appendChild(el('p', 'fc-note', '色の濃い点＝この7日、薄い点＝それより前'));
+  fs.title = '1点が1件。濃い点はこの7日、薄い点はそれより前';
 }
 // 上の帯の要約（2026-12-15）：次の予定・るるの使用量・未着手の依頼書を小さな数字で。押すとその欄へ
 let kpiKey = '';
@@ -2250,7 +2266,7 @@ function renderCalendar(force) {
   const rows = [
     ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
     ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: dispName(r.text), cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
-    ...(it.sp ? [{ m: it.sp.start, when: hhmm(it.sp.start), text: `${it.sp.icon} ${it.sp.title}（オフィスのイベント）`, cls: 'c-ev' }] : []),
+    ...(it.sp ? [{ m: it.sp.start, when: hhmm(it.sp.start), text: `${it.sp.icon} ${it.sp.title}`, cls: 'c-ev' }] : []),
     ...(state.plans || []).filter(p => p.date === calSel).map(p => ({ m: parseHM(p.time), when: p.time + (p.approx ? '頃' : ''), text: `代表：${p.text}`, cls: 'c-boss' })),
   ].sort((a, b) => a.m - b.m);
   if (calSel === t.ymd && rows.length) {
@@ -2568,7 +2584,7 @@ function drawWeatherFx(now) {
 function drawTaskBadge(id, p) {
   const tk = window.officeTasks && window.officeTasks.deskBadge ? window.officeTasks.deskBadge(id) : null;
   if (!tk || !tk.open) return;
-  const txt = String(tk.open > 99 ? '99+' : tk.open);
+  const txt = `タスク ${tk.open > 99 ? '99+' : tk.open}`;
   ctx.save(); ctx.font = 'bold 12px sans-serif';
   const bw = Math.max(18, ctx.measureText(txt).width + 10);
   ctx.fillStyle = tk.late ? '#d23c3c' : '#e8873a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -3299,7 +3315,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); renderFlow(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {
@@ -3319,7 +3335,7 @@ window.__officeKit = { $, el, elP, CAST, nameOf, getState: () => state,
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
     renderChat(); renderTasks(); renderRoutines(); renderPaper(); renderFlow(); instaKey = ''; renderInsta(); cardKey = ''; dailyKey = ''; membersKey = ''; bootPart('chars');
   },
-  setRoutines(r) { routinesOverride = r; renderRoutines(); bootPart('routines'); },
+  setRoutines(r) { routinesOverride = plainRoutines(r); renderRoutines(); bootPart('routines'); },
   bootPart, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
   // 3D表示（office3d.js）に渡すもの：2Dが動かしている人の状態と、部屋の決まり
   setView3d(on) { view3d = !!on; if (!on) bgKey = ''; },
@@ -3512,44 +3528,91 @@ $('ccFollow').addEventListener('click', () => {
 
 /* ---------- 連携のしくみ（図）：依頼・朝刊・相談と調査の流れ。できごとが起きると、その流れが光る ---------- */
 // キャラの下には設定画面の「役割」をそのまま出す（図と設定で書き方が食い違わないように）。各キャラは図に1回だけ出す
+// 連携のしくみ（2026-12-15 作り直し。たくみ「どのAIがどこに何を書いて保管すると、どこに反映されるか。直感的にわかるように」）
+//  1行＝1本のつながり。書く人 → 何を → 書く場所（保管） → オフィスのどこに出るか → いつ → 最後に届いた時刻と灯
+//  灯：緑＝動いている、橙＝いつもの間隔より長く届いていない（止まっているかも）、灰＝まだ一度も届いていない
 const FLOW = [
-  { k: 'moc', title: '依頼の流れ：依頼書を受け渡して開発する', types: ['moc', 'start', 'done'], nodes: [
-    { icon: '📝', label: '依頼書', sub: '{rascalulu}が\u200b運ぶ' }, { id: 'obsidian' }, { icon: '✋', label: '承認待ち', sub: '代表が確認' }, { id: 'claude' }, { icon: '✅', label: '完了書', sub: '棚にしまう' }] },
-  { k: 'news', title: '朝刊の流れ（毎朝8:00）：受け取って掲示板へ', types: ['newspaper'], nodes: [
-    { icon: '📰', label: 'AIニュース', sub: 'Museが発行' }, { id: 'rascalulu' }, { icon: '📌', label: '掲示板', sub: '貼り出す' }] },
-  { k: 'team', title: '相談・調査・投稿：調べて、相談して、投稿する', types: ['consult', 'research', 'post', 'boost'], nodes: [
-    { id: 'gemini' }, { id: 'minitaku' }, { id: 'chappy', both: true }, { icon: '📱', label: 'SNS投稿', sub: '公開する', from: 1 }] },
-  { k: 'meet', title: '会議（毎日10:00）：方針を決める', types: ['milestone'], nodes: [
-    { id: 'chibishiba' }, { icon: '🗓️', label: '会議室', sub: 'みんなで集まる' }, { icon: '👍', label: '見回り', sub: '仕事を見てほめる' }] },
+  { who: 'rascalulu', items: [
+    { k: 'news', link: 'newspaper', types: ['newspaper'], what: 'AIニュースの朝刊', file: 'オフィス/朝刊.md', keep: '全文は 朝刊アーカイブ に日付ごとに保管', shows: '上の朝刊の帯・掲示板', when: '毎朝 8:00', staleH: 26 },
+    { k: 'insta', link: 'insta', types: ['grow', 'milestone'], what: 'インスタ3アカウントのフォロワー数・投稿数・直近の投稿日', file: 'オフィス/インスタ.md', shows: '指標 › 発信ボード', when: '数を見た日', staleH: 48 },
+    { k: 'usage', link: 'usage', types: [], what: 'Muse の週の使用率とリセット日時', file: 'オフィス/使用量.md', shows: '指標 › 使用量・上の帯', when: '毎時', staleH: 3 },
+    { k: 'plans', link: 'plans', types: [], what: '代表の予定', file: 'オフィス/予定.md', shows: '左の予定・10分前に知らせに来る', when: '予定が入ったとき' },
+    { k: 'posts', link: 'posts', types: ['post'], what: '投稿の予定', file: 'オフィス/投稿予定.md', shows: '予定・カレンダー', when: '決まったとき', staleH: 24 * 7 },
+    { k: 'events', link: 'events', types: ['consult', 'research', 'post', 'boost', 'dm'], what: '投稿・相談・調査などのできごと', file: 'オフィス/できごと.md', shows: 'オフィスの動き・稼働・日報', when: 'あったとき', staleH: 24 },
+    { k: 'chat', link: 'chat', types: [], what: 'ひとこと', file: 'オフィス/会話.md', shows: 'AIチャット', when: '話したいとき', staleH: 48 },
+  ] },
+  { who: 'claude', items: [
+    { k: 'moc', link: 'moc', types: ['moc', 'start'], what: '依頼書を受け取って作業する', file: '依頼書/', shows: '承認待ちの棚・タスク・稼働 › 仕事の流れ', when: '「依頼書確認して」と言われたとき' },
+    { k: 'done', link: 'done', types: ['done'], what: '終えた依頼書とレポート', file: '完了書/・レポート/', shows: '完了の動き・トロフィー・仕事の流れ', when: '作業が終わったとき' },
+    { k: 'cusage', link: 'claude_usage', types: [], what: 'Claude の使用率とリセット日時', file: 'Mac の中（自動）', shows: '指標 › 使用量', when: '使うたび', staleH: 12 },
+  ] },
+  { who: 'mac', items: [
+    { k: 'sync', link: 'sync', types: [], what: '上のファイルを全部読み、個人情報を外して1つにまとめる', file: 'state.json（GitHub）', shows: 'オフィスが60秒ごとに読む', when: '5分ごと', staleH: 0.5 },
+  ] },
+  { who: 'settings', items: [
+    { k: 'rt', link: null, types: [], what: 'ルーティン・キャラの名前・タスク', file: '設定画面のデータベース', shows: 'ルーティン・予定・カレンダー・タスク', when: '変えたとき' },
+  ] },
 ];
-let flowNames = '';
+const FLOW_WHO = { mac: { icon: '🖥️', name: 'Mac', sub: 'オフィス更新' }, settings: { icon: '⚙️', name: '設定画面', sub: '代表・ログインした人' } };
+const agoText = ms => { const m = Math.round(ms / 60e3); return m < 1 ? 'たった今' : m < 60 ? `${m}分前` : m < 60 * 48 ? `${Math.round(m / 60)}時間前` : `${Math.round(m / 1440)}日前`; };
+function linkState(it, now) {
+  if (!it.link) return { cls: 'na', label: '—', title: '設定画面で直したとき、すぐ反映' };
+  const at = state.links && Date.parse(state.links[it.link]); now = Date.now(); // 灯は本当の時刻で（?time= の場面の時刻ではなく）
+  if (!at || isNaN(at)) return { cls: 'na', label: 'まだない', title: 'まだ一度も届いていません' };
+  const age = now - at, j = jst(at), when = `${j.mo}/${j.d} ${pad2(j.h)}:${pad2(j.mi)}`;
+  if (it.staleH && age > it.staleH * 3600e3) return { cls: 'warn', label: agoText(age), title: `最後に届いたのは ${when}。いつもの間隔より長く届いていません` };
+  return { cls: 'ok', label: agoText(age), title: `最後に届いたのは ${when}` };
+}
+let flowNames = '', flowKey = '';
 function renderFlow() {
   const box = $('flow'); if (!box) return;
+  const now = Date.now();
+  const key = JSON.stringify([Math.floor(now / 60e3), state.links, CAST.map(c => c.name)]);
+  if (key === flowKey) return; flowKey = key;
   flowNames = CAST.map(c => c.name + c.role).join('|');
   box.textContent = '';
-  FLOW.forEach(lane => {
-    const sec = el('div', 'flow-lane'); sec.dataset.k = lane.k;
-    sec.appendChild(el('div', 'flow-title', lane.title));
-    const row = el('div', 'flow-row');
-    lane.nodes.forEach((n, i) => {
-      if (i) row.appendChild(el('span', 'flow-arrow', n.both ? '⇄' : n.from != null ? '→' : '→'));
-      let node;
-      if (n.id) { node = el('button', 'flow-node who'); node.type = 'button'; node.appendChild(avatar(n.id)); node.appendChild(el('b', null, nameOf(n.id))); node.onclick = () => openCard(n.id); node.setAttribute('aria-label', `${nameOf(n.id)}の説明を見る`); }
-      else { node = el('span', 'flow-node'); node.appendChild(el('span', 'flow-ic', n.icon)); node.appendChild(el('b', null, n.label)); }
-      node.appendChild(el('small', null, n.id ? (castOf(n.id).role || '') : dispName(n.sub)));
-      row.appendChild(node);
+  // 全体の道すじ：書く → Obsidian に保管 → Mac が読む → オフィスに出る
+  const path = el('ol', 'lk-path');
+  [['✍️', 'AI が書く', `${nameOf('rascalulu')}・${nameOf('claude')}`], ['🗂️', 'Obsidian に保管', 'MOC フォルダ'], ['🖥️', 'Mac が読む', '5分ごと'], ['🏢', 'オフィスに出る', '60秒ごとに更新']]
+    .forEach(([ic, b, sm]) => { const li = el('li', 'lk-step'); li.appendChild(el('span', 'flow-ic', ic)); li.appendChild(el('b', null, b)); li.appendChild(el('small', null, sm)); path.appendChild(li); });
+  box.appendChild(path);
+  // つながりの点検のまとめ
+  const all = FLOW.flatMap(g => g.items).filter(it => it.link), sts = all.map(it => [it, linkState(it, now)]);
+  const ok = sts.filter(([, x]) => x.cls === 'ok').length, warn = sts.filter(([, x]) => x.cls === 'warn');
+  const sum = el('p', 'lk-sum' + (warn.length ? ' warn' : ''));
+  sum.appendChild(el('b', null, `つながり ${all.length}本のうち ${ok}本が動いています`));
+  if (warn.length) sum.appendChild(el('span', null, `止まっているかも：${warn.map(([it]) => it.file.replace(/^オフィス\//, '')).join('・')}`));
+  box.appendChild(sum);
+  // 表
+  const tb = el('table', 'lk-table'), hd = el('tr');
+  ['何を', '書く場所', 'オフィスに出る所', 'いつ', '最後に届いた'].forEach(h => hd.appendChild(el('th', null, h)));
+  const th = el('thead'); th.appendChild(hd); tb.appendChild(th);
+  FLOW.forEach(g => {
+    const body = el('tbody', 'lk-group'), gr = el('tr', 'lk-who'), gc = el('th'); gc.colSpan = 5; gc.setAttribute('scope', 'rowgroup');
+    if (FLOW_WHO[g.who]) { gc.appendChild(el('span', 'flow-ic', FLOW_WHO[g.who].icon)); gc.appendChild(el('b', null, FLOW_WHO[g.who].name)); gc.appendChild(el('small', null, FLOW_WHO[g.who].sub)); }
+    else { const b = el('button', 'lk-av'); b.type = 'button'; b.appendChild(avatar(g.who)); b.onclick = () => openCard(g.who); b.setAttribute('aria-label', `${nameOf(g.who)}の説明を見る`); gc.appendChild(b); gc.appendChild(el('b', null, nameOf(g.who))); gc.appendChild(el('small', null, g.who === 'rascalulu' ? 'Muse' : 'Claude Code')); }
+    gr.appendChild(gc); body.appendChild(gr);
+    g.items.forEach(it => {
+      const st = linkState(it, now), r = el('tr', 'flow-lane lk-row'); r.dataset.k = it.k;
+      const w = el('td', 'lk-what'); w.appendChild(phraseFrag(it.what)); r.appendChild(w);
+      const f = el('td', 'lk-file', it.file); if (it.keep) f.title = it.keep; r.appendChild(f);
+      r.appendChild(el('td', 'lk-shows', it.shows));
+      r.appendChild(el('td', 'lk-when', it.when));
+      const s2 = el('td', 'lk-st ' + st.cls); s2.appendChild(el('i', 'lk-led')); s2.appendChild(el('span', null, st.label)); s2.title = st.title; r.appendChild(s2);
+      body.appendChild(r);
     });
-    sec.appendChild(row); box.appendChild(sec);
+    tb.appendChild(body);
   });
+  box.appendChild(tb);
   // 案内ページ（3アカウントへの行き先ボタン）への入口：1行だけ。行き先は代表が決めるまで出さない（仮のURLを公開ページに出さない）
   const url = (CFG.guideUrl || '').trim();
   const g = el('p', 'flow-guide'); g.appendChild(el('span', 'flow-ic', '📱'));
-  if (/^https:\/\//.test(url)) { const a = el('a', null, '発信の案内ページ（meguru・ちびたく・トラスト）'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; g.appendChild(a); }
-  else { const sp = el('span', null, '発信の案内ページ（meguru・ちびたく・トラスト）'); sp.appendChild(el('span', 'nw', '：準備中')); g.appendChild(sp); }
+  if (/^https:\/\//.test(url)) { const a = el('a', null, '発信の案内ページ'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; g.appendChild(a); }
+  else { const sp = el('span', null, '発信の案内ページ'); sp.appendChild(el('span', 'nw', '：準備中')); g.appendChild(sp); }
   box.appendChild(g);
 }
 function flowPulse(type) {
-  const lane = FLOW.find(l => l.types.includes(type)); if (!lane) return;
+  const lane = FLOW.flatMap(g => g.items).find(l => l.types.includes(type)); if (!lane) return;
   const sec = document.querySelector(`.flow-lane[data-k="${lane.k}"]`); if (!sec) return;
   sec.classList.remove('live'); void sec.offsetWidth; sec.classList.add('live');
   clearTimeout(sec._t); sec._t = setTimeout(() => sec.classList.remove('live'), 9000);
@@ -3758,7 +3821,7 @@ async function runDemo() {
   const tok = {};
   demo = { tok, prevMode: lightMode, counts: { post: 0, done: 0, consult: 0, research: 0, moc: 0 } };
   lightMode = 'auto'; // デモのあいだは時刻どおりの朝・夜にする（保存はしない）
-  $('demoCap').hidden = false; $('demoBtn').textContent = '■ デモを止める'; $('demoBtn').setAttribute('aria-pressed', 'true');
+  $('demoCap').hidden = false; $('demoBtn').textContent = '■ 止める'; $('demoBtn').setAttribute('aria-pressed', 'true');
   document.documentElement.classList.add('demo-on');
   await waitUntil(() => !playing && !queue.length, 30000); // 本物の出来事が再生中なら、終わってから
   for (let i = 0; i < DEMO.length; i++) {
@@ -3814,3 +3877,47 @@ if (qs.has('demo')) setTimeout(runDemo, 2500); // URL に ?demo を付けると�
 
 preload().then(start);
 })();
+
+/* ---------- 字の重なりの点検（2026-12-15） ----------
+   ルーティンの「毎週・毎月」で、時刻（例「月 19:00頃」）が決まった幅（4.8em）に入りきらず、隣の名前に重なっていた。
+   同じことが起きないよう、ページの欄をすべて開いて「兄弟の箱が重なっていないか」「1行の字が箱からはみ出していないか」を調べる。
+   ?check を付けて開くと、全部のタブを順に開いて調べ、結果を <pre id="layoutCheck"> に書く（tools/check_layout.sh が読む） */
+function layoutCheck() {
+  const out = [], seen = new Set();
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.classList.length ? '.' + [...e.classList].join('.') : ''));
+  const where = e => { const c = e.closest('.card, .top, .win-tabs'); return (c ? name(c) + ' ' : '') + name(e); };
+  document.querySelectorAll('.card, .top, .win-tabs').forEach(card => {
+    if (!vis(card)) return;
+    [card, ...card.querySelectorAll('*')].forEach(p => {
+      if (p.closest('svg') || p.closest('canvas')) return;
+      const kids = [...p.children].filter(k => vis(k) && !/absolute|fixed/.test(getComputedStyle(k).position) && k.tagName !== 'svg');
+      for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+        const a = kids[i].getBoundingClientRect(), b = kids[j].getBoundingClientRect();
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 2 && oy > 2) { const k = '重なり ' + where(kids[i]) + ' × ' + name(kids[j]); if (!seen.has(k)) { seen.add(k); out.push(`${k}（${Math.round(ox)}×${Math.round(oy)}px）「${(kids[i].textContent || '').trim().slice(0, 16)}」`); } }
+      }
+      const cs = getComputedStyle(p);
+      if (vis(p) && cs.whiteSpace === 'nowrap' && cs.overflowX === 'visible' && p.scrollWidth > p.clientWidth + 2 && p.clientWidth > 0) {
+        const k = 'はみ出し ' + where(p); if (!seen.has(k)) { seen.add(k); out.push(`${k}（${p.scrollWidth - p.clientWidth}px）「${p.textContent.trim().slice(0, 16)}」`); }
+      }
+    });
+  });
+  return out;
+}
+async function layoutCheckAll() {
+  const res = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  document.querySelectorAll('details').forEach(d => { d.open = true; });
+  const wins = [...document.querySelectorAll('.panel.win')];
+  if (!wins.length) { await wait(300); res.push(...layoutCheck()); }
+  for (const P of wins) for (const b of [...P.querySelectorAll('.win-tab')].filter(b => !b.hidden)) {
+    b.click(); await wait(250); document.querySelectorAll('details').forEach(d => { d.open = true; }); await wait(150);
+    layoutCheck().forEach(x => { if (!res.includes(x)) res.push(x); });
+  }
+  return res;
+}
+window.__officeKit.layoutCheck = layoutCheck; window.__officeKit.layoutCheckAll = layoutCheckAll;
+if (new URLSearchParams(location.search).has('check')) setTimeout(async () => {
+  const r = await layoutCheckAll(), pre = document.createElement('pre'); pre.id = 'layoutCheck'; pre.hidden = true;
+  pre.textContent = `LAYOUT-CHECK ${innerWidth}px ${r.length}件\n` + r.join('\n') + '\nLAYOUT-CHECK-END'; document.body.appendChild(pre);
+}, 3500);

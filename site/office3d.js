@@ -577,10 +577,10 @@ export function mount(kit, host) {
       if (!tk || !tk.open) { b.style.display = 'none'; return; }
       const p = toScreen(tmp.set(c.desk[0], DESK_H * 0.5, c.desk[1] + DESK_D / 2), w, h);
       if (!p.ok) { b.style.display = 'none'; return; }
-      b.style.display = ''; b.textContent = tk.open > 99 ? '99+' : String(tk.open);
+      b.style.display = ''; b.textContent = `タスク ${tk.open > 99 ? '99+' : tk.open}`; b.title = `担当のタスク 残り${tk.open}件`;
       b.classList.toggle('late', !!tk.late);
       b.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
-      badgeAt.push({ x: p.x, y: p.y + 9, w: 20, h: 18, fixed: true }); // 名札をかぶせない
+      badgeAt.push({ x: p.x, y: p.y + 9, w: 50, h: 18, fixed: true }); // 名札をかぶせない
     });
     // 手前（画面の下）から置き、重なった名札は上へずらす
     items.sort((p, q) => q.y0 - p.y0 || p.x - q.x);
