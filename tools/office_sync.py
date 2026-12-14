@@ -474,7 +474,14 @@ def read_usage(warn):
     out = {}
     text = read(INBOX / '使用量.md')
     if text is not None:
-        meta, _ = frontmatter(text)
+        meta, body = frontmatter(text)
+        if not meta:   # 先頭と末尾の --- がなくても「キー: 値」の行を読む（るるが --- を省いて書いても出るように）
+            for line in re.sub(r'<!--.*?-->', '', body, flags=re.S).splitlines():
+                k, sep, v = line.partition(':')
+                if not sep:
+                    k, sep, v = line.partition('：')
+                if sep and k.strip() in ('取得', '使用率', 'リセット'):
+                    meta[k.strip()] = v.strip()
         m = {'week': pct(meta.get('使用率', '')), 'reset': when_iso(meta.get('リセット', '')), 'at': when_iso(meta.get('取得', ''))}
         if meta.get('使用率', '').strip() not in ('', '-') and m['week'] is None:
             warn(f'使用量：使用率は 0〜100 の数で → {meta.get("使用率")}')
