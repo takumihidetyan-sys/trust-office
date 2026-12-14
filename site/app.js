@@ -762,16 +762,15 @@ const breakRun = night => async a => {
   await walkTo(a, WATER_SPOT); await wait(1600); hold(a, 'cup'); await sofaBreak(a, 5200 + Math.random() * 3000);
 };
 function maybeErrand(now, t) {
-  // 2026-12-15 から：昼は 6〜10秒ごと・同時に2人まで（できごとを減らす）。そのうち半分ほどは休憩室へ。
-  // 夜（22:00〜7:00）は 14〜22秒ごと・1人だけ、休憩室へ行くだけ（寝ている人は出ない）
+  // 昼（7:00〜22:00）は今までどおり：2.5〜4.5秒ごと・同時に4人まで（いつも2〜3人が席を離れている）
+  // 夜（22:00〜7:00、2026-12-15 たくみ）：用事を減らし、休憩室へ行く回数を増やす。6〜10秒ごと・同時に2人まで、半分ほどは休憩室へ（寝ている人は出ない）
   if (demo || playing || queue.length || now < nextErrandAt) return;
   const sm = sceneT(t).min, night = sm < hm(7, 0) || sm >= hm(22, 0);
-  if (errandRunning >= (night ? 1 : 2)) return;
-  nextErrandAt = now + (night ? 14000 + Math.random() * 8000 : 6000 + Math.random() * 4000);
-  if (night || Math.random() < 0.5) {
+  if (errandRunning >= (night ? 2 : 4)) return;
+  nextErrandAt = now + (night ? 6000 + Math.random() * 4000 : 2500 + Math.random() * 2000);
+  if (night && Math.random() < 0.5) {
     const ok = actors.filter(a => !a.busy && atHome(a) && ['seat', 'archive'].includes(desired(a.c, sceneT(t), t).key));
-    if (ok.length) { runErrand(ok[Math.floor(Math.random() * ok.length)], { run: breakRun(night) }); return; }
-    if (night) return;
+    if (ok.length) { runErrand(ok[Math.floor(Math.random() * ok.length)], { run: breakRun(true) }); return; }
   }
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
