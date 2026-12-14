@@ -169,6 +169,7 @@ const effects = { confetti: [], signs: [], hearts: [], cakeUntil: 0, pendMinus: 
 // 承認待ちの棚の件数：未着手の依頼書の数。受け渡しの途中は、手に持っている分を足し引きする（デモは本物を変えずに数だけ動かす）
 function pendingCount() {
   const base = (state.status && state.status.moc_pending) || 0;
+  if (performance.now() - (effects.pendT || 0) > 120000) { effects.pendMinus = 0; effects.pendPlus = 0; } // 受け渡しが途中で止まっても、2分たてば本当の数に戻す
   return Math.max(0, base + (demo ? demo.pend || 0 : 0) - effects.pendMinus + effects.pendPlus);
 }
 // ソファの空いている席（だれかが座っている・向かっている・寝ている席はよける）
@@ -502,9 +503,19 @@ function routeTo(a, target, { visible = true } = {}) {
   }
   a.path = out;
 }
+// 着いたら次へ進む約束を果たす。行き先を変えたとき・デモを止めたときも果たして、待っている出来事が止まったままにならないようにする
+const arrive = a => { if (a && a.onArrive) { const f = a.onArrive; a.onArrive = null; f(); } };
 function walkTo(a, target) {
-  if (a && a.muteUntil && performance.now() < a.muteUntil) return Promise.resolve(); // 打ち切られた出来事・用事の続き
-  return new Promise(res => { routeTo(a, target); a.onArrive = res; });
+  if (!a || (a.muteUntil && performance.now() < a.muteUntil)) return Promise.resolve(); // 打ち切られた出来事・用事の続き
+  return new Promise(res => {
+    arrive(a);
+    routeTo(a, target);
+    if (!a.path.length) { res(); return; } // もうそこにいる
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(tm); res(); };
+    const tm = setTimeout(fin, 40000); // 念のため：40秒たっても着かなければ先へ進む
+    a.onArrive = fin;
+  });
 }
 
 /* ---------- 吹き出し・跳ねる ---------- */
@@ -524,7 +535,7 @@ function hop(a) { if (a) a.hopStart = performance.now(); }
 const wait = ms => new Promise(r => setTimeout(r, ms / PACE));
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const hush = a => { if (a) a.bubble = null; };
-const hold = (a, item) => { if (a) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / cup / null
+const hold = (a, item) => { if (a && !(a.muteUntil && performance.now() < a.muteUntil)) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / cup / null
 // 机や場所の上に、少しのあいだ札を出す（投稿完了・伸びた など）
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -553,7 +564,8 @@ async function runQueue() {
   while (queue.length) {
     const e = queue.shift();
     flowPulse(e.type);
-    try { await playEvent(e); } catch (err) { console.warn(err); }
+    // 1つの出来事が止まっても、あとの出来事（とデモ）が待ちっぱなしにならないよう、90秒で次へ進む
+    try { await Promise.race([playEvent(e), new Promise(r => setTimeout(r, 90000))]); } catch (err) { console.warn(err); }
   }
   playing = false;
 }
@@ -715,7 +727,9 @@ function maybeErrand(now, t) {
 }
 async function runErrand(a, e) {
   errandRunning++; a.busy = true; a.errand = true; const g = a.gen = evGen; a.muteUntil = 0;
-  const job = (async () => { await e.run(a); await walkTo(a, homeOf(a.c)); hold(a, null); })();
+  // 用事の途中で出来事に呼ばれたら、用事の続き（歩く・話す・持つ）は何もしない。続きが同じ人を動かすと、出来事の「着いたら次へ」を横取りして止めてしまうため
+  const me = new Proxy(a, { get: (t, k) => (k === 'muteUntil' && (t.borrowed || !t.errand || t.gen !== g) ? Infinity : t[k]) });
+  const job = (async () => { await e.run(me); await walkTo(me, homeOf(a.c)); hold(me, null); })();
   try { await Promise.race([job, wait(45000)]); } catch (err) { console.warn(err); }
   finally {
     // 途中で出来事に呼ばれた人は、そちらに任せる
@@ -727,7 +741,7 @@ async function runErrand(a, e) {
 async function pickUp(label) {
   const cl = present('claude'), ob = present('obsidian');
   if (!cl && !ob) return;
-  effects.pendPlus++; let taken = false;
+  effects.pendPlus++; effects.pendT = performance.now(); let taken = false;
   const take = () => { if (!taken) { taken = true; effects.pendPlus--; if (demo) demo.pend = Math.max(0, (demo.pend || 0) - 1); } };
   try {
     await borrow([cl && 'claude', ob && 'obsidian'].filter(Boolean), async () => {
@@ -811,7 +825,7 @@ async function playEvent(e) {
     case 'moc': { // 新しい依頼書：Rascalulu が Obsidianくんに手渡し、承認待ちの棚へ。Claude はまだ来ない（たくみの承認待ち）
       const ob = present('obsidian'), ra = present('rascalulu'), nm = label ? `「${short(label, 12)}」` : '依頼書';
       if (!ob && !ra) break;
-      effects.pendMinus++; let placed = false;
+      effects.pendMinus++; effects.pendT = performance.now(); let placed = false;
       const place = () => { if (!placed) { placed = true; effects.pendMinus--; if (demo) demo.pend = (demo.pend || 0) + 1; } };
       try {
         await borrow([ra && 'rascalulu', ob && 'obsidian'].filter(Boolean), async () => {
@@ -2488,7 +2502,7 @@ function step(a, dt) {
   if (!a.path.length) {
     if (a.leaving) { a.visible = false; a.alpha = 0; a.leaving = false; }
     a.face = 1;
-    if (a.onArrive) { const f = a.onArrive; a.onArrive = null; f(); }
+    arrive(a);
   }
 }
 
@@ -3111,7 +3125,7 @@ function stopDemo(done) {
   lightMode = demo.prevMode; demo = null;
   demoClock = null; manualClock = null; lastTickMin = Math.floor(sceneT(jst(nowMs())).min); bgKey = '';
   evGen++; queue.length = 0; errandRunning = 0;
-  actors.forEach(a => { if (a.busy) a.muteUntil = performance.now() + 60000; a.busy = false; a.borrowed = false; a.errand = false; a.gen = null; a.bubble = null; a.carry = null; a.onArrive = null; a.leaving = false; a.arriving = false; });
+  actors.forEach(a => { if (a.busy) a.muteUntil = performance.now() + 60000; a.busy = false; a.borrowed = false; a.errand = false; a.gen = null; a.bubble = null; a.carry = null; a.leaving = false; a.arriving = false; arrive(a); });
   effects.signs.length = 0;
   tick(jst(nowMs()), true); // 今の時刻の居場所へ、その場で戻す
   for (let i = localChat.length - 1; i >= 0; i--) if (localChat[i].demo) localChat.splice(i, 1);
