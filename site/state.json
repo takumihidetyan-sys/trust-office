@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T03:11:40+09:00",
+  "updated_at": "2026-12-15T03:21:40+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -556,9 +556,9 @@
   "plans": [],
   "usage": {
     "muse": {
-      "week": null,
-      "reset": null,
-      "at": null
+      "week": 91,
+      "reset": "2026-12-18T02:56:00+09:00",
+      "at": "2026-12-15T03:16:00+09:00"
     },
     "claude": {
       "five": 53,
