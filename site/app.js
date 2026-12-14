@@ -1231,6 +1231,12 @@ function renderInsta() {
     if (a.handle) head.appendChild(el('span', 'ig-handle', a.handle));
     head.appendChild(el('span', 'ig-owner', `担当 ${nameOf(a.owner)}`));
     li.appendChild(head);
+    // 数がまだないアカウントは1行だけ（空の棒や「—」を並べず、未取得とだけ出す）
+    if (!has && v.posts == null && !v.last) {
+      head.appendChild(el('span', 'ig-na', '未取得'));
+      li.setAttribute('aria-label', `${a.name}：未取得`);
+      ul.appendChild(li); return;
+    }
     const row = el('div', 'ig-row');
     const num = el('span', 'ig-num'); num.appendChild(el('b', null, has ? fmtNum(v.followers) : '未取得')); if (has) num.appendChild(el('small', null, 'フォロワー'));
     row.appendChild(num);
@@ -1786,6 +1792,30 @@ planMQ.addEventListener('change', placePlan); placePlan();
 /* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
    取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
 const USAGE_STALE_H = { muse: 3, claude: 6 };
+// 上の帯の要約（2026-12-15）：次の予定・るるの使用量・未着手の依頼書を小さな数字で。押すとその欄へ
+let kpiKey = '';
+function renderKpis() {
+  const box = $('kpis'); if (!box) return;
+  const t = jst(nowMs()), now = nowMs(), cur = t.min;
+  const items = planItems(t), working = museWorkNow(t);
+  const next = items.find(x => x.m > cur && !(working && x.raw && working.text === x.raw)) || null;
+  const m = (state.usage || {}).muse;
+  const mOk = m && m.at && m.week != null && now - Date.parse(m.at) <= USAGE_STALE_H.muse * 3600e3 && !(m.reset && Date.parse(m.reset) <= now);
+  const pend = (state.status && state.status.moc_pending) || 0;
+  const lv = !mOk ? 'na' : m.week >= 90 ? 'lv3' : m.week >= 80 ? 'lv2' : m.week >= 70 ? 'lv1' : '';
+  const k = [next && next.when, next && next.text, mOk ? m.week : '-', lv, pend, nameOf('rascalulu')].join('|');
+  if (k === kpiKey) return; kpiKey = k;
+  box.textContent = '';
+  const chip = (cls, label, val, sub, target, tip) => {
+    const b = el('button', 'kpi ' + cls); b.type = 'button'; b.title = tip;
+    b.appendChild(el('span', 'kpi-k', label)); b.appendChild(el('b', 'kpi-v', val)); if (sub) b.appendChild(el('span', 'kpi-s', sub));
+    b.onclick = () => { const c = $(target); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard(target); } };
+    box.appendChild(b);
+  };
+  chip('k-next', '次', next ? next.when : '—', next ? (dispName(next.text).length <= 12 ? dispName(next.text) : '') : '予定なし', 'planCard', next ? `次の予定：${next.when} ${dispName(next.text)}` : '今日の予定はぜんぶ終わりました');
+  chip('k-use ' + lv, nameOf('rascalulu'), mOk ? `${m.week}%` : '未取得', '', 'usageCard', mOk ? `${nameOf('rascalulu')}の週の使用量 ${m.week}%` : `${nameOf('rascalulu')}の使用量：未取得`);
+  chip('k-moc' + (pend ? ' has' : ''), '依頼書', String(pend), '', 'tasks', `未着手の依頼書 ${pend}件`);
+}
 function usageBar(label, pct, reset, ok) {
   const row = el('div', 'us-row' + (ok && pct != null ? (pct >= 90 ? ' lv3' : pct >= 80 ? ' lv2' : pct >= 70 ? ' lv1' : '') : ' none'));
   row.appendChild(el('span', 'us-k', label));
@@ -2934,7 +2964,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {

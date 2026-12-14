@@ -992,3 +992,26 @@ html.is-day .us-at.warn{color:#8a4300}html.is-day #usageNote.warn{color:#8a4300;
   .panel-right .chat-card{min-height:260px}
 }
 .daily-note:empty{display:none}
+
+/* ================= 上の帯の要約（2026-12-15） ================= */
+.kpis{display:flex;gap:6px;align-items:stretch;flex:0 1 auto;min-width:0}
+.kpi{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:260px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--ink);font:inherit;cursor:pointer;transition:transform .12s ease,background-color .2s ease}
+.kpi:hover{background:rgba(255,255,255,.09)}
+.kpi:active{transform:scale(.97)}
+.kpi:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.kpi-k{font-size:11px;color:var(--ink-soft);white-space:nowrap}
+.kpi-v{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;white-space:nowrap}
+.kpi-s{font-size:12px;color:var(--ink-soft);white-space:nowrap}
+.kpi.k-use.lv1 .kpi-v{color:#e6c34a}.kpi.k-use.lv2 .kpi-v{color:#f0a040}.kpi.k-use.lv3 .kpi-v{color:#ff6b6b}
+.kpi.k-use.na .kpi-v,.kpi.k-moc:not(.has) .kpi-v{color:var(--ink-soft);font-weight:500}
+html.is-day .kpi{background:rgba(15,42,74,.03)}
+html.is-day .kpi:hover{background:rgba(15,42,74,.08)}
+html.is-day .kpi.k-use.lv1 .kpi-v{color:#9a7a00}html.is-day .kpi.k-use.lv2 .kpi-v{color:#b86a00}html.is-day .kpi.k-use.lv3 .kpi-v{color:#c62828}
+@media (max-width:1279px){.kpi-s{display:none}}
+/* 狭い画面では上の帯を高くしないよう出さない（スマホはオフィスのすぐ下に今日の予定が来る） */
+@media (max-width:1000px){.kpis{display:none}}
+@media (prefers-reduced-motion:reduce){.kpi{transition:none}}
+/* 発信ボード：数のないアカウントは1行。未取得の札を右端に */
+.ig-na{font-size:11.5px;font-weight:700;color:var(--ink-soft);border:1px dashed var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
+.ig.none .ig-owner{margin-left:auto}
+.ig.none{padding:6px 8px}
