@@ -7,6 +7,7 @@
   const K = window.__officeKit;
   if (!S || !K) return; // 設定がなければ従来どおり state.json のタスクを出す
   const { $, el, CAST, nameOf } = K;
+  const elP = K.elP || el; // 説明文は文節で折り返す
   const api = S.api;
   const POLL_MS = 30000, POLL_LIVE_MS = 120000, DONE_SHOWN = 3;
   let tasks = null, loadError = false, busy = false, formOpen = false, msg = '', showAllDone = false, formKey = '';
@@ -128,7 +129,7 @@
       chk.onclick = () => act(() => api(`office_tasks?id=eq.${tk.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ done: !tk.done, done_at: tk.done ? null : new Date().toISOString() }) }));
     }
     li.appendChild(chk);
-    const title = el(inn && !tk.done ? 'button' : 'span', 'task-title', tk.body);
+    const title = elP(inn && !tk.done ? 'button' : 'span', 'task-title', tk.body);
     if (inn && !tk.done) {
       title.type = 'button'; title.title = '押すと文を直せます'; title.classList.add('editable');
       title.onclick = () => startEdit(li, title, tk);
@@ -191,11 +192,11 @@
     }
     // るるが自動で数える行（未着手の依頼書 N件 など）は、読むだけで下に出す
     const autoRows = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
-    if (autoRows.length) ul.appendChild(el('li', 'task-legend', '「この欄の残り」はここで足したタスクのうち終わっていない数。「未着手の依頼書」は、MOCフォルダの未着手の指示書を自動で数えたもの（承認待ちの棚の数と同じ。日報の「届いた依頼書」は今日届いた数で、別のもの）'));
+    if (autoRows.length) ul.appendChild(elP('li', 'task-legend', '「この欄の残り」はここで足したタスクのうち終わっていない数。「未着手の依頼書」は、MOCフォルダの未着手の指示書を自動で数えたもの（承認待ちの棚の数と同じ。日報の「届いた依頼書」は今日届いた数で、別のもの）'));
     autoRows.forEach(tk => {
       const li = el('li', 'task auto');
       li.appendChild(el('span', 'check auto', '・'));
-      li.appendChild(el('span', 'task-title', tk.title));
+      li.appendChild(elP('span', 'task-title', tk.title));
       if (tk.who) li.appendChild(el('span', 'chip', nameOf(tk.who)));
       if (tk.status === 'doing') li.appendChild(el('span', 'chip doing', '作業中'));
       ul.appendChild(li);

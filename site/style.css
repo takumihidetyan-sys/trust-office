@@ -775,3 +775,6 @@ html:not(.is-day) .mem.away .mem-tx small{color:#ffd39a}
 .msg-text .ph{white-space:nowrap}
 /* 連携図の小さな説明：英字の名前（Rascalulu など）を途中で折らない */
 .flow-node small{overflow-wrap:normal;word-break:normal;line-break:strict}
+/* v11：文節のまとまり（.ph）は中で折らない。ルーティン欄・タスク欄の説明文も同じ */
+.ph{white-space:nowrap}
+.rt-what,.rt-v,.rt-k,.rt-hourly,.rt-legend span,.task-title,.task-legend{line-break:strict;word-break:auto-phrase}

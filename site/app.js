@@ -1107,7 +1107,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 function phraseFrag(text) {
   const f = document.createDocumentFragment();
   const segs = String(text).split(/(?<=→)/);
-  segs.forEach((seg, i) => { if (i) f.appendChild(document.createTextNode('\u200b')); if (segs.length > 1 && seg.length <= 14) f.appendChild(el('span', 'nw', seg)); else f.appendChild(document.createTextNode(seg)); });
+  segs.forEach((seg, i) => { if (i) f.appendChild(document.createTextNode('\u200b')); if (segs.length > 1 && seg.length <= 14) f.appendChild(el('span', 'nw', seg)); else f.appendChild(phrased(seg)); });
   return f;
 }
 const clockText = t => `${pad2(t.h)}:${pad2(t.mi)}`;
@@ -1291,30 +1291,39 @@ function chatToBottom() {
   go(); requestAnimationFrame(go); setTimeout(go, 400);
 }
 // その時刻に、そのキャラがオフィスにいない（退社後・出社前）なら、話していることはリモート
-// チャットの本文：言葉のまとまり（文節）で折り返す。Chrome などは CSS の auto-phrase に任せ、
-// 使えないブラウザ（Safari など）は Intl.Segmenter で語に分け、助詞・記号を前の語につないだ塊の間だけで折り返す
-const AUTO_PHRASE = !!(window.CSS && CSS.supports && CSS.supports('word-break', 'auto-phrase'));
-const SEG = !AUTO_PHRASE && window.Intl && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
-function phraseNode(text) {
-  const box = el('div', 'msg-text');
-  if (!SEG) { box.textContent = text; return box; }
+// 文を言葉のまとまり（文節）に分けて、まとまりの間だけで折り返す（チャット・ルーティン欄・タスク欄の説明文）
+// Intl.Segmenter で語に分け、助詞・記号・漢字の続き・カタカナの続きを前の語につなぐ。分け目は必ず語の切れ目なので、語の途中では折れない
+// Intl.Segmenter がないブラウザは CSS の word-break:auto-phrase に任せる
+const SEG = window.Intl && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+function phraseChunks(text) {
   const parts = []; let cur = '';
   for (const { segment, isWordLike } of SEG.segment(text)) {
-    const open = /^[「『（(]/.test(segment);
-    const attach = !open && (!isWordLike || /^[\u3041-\u309f]{1,3}$/.test(segment) || /^[ー、。！？!?」』）)…・]/.test(segment)
-      || (/^[\u4e00-\u9fff々]/.test(segment) && (/[\u4e00-\u9fff々\d]$/.test(cur) || /^[おご]$/.test(cur)))   // 漢字の続き（依頼＋書・承認＋済み）・数字＋助数詞（5＋件）・お＋仕事
-      || (/^[\u30a0-\u30ffー]+$/.test(segment) && /[\u30a0-\u30ffー]$/.test(cur)));
-    if (cur && !attach && !/[「『（(]$/.test(cur)) { parts.push(cur); cur = ''; }
+    const open = /^[「『（(【［\[]/.test(segment);
+    const attach = !open && (!isWordLike || /^[ぁ-ゟ]{1,3}$/.test(segment) || /^[ー、。！？!?」』）)】］\]…・＝]/.test(segment)
+      || (/^[一-鿿々]/.test(segment) && (/[一-鿿々\d０-９]$/.test(cur) || /^[おご]$/.test(cur)))   // 漢字の続き（依頼＋書）・数字＋助数詞（5＋件）・お＋仕事
+      || (/^[゠-ヿー]+$/.test(segment) && /[゠-ヿー]$/.test(cur))
+      || (/^\d/.test(segment) && /\d$/.test(cur)));
+    // 長くなったまとまりは、次の語の切れ目で分ける（ただし「ます」「せん」などの前では分けない）
+    const long = cur.length >= 8 && isWordLike && !/^[ぁ-ゖ]$/.test(segment) && !/^(せん|ます|です|ない|まし|でし|たい)/.test(segment);
+    if (cur && (!attach || long) && !/[「『（(【［\[]$/.test(cur)) { parts.push(cur); cur = ''; }
     cur += segment;
   }
   if (cur) parts.push(cur);
-  parts.forEach((p, i) => {
-    if (i) box.appendChild(document.createElement('wbr'));
-    if (p.length > 12) { box.appendChild(document.createTextNode(p)); return; } // 長すぎる塊は、ふつうに折り返す
-    const sp = document.createElement('span'); sp.className = 'ph'; sp.textContent = p; box.appendChild(sp);
-  });
-  return box;
+  return parts;
 }
+function phrased(text) {
+  const f = document.createDocumentFragment(); text = String(text);
+  if (!SEG) { f.appendChild(document.createTextNode(text)); return f; }
+  phraseChunks(text).forEach((p, i) => {
+    if (i) f.appendChild(document.createElement('wbr'));
+    if (p.length > 14) { f.appendChild(document.createTextNode(p)); return; } // 長すぎる塊は、ふつうに折り返す
+    const sp = document.createElement('span'); sp.className = 'ph'; sp.textContent = p; f.appendChild(sp);
+  });
+  return f;
+}
+// 中身を文節で折り返す要素を作る（el と同じ形）
+const elP = (tag, cls, text) => { const e = el(tag, cls); e.appendChild(phrased(text)); return e; };
+function phraseNode(text) { return elP('div', 'msg-text', text); }
 function remoteAt(who, iso) {
   const c = castOf(who), ms = Date.parse(iso); if (!c || !isFinite(ms)) return false;
   try { return !desired(c, jst(ms)).visible; } catch (e) { return false; }
@@ -1379,7 +1388,7 @@ function renderTasks() {
     const st = TASK_STATUS[tk.status] || '未着手';
     const li = el('li', 'task' + (st === '完了' ? ' done' : ''));
     li.appendChild(el('span', 'check', st === '完了' ? '✓' : ''));
-    li.appendChild(el('span', 'task-title', tk.title));
+    li.appendChild(elP('span', 'task-title', tk.title));
     if (tk.who) li.appendChild(el('span', 'chip', nameOf(tk.who)));
     if (st === '作業中') li.appendChild(el('span', 'chip doing', '作業中'));
     ul.appendChild(li);
@@ -1444,21 +1453,21 @@ function renderRoutines() {
   const working = museWorkNow(t);
   const top = el('li', 'rt-summary');
   // 見出し（小さい色文字）と中身（ふつうの太字）に分け、色付きの太字が並ばないようにする
-  const kv = (cls, k, v) => { const d = el('div', cls); d.appendChild(el('span', 'rt-k', k)); d.appendChild(el('span', 'rt-v', v)); return d; };
+  const kv = (cls, k, v) => { const d = el('div', cls); d.appendChild(elP('span', 'rt-k', k)); d.appendChild(elP('span', 'rt-v', v)); return d; };
   if (working) top.appendChild(kv('rt-now', 'いま作業中', `${working.kind.icon} ${dispName(working.text)}`));
   if (nextShow) {
     const j = jst(nextShow.at), day = j.ymd === t.ymd ? '' : `${j.mo}/${j.d}（${WD[j.wd]}）`;
     top.appendChild(kv('rt-next', `次の作業・${untilText(nextShow.at - now)}${nextShow.r.hourly ? '（毎時）' : ''}`, `${day}${nextShow.r.time}${nextShow.r.approx ? '頃' : ''}　${dispName(nextShow.r.text)}`));
-    if (nextShow.r.hourly && next) { const j2 = jst(next.at), d2 = j2.ymd === t.ymd ? '' : `${j2.mo}/${j2.d}（${WD[j2.wd]}）`; top.appendChild(el('div', 'rt-hourly', `その次：${d2}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}`)); }
+    if (nextShow.r.hourly && next) { const j2 = jst(next.at), d2 = j2.ymd === t.ymd ? '' : `${j2.mo}/${j2.d}（${WD[j2.wd]}）`; top.appendChild(elP('div', 'rt-hourly', `その次：${d2}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}`)); }
   }
-  hourly.forEach(r => top.appendChild(el('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
-  const lg = el('div', 'rt-legend'); lg.appendChild(el('span', null, '「頃」＝目安の時刻（前後30分ほどずれることがあります）')); lg.appendChild(el('span', null, '✓＝今日はもう時刻を過ぎた作業')); lg.appendChild(el('span', null, '「meguru」「ちびたく」＝SNSのアカウントの名前（キャラではありません）')); top.appendChild(lg);
+  hourly.forEach(r => top.appendChild(elP('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
+  const lg = el('div', 'rt-legend'); ['「頃」＝目安の時刻（前後30分ほどずれることがあります）', '✓＝今日はもう時刻を過ぎた作業', ...(hourly.length ? ['毎時の作業は、今日の作業に次の1回だけ出します'] : []), '「meguru」「ちびたく」＝SNSのアカウントの名前（キャラではありません）'].forEach(x => lg.appendChild(elP('span', null, x))); top.appendChild(lg);
   ul.appendChild(top);
   const whenOf = (k, r) => (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
   const row = (k, r, { todayList } = {}) => {
     const isToday = k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d);
     const m = parseHM(r.time);
-    const isNext = next && next.r === r;
+    const isNext = next && next.r === r && nextShow === next;
     const isNow = working && working.text === r.text && isToday;
     const past = isToday && !isNext && !isNow && m < t.min;
     const li = el('li', 'rt' + (isNext ? ' next' : '') + (isNow ? ' now' : '') + (past ? ' past' : '') + (isToday && k !== 'daily' ? ' today' : ''));
@@ -1489,7 +1498,7 @@ function renderRoutines() {
     const m = parseHM(p.time), past = m < t.min;
     const li = el('li', 'rt post' + (past ? ' past' : ''));
     li.appendChild(el('span', 'rt-when', p.time));
-    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(document.createTextNode('📱 ' + [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿'));
+    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(phrased('📱 ' + [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿'));
     li.appendChild(what); li.appendChild(el('span', 'badge post', '投稿'));
     return li;
   };
@@ -1497,12 +1506,22 @@ function renderRoutines() {
     const past = sp.end <= t.min, live = sp.start <= t.min && t.min < sp.end;
     const li = el('li', 'rt event' + (past ? ' past' : '') + (live ? ' now' : ''));
     li.appendChild(el('span', 'rt-when', hhmm(sp.start)));
-    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(document.createTextNode(`${sp.icon} ${sp.title}（オフィスのイベント）`));
+    const what = el('span', 'rt-what'); if (past) what.appendChild(el('span', 'rt-check', '✓ ')); what.appendChild(phrased(`${sp.icon} ${sp.title}（オフィスのイベント）`));
     li.appendChild(what); li.appendChild(el('span', 'badge event', live ? 'いま' : 'イベント'));
     return li;
   };
+  // 毎時の作業：次の正時の1回だけを今日の作業に入れる（「次の作業」と同じ「次」になる）
+  const hourRow = () => {
+    const isN = nextShow && nextShow.r.hourly;
+    const li = el('li', 'rt hourly' + (isN ? ' next' : ''));
+    li.appendChild(el('span', 'rt-when', `${pad2(t.h + 1)}:00`));
+    const what = el('span', 'rt-what'); what.appendChild(phraseFrag(dispName(hourly[0].text))); li.appendChild(what);
+    li.appendChild(el('span', 'badge' + (isN ? ' next' : ''), isN ? `次・${untilText(hourAt - now)}` : '毎時'));
+    return li;
+  };
+  const hourToday = hourly.length && t.h + 1 < 24 ? [{ m: (t.h + 1) * 60, li: hourRow() }] : [];
   const spToday = specialOf(t);
-  const todayRows = [...todays.map(([k, r]) => ({ m: parseHM(r.time), li: row(k, r, { todayList: true }) })), ...todaysPosts(t).map(({ p, m }) => ({ m, li: postRow(p) })), ...(spToday ? [{ m: spToday.start, li: spRow(spToday) }] : [])].sort((a, b) => a.m - b.m);
+  const todayRows = [...hourToday, ...todays.map(([k, r]) => ({ m: parseHM(r.time), li: row(k, r, { todayList: true }) })), ...todaysPosts(t).map(({ p, m }) => ({ m, li: postRow(p) })), ...(spToday ? [{ m: spToday.start, li: spRow(spToday) }] : [])].sort((a, b) => a.m - b.m);
   section('today', `今日の作業（${t.mo}/${t.d}・${WD[t.wd]}）`, todayRows.map(x => x.li), true);
   const sortKey = (k, r) => (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time);
   groups.forEach(([k, label]) => {
@@ -2632,7 +2651,7 @@ function start() {
 }
 if (qs.has('debug')) window.__office = { findPath, blockedAt, actors, state: () => state, enqueue, errand: id => runErrand(A[id], ERRANDS.find(e => e.who === id)), incident: id => enqueue({ id: 'inc-test-' + id, type: 'incident', inc: INCIDENTS.find(x => x.id === id) }), incidentOf: () => incidentOf(jst(nowMs())) };
 // タスク欄（tasks.js）に渡すもの
-window.__officeKit = { $, el, CAST, nameOf, getState: () => state,
+window.__officeKit = { $, el, elP, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
   applyCharacters(rows) {
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
