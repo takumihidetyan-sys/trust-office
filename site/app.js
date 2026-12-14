@@ -1541,13 +1541,56 @@ function fmtTime(iso) {
   const t = jst(ms), today = jst(nowMs());
   return t.ymd === today.ymd ? clockText(t) : `${t.mo}/${t.d} ${clockText(t)}`;
 }
+// チャットの見せ方（2026-12-15 たくみ「今のモードと本当に動いたモードの二種類」）
+//  様子＝これまでどおり（オフィスの中の会話もまじる）／記録＝るるとClaudeが実際に書いた・動いたことだけ（作った言い回しは使わない）
+let chatMode = 'scene';
+try { if (localStorage.getItem('office.chatmode') === 'real') chatMode = 'real'; } catch (_) {}
+{ const cm = new URLSearchParams(location.search).get('chatmode'); if (cm === 'real' || cm === 'scene') chatMode = cm; } // 確認用：?chatmode=real
+function setChatMode(m) {
+  chatMode = m === 'real' ? 'real' : 'scene';
+  try { localStorage.setItem('office.chatmode', chatMode); } catch (_) {}
+  $('chatMode').querySelectorAll('button[data-cm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cm === chatMode)));
+  $('chatModeNote').textContent = chatMode === 'real' ? 'るるとClaudeが実際に書いた・動いたことだけ' : 'オフィスの中の会話もまじります';
+  $('chatCard').classList.toggle('real-mode', chatMode === 'real');
+  renderChat.stick = true; renderChat();
+}
+// 出来事を、作った言い回しなしで短く書く（題名は公開用に伏せたものだけ）
+function factOf(e) {
+  const l = e.label ? dispName(String(e.label)) : '', c = l ? `：${l}` : '', ac = acctOf(e.acct);
+  switch (e.type) {
+    case 'moc': return { who: 'obsidian', text: `依頼書が届いた${c}` };
+    case 'start': return { who: 'claude', text: `依頼書に着手${c}` };
+    case 'done': return { who: 'claude', text: `依頼書を完了${c}${e.missed ? '（着手の記録なし）' : ''}` };
+    case 'work': return { who: e.who || 'rascalulu', text: `作業${c}` };
+    case 'research': return { who: e.who || 'gemini', text: `調査${c}` };
+    case 'consult': return { who: e.who || 'minitaku', text: `相談${c}` };
+    case 'newspaper': return { who: 'rascalulu', text: `朝刊を発行${c}` };
+    case 'post': return { who: ac ? ac.owner : 'minitaku', text: `${ac ? `【${ac.name}】` : ''}投稿${c}` };
+    case 'boost': return { who: ac ? ac.owner : 'rascalulu', text: `${ac ? `【${ac.name}】` : ''}投稿が伸びた${c}` };
+    case 'milestone': return { who: ac ? ac.owner : 'rascalulu', text: `${ac ? `【${ac.name}】` : ''}節目${c}` };
+    case 'dm': return { who: 'rascalulu', text: 'お手紙が届いた（中身は出しません）' };
+    default: { const t = e.text || l; return t ? { who: e.who || 'rascalulu', text: dispName(t) } : null; }
+  }
+}
+$('chatMode').querySelectorAll('button[data-cm]').forEach(b => b.addEventListener('click', () => setChatMode(b.dataset.cm)));
+queueMicrotask(() => setChatMode(chatMode)); // 下の関数が全部読み込まれてから
+function realItems() {
+  const items = [];
+  (state.chat || []).filter(m => m.src === 'file').forEach(m => items.push({ at: m.at, who: m.who, to: m.to, text: m.text, real: true }));
+  (state.events || []).forEach(e => { const f = e.at && factOf(e); if (f) items.push({ at: e.at, who: f.who, text: f.text, real: true }); });
+  const nl = state.links && state.links.newspaper;
+  if (nl && !(state.events || []).some(e => e.type === 'newspaper')) items.push({ at: nl, who: 'rascalulu', text: '朝刊が届いた', real: true });
+  return items;
+}
 function renderChat() {
   const items = [];
+  if (chatMode === 'real') items.push(...realItems()); else {
   state.chat.forEach(m => items.push({ at: m.at, who: m.who, to: m.to, text: m.text, real: true }));
   const used = new Set();
   state.events.slice().sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0)).forEach(e => chatFromEvent(e, used).forEach((m, i) => items.push({ at: e.at, who: m.who, to: m.to, text: m.text, k: i, real: true })));
   pastTimeline().forEach(m => items.push(m));
   localChat.forEach(m => items.push(m));
+  }
   items.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.k || 0) - (b.k || 0));
   const ol = $('chat');
   // いちばん下を見ている間は、新しい行が来たら下へついていく（上へ戻して読んでいるときは動かさない）
@@ -1555,7 +1598,7 @@ function renderChat() {
   const atBottom = renderChat.stick !== false;
   ol.textContent = '';
   const shown = items.slice(-40);
-  if (!shown.length) ol.appendChild(el('li', 'empty', 'まだ会話はありません'));
+  if (!shown.length) ol.appendChild(el('li', 'empty', chatMode === 'real' ? 'まだ記録はありません' : 'まだ会話はありません'));
   shown.forEach(m => {
     const li = el('li', 'msg');
     li.appendChild(avatar(m.who));
@@ -1563,11 +1606,11 @@ function renderChat() {
     const head = el('div', 'msg-head');
     head.appendChild(el('span', 'msg-who', nameOf(m.who)));
     if (m.to) head.appendChild(el('span', 'msg-to', `→ ${nameOf(m.to)}`));
-    if (m.real) head.appendChild(el('span', 'msg-tag real', '📝記録'));
+    if (m.real && chatMode !== 'real') head.appendChild(el('span', 'msg-tag real', '📝記録'));
     if (remoteAt(m.who, m.at)) head.appendChild(el('span', 'msg-tag', 'リモート'));
     head.appendChild(el('span', 'msg-time', fmtTime(m.at)));
     body.appendChild(head);
-    if (m.real) li.classList.add('real');
+    if (m.real && chatMode !== 'real') li.classList.add('real');
     body.appendChild(phraseNode(dispName(m.text).slice(0, 140)));
     li.appendChild(body);
     ol.appendChild(li);
