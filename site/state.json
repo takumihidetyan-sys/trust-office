@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T03:21:40+09:00",
+  "updated_at": "2026-12-15T03:31:40+09:00",
   "newspaper": {
     "date": "2026-12-14",
     "headlines": [
@@ -537,19 +537,19 @@
     "date": "",
     "accounts": {
       "meguru": {
-        "followers": null,
-        "posts": null,
-        "last": null
+        "followers": 224,
+        "posts": 16,
+        "last": "2026-12-14"
       },
       "chibitaku": {
-        "followers": null,
-        "posts": null,
-        "last": null
+        "followers": 36,
+        "posts": 10,
+        "last": "2026-12-14"
       },
       "trust": {
-        "followers": null,
-        "posts": null,
-        "last": null
+        "followers": 1098,
+        "posts": 43,
+        "last": "2026-12-04"
       }
     }
   },
