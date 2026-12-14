@@ -800,8 +800,9 @@ html.is-day button.gear.bgm[aria-pressed="true"]{background:rgba(20,167,154,.14)
 .o3-labels.compact .o3-tag.squeezed{visibility:hidden}
 
 /* ===== v11（2026-12-15）：キャラはポップなまま、パネルはシステムっぽく =====
-   角の丸みを小さく、枠を細く、数字と時刻は読みやすい等幅（JetBrains Mono、なければ端末の等幅） */
-:root{--radius:6px;--num:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+   角の丸みを小さく、枠を細く。文字は IBM Plex Sans JP、数字と時刻は IBM Plex Mono（たくみ確定 2026-12-15。読めないときは端末の文字） */
+:root{--radius:6px;--num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+body{font-family:"IBM Plex Sans JP",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif}
 .card,.paper{border-radius:6px;border-width:1px}
 .stage-scroll,.stage3d{border-radius:6px}
 .card h2{padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid var(--line)}
@@ -881,3 +882,84 @@ html.is-day .flow-guide a{color:#0d7d73}
 .mem-tx small{flex-wrap:nowrap;white-space:nowrap}
 .mem-acct{font-size:11px;font-weight:700;color:var(--ink-soft)}
 @media (max-width:640px){.members{display:flex}}
+/* ---------- v11 今日の予定：次の予定を大きく、1日の線に点、終わったものは ✓ で残す ---------- */
+.plan-card{--k-rt:var(--teal);--k-post:#e2659a;--k-boss:var(--accent);--k-ev:#9b8cff}
+.plan-next{display:grid;gap:4px;margin:2px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.04)}
+.pn-now{font-size:12.5px;font-weight:700;color:#8eeee0}
+.pn-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pn-k{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-soft)}
+.pn-until{font-family:var(--num);font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.pn-main{display:flex;align-items:baseline;gap:10px;min-width:0}
+.pn-time{font-family:var(--num);font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;flex:none}
+.pn-what{font-size:15px;font-weight:700;line-height:1.4;min-width:0}
+.pn-who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
+.pn-who .ava{width:22px;height:22px}.pn-who .ava img{height:38px}
+.pn-done{font-size:14px;font-weight:700;color:#8eeee0}
+.plan-line{position:relative;margin:0 4px 12px;padding-bottom:12px}
+.pl-track{position:relative;height:10px;border-radius:2px;background:rgba(125,200,225,.12)}
+.pl-fill{position:absolute;left:0;top:0;bottom:0;background:rgba(125,200,225,.22);border-radius:2px 0 0 2px}
+.pl-dot{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--k-rt);box-shadow:0 0 0 1.5px var(--card)}
+.pl-dot.k-hourly{background:var(--k-rt);opacity:.6}
+.pl-dot.k-post{background:var(--k-post)}.pl-dot.k-boss{background:var(--k-boss)}.pl-dot.k-event{background:var(--k-ev)}
+.pl-dot.past{opacity:.35}
+.pl-dot.next{width:12px;height:12px;margin:-6px 0 0 -6px;box-shadow:0 0 0 2px var(--card),0 0 0 3.5px currentColor;color:var(--accent)}
+.pl-now{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--accent);border-radius:1px}
+.pl-ticks{position:absolute;left:0;right:0;top:13px;height:12px}
+.pl-ticks span{position:absolute;transform:translateX(-50%);font-family:var(--num);font-size:10px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.plan-list{list-style:none;margin:0;padding:0}
+.pr{display:grid;grid-template-columns:4.6em 1.1em 1fr auto;gap:2px 6px;align-items:baseline;padding:5px 6px;margin:0 -6px;font-size:13.5px;border-radius:3px}
+.pr + .pr{border-top:1px solid rgba(255,255,255,.06)}
+.pr-when{font-family:var(--num);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr-mark{font-size:12px;color:#8eeee0;text-align:center}
+.pr-what{min-width:0;line-height:1.5}
+.pr-who{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;white-space:nowrap;color:var(--ink);background:rgba(44,201,181,.16)}
+.pr.k-post .pr-who{background:rgba(226,101,154,.2)}
+.pr.k-boss .pr-who{background:rgba(240,160,64,.22)}
+.pr.k-event .pr-who{background:rgba(155,140,255,.2)}
+.pr.past .pr-when,.pr.past .pr-what,.pr.past .pr-who{opacity:.5}
+.pr.next{background:rgba(240,160,64,.14)}
+.pr.next .pr-what{font-weight:700}.pr.next .pr-mark{color:var(--accent)}
+.pr.now{background:rgba(44,201,181,.14)}.pr.now .pr-mark{color:var(--teal)}
+.plan-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;margin:8px 0 0;font-size:11.5px;color:var(--ink-soft)}
+.pl-keys{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap}
+.pl-keys i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:4px}
+.pl-keys .k-rt{background:var(--teal)}.pl-keys .k-post{background:#e2659a}.pl-keys .k-boss{background:var(--accent)}
+html.is-day .plan-next{background:#f7f9fc;border-color:#e1e6ef}
+html.is-day .pl-track{background:#e6ecf3}html.is-day .pl-fill{background:#cfd9e6}
+html.is-day .pn-now,html.is-day .pn-done,html.is-day .pr-mark{color:#0b7468}
+html.is-day .pr + .pr{border-top-color:#eef1f6}
+html.is-day .pr.next{background:#fff1de}html.is-day .pr.now{background:#e3f6f3}
+html.is-day .pr-who{background:#dff3f0}html.is-day .pr.k-post .pr-who{background:#fbe3ee}html.is-day .pr.k-boss .pr-who{background:#fdebd5}html.is-day .pr.k-event .pr-who{background:#ebe8ff}
+html.is-day .pn-until{color:#b4610f}
+/* ---------- v11 使用量：るると Claude を並べて棒で。70・80・90% に目盛り ---------- */
+.usage{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.us{padding:7px 8px 6px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.03)}
+.us-head{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:3px}
+.us-head .ava{width:22px;height:22px}.us-head .ava img{height:38px}
+.us-sub{font-family:var(--num);font-size:11px;color:var(--ink-soft)}
+.us-at{margin-left:auto;font-family:var(--num);font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.us-at.warn{color:#ffd39a}
+.us-row{display:grid;grid-template-columns:3.2em 1fr 3.6em;grid-template-areas:"k bar v" ". reset reset";align-items:center;gap:1px 8px;margin:3px 0}
+.us-k{grid-area:k;font-size:11.5px;font-weight:700;color:var(--ink-soft)}
+.us-bar{grid-area:bar;position:relative;height:10px;border-radius:2px;background:rgba(125,200,225,.12);overflow:hidden}
+.us-bar i{display:block;height:100%;background:var(--teal);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.us-bar b{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
+.us-row.lv1 .us-bar i{background:#e6b53c}.us-row.lv2 .us-bar i{background:var(--accent)}.us-row.lv3 .us-bar i{background:#e5484d}
+.us-v{grid-area:v;text-align:right;font-family:var(--num);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.us-row.none .us-v{font-family:inherit;font-size:12px;color:var(--ink-soft)}
+.us-reset{grid-area:reset;font-family:var(--num);font-size:10.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+#usageNote.warn{color:#ffd39a;background:rgba(240,160,64,.16)}
+.usage-foot{margin:6px 0 0;font-size:11.5px;color:var(--ink-soft)}
+html.is-day .us{background:#f7f9fc;border-color:#e1e6ef}
+html.is-day .us-bar{background:#e6ecf3}html.is-day .us-bar b{background:rgba(23,35,61,.25)}
+html.is-day .us-at.warn{color:#8a4300}html.is-day #usageNote.warn{color:#8a4300;background:#fff1de}
+@media (prefers-reduced-motion:reduce){.us-bar i{transition:none}}
+/* 今日の予定：細い左の列に合わせる（時刻｜印・名前・担当の2欄、次の予定は時刻の下に名前） */
+.pr{grid-template-columns:4.4em 1fr}
+.pr-mark{display:inline-block;width:1.1em;margin-right:2px}
+.pr-who{display:inline-block;margin-left:6px;vertical-align:1px;line-height:1.5}
+.pn-main{display:block}
+.pn-time{display:block}
+.pn-what{display:block;margin-top:2px}
+.pl-ticks span{white-space:nowrap}
+.pl-ticks span:last-child{transform:translateX(-100%)}

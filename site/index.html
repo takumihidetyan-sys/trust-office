@@ -9,8 +9,10 @@
 <meta name="theme-color" content="#24304f">
 <title>みんなのオフィス</title>
 <link rel="icon" href="assets/sprites/rascalulu.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/latin-500.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/latin-700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-jp@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-jp@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/latin-500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/latin-700.css">
 <link rel="stylesheet" href="style.css">
 <!-- 3D表示のときだけ使う（2Dのときは読み込まない） -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -96,7 +98,14 @@
     <p class="office-foot"><span id="phase">いつものオフィス</span><span class="dot" id="syncDot" title="状態ファイルの取得状況"></span><span id="sync">読み込み中</span></p>
   </section>
 
-  <aside class="panel panel-left" aria-label="タスク・ルーティン">
+  <aside class="panel panel-left" aria-label="今日の予定・タスク・ルーティン">
+    <section class="card plan-card" id="planCard" aria-labelledby="planTitle">
+      <h2 id="planTitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M12 13v3l2 1"/></svg>今日の予定 <small id="planNote"></small></h2>
+      <div class="plan-next" id="planNext" aria-live="polite"></div>
+      <div class="plan-line" id="planLine" aria-hidden="true"></div>
+      <ol class="plan-list" id="planList"></ol>
+      <p class="plan-foot"><span id="planLegend"></span><span class="pl-keys" aria-hidden="true"><i class="k-rt"></i>るるの作業<i class="k-post"></i>投稿<i class="k-boss"></i>代表</span></p>
+    </section>
     <section class="card">
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>タスク <small id="taskNote">一覧の表示のみ</small><span class="ttools" id="taskTools"></span></h2>
       <ul class="tasks" id="tasks"></ul>
@@ -111,6 +120,11 @@
       <h2 id="instaTitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r="0.9"/></svg>発信ボード <small id="instaNote">未取得</small></h2>
       <ul class="insta" id="insta"></ul>
       <p class="insta-foot">Instagramのプロフィールでだれでも見える数だけ（フォロワー数・投稿数・直近の投稿日）</p>
+    </section>
+    <section class="card usage-card" id="usageCard" aria-labelledby="usageTitle">
+      <h2 id="usageTitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/></svg>使用量 <small id="usageNote">未取得</small></h2>
+      <ul class="usage" id="usage"></ul>
+      <p class="usage-foot">出すのは使用率とリセット日時だけ。目盛りは 70・80・90%</p>
     </section>
     <section class="card daily-card" id="dailyCard" hidden>
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5M9 8h4"/></svg>今日の日報 <small id="dailyDate"></small></h2>

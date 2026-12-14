@@ -964,6 +964,22 @@ async function playEvent(e) {
         }
       });
       break;
+    case 'remind': { // 予定の10分前：担当キャラが代表の机へ知らせに来る（代表の予定と、代表が担当のものは Rascalulu が知らせる）
+      const x = e.item || {}, line = remindLine(x);
+      flashCard('planList');
+      const tid = x.who !== 'chibishiba' && present(x.who) ? x.who : present('rascalulu') ? 'rascalulu' : null;
+      if (!tid) { addLocalChat('rascalulu', line); break; }
+      const o = A[tid], boss = present('chibishiba');
+      await borrow([tid], async () => {
+        if (boss) await walkTo(o, exitOf(BY.chibishiba));
+        say(o, line, 4200, false); addLocalChat(tid, line, boss ? 'chibishiba' : undefined);
+        await wait(2000);
+        if (boss) { say(A.chibishiba, pick(['了解、準備しておく', 'ありがとう、忘れるところだった', 'よし、時間どおりにいこう', '助かる。すぐ動く'])); hop(A.chibishiba); }
+        await wait(1800);
+        if (boss) await walkTo(o, seatOf(BY[tid]));
+      });
+      break;
+    }
     case 'boost': { // 伸びた：担当キャラが代表の机へ知らせに来て、みんなで喜ぶ（アカウントを書いていなければ、いままでどおり）
       const ac = acctOf(e.acct);
       flashInsta(e.acct);
@@ -1110,6 +1126,18 @@ function sanitize(s) {
     })(),
     insta_history: arr(o.insta_history).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-30)
       .map(x => Object.fromEntries([['date', x.date], ...ACCTS.map(a => [a.k, Number.isInteger(x[a.k]) ? x[a.k] : null])])),
+    // 代表の予定（v11）：今日から7日先まで。時刻は HH:MM、名前は30字まで
+    plans: arr(o.plans).filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.date)) && /^\d{2}:\d{2}$/.test(String(p.time)) && typeof p.text === 'string' && p.text.trim()).slice(0, 40)
+      .map(p => ({ date: p.date, time: p.time, text: p.text.trim().slice(0, 30), approx: !!p.approx })),
+    // 使用量（v11）：使用率（0〜100の整数）とリセット日時・取得時刻だけ受け取る
+    usage: (() => {
+      const u = o.usage; if (!u || typeof u !== 'object') return null;
+      const P = v => (Number.isInteger(v) && v >= 0 && v <= 100 ? v : null), T = v => (typeof v === 'string' && !isNaN(Date.parse(v)) ? v : null);
+      const out = {};
+      if (u.muse && typeof u.muse === 'object') out.muse = { week: P(u.muse.week), reset: T(u.muse.reset), at: T(u.muse.at) };
+      if (u.claude && typeof u.claude === 'object') out.claude = { five: P(u.claude.five), five_reset: T(u.claude.five_reset), week: P(u.claude.week), week_reset: T(u.claude.week_reset), at: T(u.claude.at) };
+      return out;
+    })(),
     chat: arr(o.chat).filter(m => m && m.text).slice(-100),
     status: (o.status && typeof o.status === 'object') ? o.status : {},
     tasks: arr(o.tasks).filter(t => t && t.title).slice(0, 30),
@@ -1573,7 +1601,7 @@ function renderRoutines() {
   ul.textContent = '';
   const R = routinesOverride || state.routines;
   const groups = [['daily', '毎日'], ['weekly', '毎週'], ['monthly', '毎月']];
-  if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); renderCalendar(); return; }
+  if (!groups.some(([k]) => R[k].length)) { ul.appendChild(el('li', 'empty', 'ルーティンはまだありません')); renderPlan(); renderUsage(); renderCalendar(); return; }
   // 「次」＝時刻の決まった作業のうち、いまからいちばん近いもの（毎時の作業は含めず、別に出す）
   let next = null;
   groups.forEach(([k]) => R[k].forEach(r => { const at = nextRoutineAt(k, r, t); if (at != null && (!next || at < next.at)) next = { r, k, at }; }));
@@ -1583,16 +1611,9 @@ function renderRoutines() {
   if (hourly.length && (!next || hourAt < next.at)) nextShow = { r: { time: `${pad2((t.h + 1) % 24)}:00`, text: hourly[0].text, hourly: true }, at: hourAt };
   const working = museWorkNow(t);
   const top = el('li', 'rt-summary');
-  // 見出し（小さい色文字）と中身（ふつうの太字）に分け、色付きの太字が並ばないようにする
-  const kv = (cls, k, v) => { const d = el('div', cls); d.appendChild(elP('span', 'rt-k', k)); d.appendChild(elP('span', 'rt-v', v)); return d; };
-  if (working) top.appendChild(kv('rt-now', 'いま作業中', `${working.kind.icon} ${dispName(working.text)}`));
-  if (nextShow) {
-    const j = jst(nextShow.at), day = j.ymd === t.ymd ? '' : `${j.mo}/${j.d}（${WD[j.wd]}）`;
-    top.appendChild(kv('rt-next', `次の作業・${untilText(nextShow.at - now)}${nextShow.r.hourly ? '（毎時）' : ''}`, `${day}${nextShow.r.time}${nextShow.r.approx ? '頃' : ''}　${dispName(nextShow.r.text)}`));
-    if (nextShow.r.hourly && next) { const j2 = jst(next.at), d2 = j2.ymd === t.ymd ? '' : `${j2.mo}/${j2.d}（${WD[j2.wd]}）`; top.appendChild(elP('div', 'rt-hourly', `その次：${d2}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}`)); }
-  }
+  // 「いま作業中」「次の作業」「今日の作業」は、上の「今日の予定」欄に移した（v11）。ここは毎時の作業と、毎日・毎週・毎月の一覧
   hourly.forEach(r => top.appendChild(elP('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
-  ul.appendChild(top);
+  if (top.childNodes.length) ul.appendChild(top);
   const whenOf = (k, r) => (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
   const row = (k, r, { todayList } = {}) => {
     const isToday = k === 'daily' || (k === 'weekly' && String(r.weekday).startsWith(WD[t.wd])) || (k === 'monthly' && r.day === t.d);
@@ -1652,14 +1673,140 @@ function renderRoutines() {
   const hourToday = hourly.length && t.h + 1 < 24 ? [{ m: (t.h + 1) * 60, li: hourRow() }] : [];
   const spToday = specialOf(t);
   const todayRows = [...hourToday, ...todays.map(([k, r]) => ({ m: parseHM(r.time), li: row(k, r, { todayList: true }) })), ...todaysPosts(t).map(({ p, m }) => ({ m, li: postRow(p) })), ...(spToday ? [{ m: spToday.start, li: spRow(spToday) }] : [])].sort((a, b) => a.m - b.m);
-  section('today', `今日の作業（${t.mo}/${t.d}・${WD[t.wd]}）`, todayRows.map(x => x.li), true);
+  void todayRows; // 今日の分は「今日の予定」欄（renderPlan）に出す
   const sortKey = (k, r) => (k === 'weekly' ? ((WD.indexOf(String(r.weekday).slice(0, 1)) + 6) % 7) * 1440 : k === 'monthly' ? r.day * 1440 : 0) + parseHM(r.time);
   groups.forEach(([k, label]) => {
     const list = R[k].filter(r => r.every !== 'hour').slice().sort((a, b) => sortKey(k, a) - sortKey(k, b));
     if (list.length) section(k, label, list.map(r => row(k, r)), false);
   });
+  renderPlan(); renderUsage();
   renderCalendar();
 }
+/* ---------- 今日の予定（v11）：るるの作業と代表の予定を、時刻順に1つにまとめる ----------
+   入れるもの：毎日・今日の曜日・今日の日付のルーティン／毎時の作業の次の1回／投稿予定／オフィスのイベント／代表の予定（予定.md）
+   次の予定は大きく、1日の線（6時〜24時）に点で並べ、終わったものは ✓ を付けて残す。10分前に担当キャラが知らせに来る */
+const REMIND_MIN = 10;
+const ownerOfText = s => { s = String(s || ''); return /meguru/i.test(s) ? 'minitaku' : /ちびたく|chibitaku/i.test(s) ? 'rascalulu' : /トラスト|trust/i.test(s) ? 'chibishiba' : 'rascalulu'; };
+function planItems(t) {
+  const R = routinesOverride || state.routines || { daily: [], weekly: [], monthly: [] }, out = [];
+  [['daily', R.daily || []], ['weekly', (R.weekly || []).filter(r => String(r.weekday).startsWith(WD[t.wd]))], ['monthly', (R.monthly || []).filter(r => r.day === t.d)]].forEach(([k, list]) => list.forEach(r => {
+    if (r.every === 'hour') return;
+    const m = parseHM(r.time); if (m == null) return;
+    out.push({ m, when: r.time + (r.approx ? '頃' : ''), text: dispName(r.text), raw: r.text, who: ownerOfText(r.text), kind: 'rt', tag: k === 'weekly' ? '毎週' : k === 'monthly' ? '毎月' : '' });
+  }));
+  const hourly = (R.daily || []).find(r => r.every === 'hour');
+  if (hourly && t.h + 1 < 24) out.push({ m: (t.h + 1) * 60, when: `${pad2(t.h + 1)}:00`, text: dispName(hourly.text), raw: hourly.text, who: 'rascalulu', kind: 'hourly', tag: '毎時' });
+  todaysPosts(t).forEach(({ p, m }) => {
+    const nm = String(p.account || ''), ac = ACCTS.find(a => a.name === nm || a.k === nm.toLowerCase() || a.handle === nm);
+    out.push({ m, when: p.time, text: '📱 ' + [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', who: ac ? ac.owner : 'minitaku', acct: ac ? ac.name : nm, kind: 'post', tag: '投稿' });
+  });
+  const sp = specialOf(t);
+  if (sp) out.push({ m: sp.start, end: sp.end, when: hhmm(sp.start), text: `${sp.icon} ${sp.title}（オフィスのイベント）`, who: sp.host || 'rascalulu', kind: 'event', tag: 'イベント' });
+  (state.plans || []).filter(p => p.date === t.ymd).forEach(p => { const m = parseHM(p.time); if (m != null) out.push({ m, when: p.time + (p.approx ? '頃' : ''), text: p.text, who: 'chibishiba', kind: 'boss', tag: '代表' }); });
+  return out.sort((a, b) => a.m - b.m || (a.kind === 'boss') - (b.kind === 'boss'));
+}
+function remindLine(x) {
+  const w = String(x.when || '').replace('頃', '');
+  if (x.kind === 'post') return `もう少しで${x.acct || ''}は投稿だ！（${w}）`;
+  if (x.kind === 'boss') return `代表、${w}から「${short(x.text, 14)}」ですよ`;
+  return `もうすぐ${w}、${short(x.text, 16)}だ！`;
+}
+const whoBadge = x => (x.kind === 'boss' ? '代表' : x.kind === 'post' && x.acct ? `📱${x.acct}` : nameOf(x.who));
+function renderPlan() {
+  const list = $('planList'); if (!list) return;
+  const t = jst(nowMs()), now = nowMs(), cur = t.min;
+  const items = planItems(t), working = museWorkNow(t);
+  items.forEach(x => {
+    x.live = x.kind === 'event' ? x.m <= cur && cur < x.end : !!(working && x.raw && working.text === x.raw);
+    x.past = !x.live && (x.kind === 'event' ? x.end <= cur : x.m <= cur);
+  });
+  const next = items.find(x => !x.past && !x.live && x.m > cur) || null;
+  const nR = items.filter(x => x.kind !== 'boss').length, nB = items.length - nR, done = items.filter(x => x.past).length;
+  $('planNote').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）・済 ${done}/${items.length}`;
+  // 次の予定（大きく）
+  const nx = $('planNext'); nx.textContent = '';
+  if (working) nx.appendChild(elP('div', 'pn-now', `いま作業中：${working.kind.icon} ${dispName(working.text)}`));
+  if (next) {
+    const at = Date.UTC(t.y, t.mo - 1, t.d) - JST + next.m * 60e3;
+    const head = el('div', 'pn-head'); head.appendChild(el('span', 'pn-k', '次の予定')); head.appendChild(el('b', 'pn-until', untilText(at - now))); nx.appendChild(head);
+    const main = el('div', 'pn-main'); main.appendChild(el('span', 'pn-time', next.when)); main.appendChild(elP('span', 'pn-what', next.text)); nx.appendChild(main);
+    const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? '代表の予定（10分前にRascaluluが知らせます）'.replace('Rascalulu', nameOf('rascalulu')) : `${nameOf(next.who)}の担当${next.kind === 'hourly' || next.kind === 'event' ? '' : '（10分前に知らせます）'}`)); nx.appendChild(who);
+  } else {
+    nx.appendChild(el('div', 'pn-done', items.length ? `今日の予定は、ぜんぶ終わりました ✓（${items.length}件）` : '今日の予定はありません'));
+  }
+  // 1日の線：6時〜24時（もっと早い予定があればそこから）。終わった分は塗り、予定は点、いまは縦線
+  const line = $('planLine'); line.textContent = '';
+  const st = Math.min(360, ...items.map(x => Math.floor(x.m / 60) * 60)), en = 1440, pos = m => `${Math.max(0, Math.min(100, (m - st) / (en - st) * 100)).toFixed(2)}%`;
+  const track = el('div', 'pl-track'); const fill = el('i', 'pl-fill'); fill.style.width = pos(cur); track.appendChild(fill);
+  items.forEach(x => { const d = el('i', `pl-dot k-${x.kind}${x.past ? ' past' : ''}${x === next ? ' next' : ''}${x.live ? ' live' : ''}`); d.style.left = pos(x.m); d.title = `${x.when} ${x.text}`; track.appendChild(d); });
+  if (cur >= st) { const nw = el('i', 'pl-now'); nw.style.left = pos(cur); track.appendChild(nw); }
+  line.appendChild(track);
+  const ticks = el('div', 'pl-ticks');
+  for (let h = Math.ceil(st / 180) * 3; h <= 24; h += 3) { const k = el('span', null, String(h)); k.style.left = pos(h * 60); ticks.appendChild(k); }
+  line.appendChild(ticks);
+  // 一覧
+  list.textContent = '';
+  if (!items.length) list.appendChild(el('li', 'empty', '今日の予定はありません'));
+  items.forEach(x => {
+    const li = el('li', `pr k-${x.kind}${x.past ? ' past' : ''}${x === next ? ' next' : ''}${x.live ? ' now' : ''}`);
+    li.appendChild(el('span', 'pr-when', x.when));
+    // 細い列でも名前が折れすぎないよう、印と担当は名前と同じ欄に（印→名前→担当の札）
+    const what = el('span', 'pr-what');
+    const mk = x.past ? '✓' : x.live ? '●' : x === next ? '▶' : ''; if (mk) what.appendChild(el('span', 'pr-mark', mk));
+    what.appendChild(phraseFrag(x.text)); what.appendChild(el('span', 'pr-who', x.live ? '作業中' : whoBadge(x)));
+    li.appendChild(what);
+    list.appendChild(li);
+  });
+  const lg = $('planLegend'); if (lg) lg.textContent = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`;
+}
+
+// 「今日の予定」欄の置き場所：3列（1280px以上）は左の列のいちばん上。それより狭いときは、右の列（オフィスのすぐ次に来る列）のいちばん上
+const planMQ = matchMedia('(min-width:1280px)');
+function placePlan() {
+  const c = $('planCard'), to = document.querySelector(planMQ.matches ? '.panel-left' : '.panel-right');
+  if (c && to && to.firstElementChild !== c) to.prepend(c);
+  const L = document.querySelector('.panel-left'), Rt = document.querySelector('.panel-right');
+  if (L && Rt) { L.setAttribute('aria-label', (planMQ.matches ? '今日の予定・' : '') + 'タスク・ルーティン'); Rt.setAttribute('aria-label', (planMQ.matches ? '' : '今日の予定・') + '発信ボード・使用量・日報・AIチャット'); }
+}
+planMQ.addEventListener('change', placePlan); placePlan();
+
+/* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
+   取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
+const USAGE_STALE_H = { muse: 3, claude: 6 };
+function usageBar(label, pct, reset, ok) {
+  const row = el('div', 'us-row' + (ok && pct != null ? (pct >= 90 ? ' lv3' : pct >= 80 ? ' lv2' : pct >= 70 ? ' lv1' : '') : ' none'));
+  row.appendChild(el('span', 'us-k', label));
+  const bar = el('span', 'us-bar'); const f = el('i'); f.style.width = ok && pct != null ? `${pct}%` : '0%'; bar.appendChild(f);
+  [70, 80, 90].forEach(v => { const k = el('b'); k.style.left = `${v}%`; bar.appendChild(k); });
+  row.appendChild(bar);
+  row.appendChild(el('span', 'us-v', ok && pct != null ? `${pct}%` : '未取得'));
+  if (reset) { const j = jst(Date.parse(reset)); row.appendChild(el('span', 'us-reset', `リセット ${j.mo}/${j.d}（${WD[j.wd]}）${hhmm(j.min)}`)); }
+  return row;
+}
+function renderUsage() {
+  const ul = $('usage'); if (!ul) return;
+  const u = state.usage || {}, now = nowMs();
+  ul.textContent = '';
+  let warn = false;
+  const at = v => { const j = jst(Date.parse(v)); return `${j.mo}/${j.d} ${hhmm(j.min)} 取得`; };
+  const item = (k, title, sub, rows, d) => {
+    const li = el('li', 'us'); const head = el('div', 'us-head');
+    head.appendChild(avatar(k === 'muse' ? 'rascalulu' : 'claude')); head.appendChild(el('b', null, title)); head.appendChild(el('span', 'us-sub', sub));
+    const old = !d || !d.at || now - Date.parse(d.at) > USAGE_STALE_H[k] * 3600e3;
+    head.appendChild(el('span', 'us-at' + (old ? ' warn' : ''), !d || !d.at ? '未取得' : at(d.at) + (old ? '・古い' : '')));
+    if (old) warn = true;
+    li.appendChild(head);
+    rows.forEach(([label, pct, reset]) => { const ok = !!d && !old && !(reset && Date.parse(reset) <= now); li.appendChild(usageBar(label, pct, ok ? reset : null, ok)); });
+    li.classList.toggle('stale', old);
+    ul.appendChild(li);
+  };
+  const m = u.muse || null, c = u.claude || null;
+  item('muse', nameOf('rascalulu'), 'Muse', [['週', m && m.week, m && m.reset]], m);
+  item('claude', nameOf('claude'), 'Claude Code', [['5時間', c && c.five, c && c.five_reset], ['週', c && c.week, c && c.week_reset]], c);
+  const none = !(m && m.at) && !(c && c.at);
+  const note = $('usageNote'); note.textContent = none ? '未取得' : warn ? '未取得・古いものあり' : '最新'; note.className = warn ? 'warn' : '';
+}
+
 /* ---------- カレンダー：月表示。今日を強調し、毎週・毎月のルーティンと投稿予定のある日に点を付ける ----------
    日を押すと、その日のルーティンと投稿予定が下に出る（出すのはこの2つだけ） */
 let calYM = null, calSel = null, calKey = '';
@@ -1730,13 +1877,13 @@ function renderCalendar(force) {
     ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
     ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: dispName(r.text), cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
     ...(it.sp ? [{ m: it.sp.start, when: hhmm(it.sp.start), text: `${it.sp.icon} ${it.sp.title}（オフィスのイベント）`, cls: 'c-ev' }] : []),
+    ...(state.plans || []).filter(p => p.date === calSel).map(p => ({ m: parseHM(p.time), when: p.time + (p.approx ? '頃' : ''), text: `代表：${p.text}`, cls: 'c-boss' })),
   ].sort((a, b) => a.m - b.m);
   if (calSel === t.ymd && rows.length) {
-    // 件数は「今日の作業」と同じ数え方：時刻のある予定＋毎時の作業の次の1回（今日のうちに来るなら）
-    const hourNext = it.rt.some(({ r }) => r.every === 'hour') && t.h + 1 < 24 ? 1 : 0;
-    const go = el('button', 'cal-goto', `今日の予定（${rows.filter(r => r.m >= 0).length + hourNext}件）は「ルーティン」欄の「今日の作業」にまとめています ↗`);
+    // 件数は「今日の予定」欄と同じ（同じ planItems で数える）
+    const go = el('button', 'cal-goto', `今日の予定（${planItems(t).length}件）は「今日の予定」欄にまとめています ↗`);
     go.type = 'button';
-    go.onclick = () => { const d = document.querySelector('details[data-k="today"]'); if (d) { d.open = true; d.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('routines'); } };
+    go.onclick = () => { const c = $('planCard'); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('planList'); } };
     det.appendChild(go);
     return;
   }
@@ -2679,13 +2826,19 @@ function tick(t, initial) {
       addLocalChat('minitaku', `${[p.account, p.format].filter(Boolean).join(' ')}、投稿の時間。ボタンは任せて`);
     }
   }
+  // 今日の予定の10分前：担当キャラが知らせに来る（毎時の作業とオフィスのイベントは知らせない）
+  if (!demo) for (const x of planItems(t)) {
+    if (x.kind === 'hourly' || x.kind === 'event') continue;
+    const at = x.m - REMIND_MIN; if (at < 0 || !crossed(at)) continue;
+    enqueue({ id: `remind-${t.ymd}-${x.m}-${x.text}`, type: 'remind', item: x });
+  }
   // ルーティンの時刻になったら、ラスカるる（るる）が作業を始める。ルーティン欄が光り、AIチャットにも出る
   const R = routinesOverride || state.routines;
   [...R.daily.map(r => ['daily', r]), ...R.weekly.filter(r => String(r.weekday).startsWith(WD[t.wd])).map(r => ['weekly', r]), ...R.monthly.filter(r => r.day === t.d).map(r => ['monthly', r])]
     .filter(([, r]) => { const m = parseHM(r.time); return m != null && crossed(m); })
     .forEach(([, r], i, all) => {
       if (i) return; // 同じ時刻に重なったら、1回だけ言う
-      flashCard('routines');
+      flashCard('routines'); flashCard('planList');
       if (!present('rascalulu')) return;
       const more = all.length > 1 ? `（ほか${all.length - 1}件）` : '';
       say(A.rascalulu, `${short16(r.text)}、${pick(['取りかかるね', 'いってきます', '始めるよ', 'まかせて'])}${more}`, 3400, false); // チャットには下の1行を出す

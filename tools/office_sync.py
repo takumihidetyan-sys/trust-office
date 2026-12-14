@@ -402,6 +402,96 @@ def read_insta(warn):
     return {'date': date, 'accounts': accts}
 
 
+def read_plans(warn):
+    """MOC/オフィス/予定.md（v11）：代表の予定。「## YYYY-MM-DD」の下に「- HH:MM 内容」（頃・「|」区切りも可）。
+    今日から7日先までを state.json の plans に入れる。公開ページに出るので、出してよい書き方だけにしてもらう"""
+    text = read(INBOX / '予定.md')
+    if text is None:
+        return None
+    _, body = frontmatter(text)
+    body = re.sub(r'<!--.*?-->', '', body, flags=re.S)
+    today = now().date()
+    out, day = [], None
+    for line in body.splitlines():
+        line = line.strip()
+        m = re.match(r'^#{2,3}\s*(\d{4})-(\d{1,2})-(\d{1,2})', line)
+        if m:
+            try:
+                day = datetime(int(m[1]), int(m[2]), int(m[3])).date()
+            except ValueError:
+                warn(f'予定：日付がちがう → {line[:30]}')
+                day = None
+            continue
+        if not day or not (line.startswith('- ') or line.startswith('* ')):
+            continue
+        item = line[2:].strip()
+        m = re.match(r'^(\d{1,2}):(\d{2})(頃)?\s*[|｜]?\s*(.*)$', item)
+        if not m or int(m[1]) > 23 or int(m[2]) > 59:
+            warn(f'予定：「- HH:MM 内容」の形で → {item[:40]}')
+            continue
+        if not 0 <= (day - today).days <= 7:
+            continue
+        t = clean(m[4].split('|')[0].split('｜')[0], 30)
+        if not t:
+            if t is None:
+                warn(f'予定：連絡先やURLらしきものがあるので出さない行 → {item[:30]}')
+            continue
+        r = {'date': day.isoformat(), 'time': f'{int(m[1]):02d}:{m[2]}', 'text': t}
+        if m[3]:
+            r['approx'] = True
+        out.append(r)
+    return sorted(out, key=lambda r: (r['date'], r['time']))[:40]
+
+
+CLAUDE_USAGE = Path.home() / '.claude' / 'office-usage.json'   # tools/claude_usage_statusline.py が書く（使用率とリセット日時だけ）
+
+
+def pct(v):
+    try:
+        f = float(str(v).strip().rstrip('%'))
+    except ValueError:
+        return None
+    return int(round(f)) if 0 <= f <= 100 else None
+
+
+def when_iso(v):
+    """「YYYY-MM-DD HH:MM」・ISO・UNIX秒 を JST の ISO 文字列にする（読めなければ None）"""
+    if v is None or v == '':
+        return None
+    try:
+        if isinstance(v, (int, float)) or re.fullmatch(r'\d{9,13}(\.\d+)?', str(v)):
+            f = float(v)
+            return iso(datetime.fromtimestamp(f / 1000 if f > 1e12 else f, JST))
+        d = datetime.fromisoformat(str(v).strip().replace('Z', '+00:00').replace(' ', 'T'))
+        return iso(d if d.tzinfo else d.replace(tzinfo=JST))
+    except (ValueError, OSError, OverflowError):
+        return None
+
+
+def read_usage(warn):
+    """使用量（v11）：るる（Muse）は MOC/オフィス/使用量.md、Claude は ~/.claude/office-usage.json。
+    出すのは使用率とリセット日時と取得時刻だけ（アカウント情報・課金の詳細は読まない）"""
+    out = {}
+    text = read(INBOX / '使用量.md')
+    if text is not None:
+        meta, _ = frontmatter(text)
+        m = {'week': pct(meta.get('使用率', '')), 'reset': when_iso(meta.get('リセット', '')), 'at': when_iso(meta.get('取得', ''))}
+        if meta.get('使用率', '').strip() not in ('', '-') and m['week'] is None:
+            warn(f'使用量：使用率は 0〜100 の数で → {meta.get("使用率")}')
+        out['muse'] = m
+    try:
+        raw = json.loads(CLAUDE_USAGE.read_text(encoding='utf-8'))
+        five, week = raw.get('five_hour') or {}, raw.get('seven_day') or {}
+        out['claude'] = {'five': pct(five.get('used_percentage', '')), 'five_reset': when_iso(five.get('resets_at')),
+                         'week': pct(week.get('used_percentage', '')), 'week_reset': when_iso(week.get('resets_at')),
+                         'at': when_iso(raw.get('at'))}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        warn(f'Claude の使用量ファイルを読めなかった：{e}')
+    return out
+
+
 def read_chat(warn):
     text = read(INBOX / '会話.md')
     out = []
@@ -489,6 +579,18 @@ def build(state, warn):
             hist = [x for x in s.get('insta_history', []) if x.get('date') != insta['date']]
             hist.append({'date': insta['date'], **{k: v.get('followers') for k, v in insta['accounts'].items()}})
             s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-30:]
+
+    # 代表の予定・使用量（v11）
+    plans = read_plans(warn)
+    if plans is None:
+        s.pop('plans', None)
+    else:
+        s['plans'] = plans
+    usage = read_usage(warn)
+    if usage:
+        s['usage'] = usage
+    else:
+        s.pop('usage', None)
 
     # 投稿予定
     posts = read_posts(warn)
