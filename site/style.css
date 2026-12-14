@@ -1192,3 +1192,51 @@ html.is-day .cht-tip{background:#fff;color:#17233d;box-shadow:0 6px 18px rgba(23
 /* 指標の窓：稼働のグラフは横いっぱい */
 @media (min-width:1280px){.win-pane.multi > .chart-card{grid-column:1 / -1;border-bottom:1px solid var(--line)}.win-pane.multi > .chart-card + .card{border-left:0}}
 @media (max-width:700px){.charts{grid-template-columns:1fr}}
+
+/* ================= 深掘り（2026-12-15）：仕事の流れ・使用量の見通し・インスタの伸び ================= */
+.work-card #workTitle::before{content:"WRK"}
+.w-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:2px 0 12px}
+.wt{background:var(--card,var(--bg));padding:8px 10px 7px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wt-l{font-size:11px;color:var(--ink-soft);font-weight:700;white-space:nowrap;overflow:hidden}
+.wt-v{font-family:var(--num);font-size:22px;line-height:1.15;color:var(--ink);font-weight:700;white-space:nowrap}
+.wt-s{font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden}
+.wt.warn .wt-v{color:var(--warn)}
+.wt.warn .wt-l::after{content:" ▲";color:var(--warn);font-size:9px}
+.cht-bar.today{fill:var(--c1);opacity:1}
+.w-spread{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
+.cht-med{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 2;opacity:.7}
+.cht-dot.old{opacity:.45}
+.q-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.q-row{display:grid;grid-template-columns:40px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:11.5px;outline:none;cursor:default}
+.q-row:focus-visible{box-shadow:0 0 0 2px var(--teal)}
+.q-k{color:var(--ink-soft)}
+.q-bar{height:9px;background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:2px;overflow:hidden}
+.q-bar i{display:block;height:100%;border-radius:2px}
+.q-wait{background:var(--c2)}.q-work{background:var(--c1)}
+.q-v{font-family:var(--num);text-align:right;color:var(--ink);font-size:12.5px}
+.q-more{font-size:11.5px;color:var(--ink-soft);margin:5px 0 0}
+.p-work{background:var(--c3)}.p-done{background:var(--c1)}
+/* 使用量の見通し */
+.cht-line.proj{stroke-dasharray:4 3;opacity:.9}
+.cht-ring{fill:var(--bg);stroke-width:2}
+.cht-ring.s1{stroke:var(--c1)}.cht-ring.s2{stroke:var(--c2)}
+.cht-reset{stroke-width:1;stroke-dasharray:1 3;opacity:.8}
+.cht-reset.s1{stroke:var(--c1)}.cht-reset.s2{stroke:var(--c2)}
+.fc-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:11.5px}
+.fc-table th,.fc-table td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-weight:400}
+.fc-table thead th{color:var(--ink-soft);font-size:10.5px}
+.fc-table tbody th{text-align:left;font-weight:700;color:var(--ink)}
+.fc-table tbody th .ct-key{margin-right:5px;vertical-align:middle}
+.fc-table td{font-family:var(--num);color:var(--ink)}
+.fc-table td.warn{color:var(--warn);font-weight:700}
+.fc-note{font-size:10.5px;color:var(--ink-soft);margin:5px 0 0}
+/* インスタの伸び */
+.ig-grow{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:11.5px;color:var(--ink-soft)}
+.ig-g{font-family:var(--num);white-space:nowrap}
+.ig-g.up{color:var(--ok);font-weight:700}
+.ig-g.up::before{content:"▲ ";font-size:9px}
+.ig-g.down{color:var(--warn);font-weight:700}
+.ig-g.down::before{content:"▼ ";font-size:9px}
+.ig-late{color:var(--warn)}
+@media (min-width:1280px){.win-pane.multi > .work-card{grid-column:1 / -1}}
+@media (max-width:700px){.w-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}

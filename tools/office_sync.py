@@ -542,7 +542,9 @@ def moc_docs(folder, want_status):
         public = meta.get('オフィス', '') == '公開'
         kind = meta.get('種類', '') or '依頼'
         label = clean(title_of(body, p.stem), 30) if public else f'{kind}の依頼書'
-        docs.append({'key': p.name, 'label': label or f'{kind}の依頼書', 'public': public, 'mtime': p.stat().st_mtime})
+        st = p.stat()
+        docs.append({'key': p.name, 'label': label or f'{kind}の依頼書', 'public': public, 'mtime': st.st_mtime,
+                     'born': getattr(st, 'st_birthtime', st.st_mtime)})   # ファイルができた時刻（届いた時刻の代わり）
     return docs
 
 
@@ -593,7 +595,8 @@ def build(state, warn):
         s['insta'] = insta
         if insta['date'] and any(v.get('followers') is not None for v in insta['accounts'].values()):
             hist = [x for x in s.get('insta_history', []) if x.get('date') != insta['date']]
-            hist.append({'date': insta['date'], **{k: v.get('followers') for k, v in insta['accounts'].items()}})
+            hist.append({'date': insta['date'], **{k: v.get('followers') for k, v in insta['accounts'].items()},
+                         **{k + '_posts': v.get('posts') for k, v in insta['accounts'].items() if v.get('posts') is not None}})   # 投稿数も（週の投稿数を出すため）
             s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-30:]
 
     # 代表の予定・使用量（v11）
@@ -644,22 +647,39 @@ def build(state, warn):
     if 'start' not in seen:   # 着手の見分けを足した最初の回：いま作業中のものは覚えるだけ
         seen['start'] = [d['key'] for d in working]
     pend_keys = {d['key'] for d in pending}
+    # 仕事の流れ（2026-12-15）：届いた・着手・完了の時刻を、手元の seen に覚えておく（公開しない）
+    ma, sa, da = seen.setdefault('moc_at', {}), seen.setdefault('start_at', {}), seen.setdefault('done_at', {})
+    if not seen.get('flow_backfilled'):   # 最初の1回だけ、今あるできごとから埋める
+        byid = {e.get('id'): e for e in s['events']}
+        for d in pending + working + done:
+            k = d['key']
+            e = byid.get('moc-' + hid(k))
+            if e: ma.setdefault(k, e['at'])
+            e = byid.get('done-' + hid(k))
+            if e: da.setdefault(k, e['at'])
+            for e in s['events']:
+                if e.get('type') == 'start' and e.get('id') == 'start-' + hid(k, e.get('at', '')):
+                    sa[k] = e['at']
+        seen['flow_backfilled'] = True
     seen['start'] = [k for k in seen['start'] if k not in pend_keys]   # 途中で止めて未着手に戻したものは、次に着手したらもう一度受け取りに行く
     for d in pending + working:
         if d['key'] not in seen['moc']:
             seen['moc'].append(d['key'])
             if not first:
                 add_event({'id': 'moc-' + hid(d['key']), 'type': 'moc', 'at': iso(t), 'label': d['label']})
+                ma[d['key']] = iso(t)
     for d in working:
         if d['key'] not in seen['start']:
             seen['start'].append(d['key'])
             if not first:
                 add_event({'id': 'start-' + hid(d['key'], iso(t)), 'type': 'start', 'at': iso(t), 'label': d['label']})
+                sa[d['key']] = iso(t)
     for d in done:
         if d['key'] not in seen['done']:
             seen['done'].append(d['key'])
             if not first:
                 e = {'id': 'done-' + hid(d['key']), 'type': 'done', 'at': iso(t), 'label': d['label']}
+                da[d['key']] = iso(t)
                 if d['key'] not in seen['start']:
                     e['missed'] = True
                     seen['start'].append(d['key'])
@@ -667,7 +687,32 @@ def build(state, warn):
                 s['trophies'] = int(s.get('trophies') or 0) + 1
     s['status']['moc_pending'] = len(pending)
     s['status']['moc_working'] = len(working)
-    s['status']['claude_working'] = bool(working)   # 作業中の依頼書があれば、Claude は作業中
+    s['status']['claude_working'] = bool(working)
+    # 仕事の流れの数（公開）：題名は出さず、時間（時間単位）と数だけ。届いた時刻が分からないものはファイルができた時刻で代える
+    nw = datetime.now(JST)
+    born = {d['key']: d['born'] for d in pending + working + done}
+    def at_of(k, m):
+        try:
+            return datetime.fromisoformat(m[k]) if m.get(k) else None
+        except ValueError:
+            return None
+    def got(k):
+        return at_of(k, ma) or datetime.fromtimestamp(born.get(k, nw.timestamp()), JST)
+    def hours(a, b):
+        return max(0.0, round((b - a).total_seconds() / 3600, 1))
+    log = []
+    for d in done:
+        dt = at_of(d['key'], da)
+        if not dt or dt < nw - timedelta(days=30):
+            continue
+        st = at_of(d['key'], sa)
+        log.append({'at': dt.isoformat(timespec='minutes'), 'lead_h': hours(got(d['key']), dt),
+                    'work_h': hours(st, dt) if st and st <= dt else None})
+    s['moc_flow'] = {
+        'queue': sorted((hours(got(d['key']), nw) for d in pending), reverse=True)[:40],
+        'working': sorted((hours(at_of(d['key'], sa) or got(d['key']), nw) for d in working), reverse=True)[:10],
+        'log': sorted(log, key=lambda x: x['at'])[-200:],
+    }   # 作業中の依頼書があれば、Claude は作業中
     # タスク欄：手で書いたタスクはそのまま、MOCの未着手は入れ替える
     manual = [x for x in s['tasks'] if x.get('src') != 'moc']
     # 公開の依頼書は1件ずつ、それ以外は「未着手の依頼書 N件」の1行にまとめる
