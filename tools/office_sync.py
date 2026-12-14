@@ -42,6 +42,12 @@ KINDS = {
     '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
     '作業': 'work', 'るる作業': 'work',
 }
+# インスタのアカウント（v11）。できごと.md の3番目の欄・インスタ.md の1番目の欄に書く名前
+ACCOUNTS = {
+    'meguru': 'meguru', 'めぐる': 'meguru', '@meguru.app': 'meguru', 'meguru.app': 'meguru',
+    'ちびたく': 'chibitaku', 'chibitaku': 'chibitaku', '@chibitaku.lab': 'chibitaku', 'chibitaku.lab': 'chibitaku',
+    'トラスト': 'trust', 'trust': 'trust',
+}
 WEATHER = {'晴れ': 'sunny', 'はれ': 'sunny', 'くもり': 'cloudy', '曇り': 'cloudy', '雨': 'rain', 'あめ': 'rain', '雪': 'snow', 'ゆき': 'snow'}
 STATUS_OK = {'予定', '予約済み', '投稿済み'}
 
@@ -341,12 +347,59 @@ def read_events(warn):
         if not at or not kind:
             warn(f'できごと：日時か種類が読めない → {line[:40]}')
             continue
-        label = clean(cells[2], 30) if len(cells) > 2 else ''
+        # 3番目の欄がアカウント名（meguru・ちびたく・トラスト）なら、4番目の欄を名前として読む（v11）
+        acct = account_id(cells[2]) if len(cells) > 2 else None
+        rest = cells[3] if acct and len(cells) > 3 else ('' if acct else (cells[2] if len(cells) > 2 else ''))
+        label = clean(rest, 30)
         if label is None:
             warn(f'できごと：連絡先やURLらしきものがあるので出さない → {line[:30]}')
             continue
-        out.append({'id': 'ev-' + hid(line), 'type': kind, 'at': iso(at), 'label': label})
+        e = {'id': 'ev-' + hid(line), 'type': kind, 'at': iso(at), 'label': label}
+        if acct:
+            e['acct'] = acct
+        out.append(e)
     return out
+
+
+def account_id(name):
+    name = (name or '').strip()
+    return ACCOUNTS.get(name) or ACCOUNTS.get(name.lower())
+
+
+def to_int(cell):
+    """「1,234」「1234人」「1.2万」を数にする。空・「-」・読めないものは None"""
+    c = re.sub(r'[,，\s人件本]', '', cell or '')
+    m = re.fullmatch(r'(\d+(?:\.\d+)?)万', c)
+    if m:
+        return int(round(float(m[1]) * 10000))
+    return int(c) if re.fullmatch(r'\d{1,9}', c) else None
+
+
+def read_insta(warn):
+    """MOC/オフィス/インスタ.md（v11）：プロフィールでだれでも見える数だけ（フォロワー数・投稿数・直近の投稿日）。
+    書式：先頭に「取得日: YYYY-MM-DD」、本文に「- アカウント | フォロワー数 | 投稿数 | 直近の投稿日」"""
+    path = INBOX / 'インスタ.md'
+    text = read(path)
+    if text is None:
+        return None
+    meta, body = frontmatter(text)
+    date = meta.get('取得日', '').strip()
+    if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
+        warn(f'インスタ：取得日の形がちがう（YYYY-MM-DD）→ {date}')
+        date = ''
+    accts = {}   # 取得日が空のときは「いつの数か分からない」ので、ページは日付を出さない（保存した日で埋めない）
+    for line, cells in bullet_rows(body):
+        acct = account_id(cells[0])
+        if not acct:
+            warn(f'インスタ：アカウント名は meguru・ちびたく・トラスト のどれか → {line[:30]}')
+            continue
+        last = cells[3].strip() if len(cells) > 3 else ''
+        if last and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', last):
+            last = ''
+        accts[acct] = {'followers': to_int(cells[1]) if len(cells) > 1 else None,
+                       'posts': to_int(cells[2]) if len(cells) > 2 else None,
+                       'last': last or None}
+    return {'date': date, 'accounts': accts}
 
 
 def read_chat(warn):
@@ -425,6 +478,17 @@ def build(state, warn):
             arc = [x for x in s.get('newspaper_archive', []) if x.get('date') != news['date']]
             arc.append({'date': news['date'], 'sections': news['sections'], 'weather': weather})
             s['newspaper_archive'] = sorted(arc, key=lambda x: x['date'])[-14:]
+
+    # インスタの数（v11）：ファイルがないときは消す（ページは「未取得」と出す）。フォロワー数は日ごとに30日分残してグラフにする
+    insta = read_insta(warn)
+    if insta is None:
+        s.pop('insta', None)
+    else:
+        s['insta'] = insta
+        if insta['date'] and any(v.get('followers') is not None for v in insta['accounts'].values()):
+            hist = [x for x in s.get('insta_history', []) if x.get('date') != insta['date']]
+            hist.append({'date': insta['date'], **{k: v.get('followers') for k, v in insta['accounts'].items()}})
+            s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-30:]
 
     # 投稿予定
     posts = read_posts(warn)

@@ -540,6 +540,14 @@ const hold = (a, item) => { if (a && !(a.muteUntil && performance.now() < a.mute
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
 function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
+// インスタの3アカウント（v11）。担当キャラが投稿ボタンを押し、伸びた・節目を知らせる
+// トラストのアカウント名（@）は未確定。決まるまで「トラスト（準備中）」と出し、実在しない名前は書かない
+const ACCTS = [
+  { k: 'meguru', name: 'meguru', handle: '@meguru.app', owner: 'minitaku' },
+  { k: 'chibitaku', name: 'ちびたく', handle: '@chibitaku.lab', owner: 'rascalulu' },
+  { k: 'trust', name: 'トラスト', handle: '', owner: 'chibishiba', soon: true },
+];
+const acctOf = k => ACCTS.find(a => a.k === k) || null;
 const lastPick = new WeakMap(); // 同じ一覧から続けて同じ文を選ばない
 const pick = arr => {
   if (arr.length < 2) return arr[0];
@@ -808,18 +816,23 @@ async function playEvent(e) {
       });
       break;
     }
-    case 'post': {
-      const m = A.minitaku;
-      if (!present('minitaku')) { flashCard('routines'); break; }
-      say(m, label ? `${short(label, 12)}、いくよ！` : pick(['よし、投稿ボタンは任せて', '押すよ。3、2、1…']));
+    case 'post': { // 投稿：そのアカウントの担当が投稿ボタンを押す（meguru＝ミニたく、ちびたく＝Rascalulu、トラスト＝ミニしば。書いていなければミニたく）
+      const ac = acctOf(e.acct), oid = ac ? ac.owner : 'minitaku', m = A[oid];
+      flashInsta(e.acct);
+      if (!present(oid)) await waitUntil(() => present(oid), 8000); // 用事で玄関の外などにいるときは、戻るのを少し待つ
+      if (!present(oid)) { flashCard('routines'); break; }
+      const fan = oid === 'chibishiba' ? (present('minitaku') ? 'minitaku' : null) : (present('chibishiba') ? 'chibishiba' : null);
+      await borrow([oid, fan].filter(Boolean), async () => {
+      say(m, label ? `${ac ? ac.name + '：' : ''}${short(label, 12)}、いくよ！` : ac ? `${ac.name}、投稿するよ。3、2、1…` : pick(['よし、投稿ボタンは任せて', '押すよ。3、2、1…']));
       await wait(1600);
-      popSign(exitOf(BY.minitaku), '✓ 投稿完了');
+      popSign(exitOf(BY[oid]), ac ? `✓ ${ac.name} 投稿完了` : '✓ 投稿完了');
       flashCard('routines');
-      hop(m); if (present('chibishiba')) hop(A.chibishiba);
-      say(m, pick(linesFor('post', 'minitaku')));
+      hop(m); if (fan) hop(A[fan]);
+      say(m, pick(linesFor('post', oid)));
       await wait(900);
-      if (present('chibishiba')) say(A.chibishiba, pick(['いい仕事だ。次も頼む', 'ナイス。いい1本だ']));
+      if (fan) say(A[fan], pick(fan === 'chibishiba' ? ['いい仕事だ。次も頼む', 'ナイス。いい1本だ'] : ['代表、ナイス投稿！', 'いい1本！']));
       await wait(2000);
+      });
       break;
     }
     case 'moc': { // 新しい依頼書：Rascalulu が Obsidianくんに手渡し、承認待ちの棚へ。Claude はまだ来ない（たくみの承認待ち）
@@ -951,7 +964,24 @@ async function playEvent(e) {
         }
       });
       break;
-    case 'boost': {
+    case 'boost': { // 伸びた：担当キャラが代表の机へ知らせに来て、みんなで喜ぶ（アカウントを書いていなければ、いままでどおり）
+      const ac = acctOf(e.acct);
+      flashInsta(e.acct);
+      if (ac && present(ac.owner)) {
+        const o = A[ac.owner], boss = ac.owner !== 'chibishiba' && present('chibishiba');
+        await borrow([ac.owner], async () => {
+          say(o, `${ac.name}の投稿が伸びてる！${boss ? '知らせてくる' : ''}`);
+          if (boss) { await walkTo(o, exitOf(BY.chibishiba)); say(o, `代表、${ac.name}${label ? 'の「' + short(label, 10) + '」' : ''}が伸びてるよ！`); await wait(1400); }
+          burst(160);
+          popSign(exitOf(BY[boss ? 'chibishiba' : ac.owner]), `↑ ${ac.name} 伸びてる！`, '#e8873a', 4000);
+          actors.forEach(a => { if (present(a.c.id)) hop(a); });
+          await wait(900);
+          if (boss) say(A.chibishiba, pick(['数字はあとからついてくる、だろ？', 'いい仕事だ。何が効いたか教えてくれ', 'よし、この調子だ']));
+          await wait(2200);
+          if (boss) await walkTo(o, seatOf(BY[ac.owner]));
+        });
+        break;
+      }
       const who = present('rascalulu') ? A.rascalulu : A.minitaku;
       say(who, label ? `${short(label, 12)}が伸びてる！` : '投稿が伸びてる！');
       await wait(1200);
@@ -965,7 +995,10 @@ async function playEvent(e) {
       await wait(2200);
       break;
     }
-    case 'milestone': {
+    case 'milestone': { // 節目：全員でお祝い＋発信ボードに印（アカウントを書いたとき）
+      const ac = acctOf(e.acct);
+      flashInsta(e.acct);
+      if (ac && present(ac.owner)) say(A[ac.owner], `${ac.name}、節目だよ！${label ? short(label, 12) : ''}`);
       const go = present('rascalulu');
       if (go) await borrow(['rascalulu'], async () => {
         say(A.rascalulu, pick(['ケーキ取ってくる！', 'お祝いの準備、行ってくる！']));
@@ -977,7 +1010,7 @@ async function playEvent(e) {
       effects.cakeUntil = performance.now() + 10 * 60 * 1000; // 置いたケーキは10分テーブルに残す
       burst(110);
       actors.forEach(a => { if (present(a.c.id)) hop(a); });
-      say(A.rascalulu, label ? `「${short(label, 12)}」おめでとう！` : 'ケーキだよ！');
+      say(A.rascalulu, label ? `${ac ? ac.name + 'の' : ''}「${short(label, 12)}」おめでとう！` : ac ? `${ac.name}、おめでとう！` : 'ケーキだよ！');
       await wait(1200);
       if (present('claude')) say(A.claude, pick(['おめでとう。静かに、でも全力で', 'おめでとう！']));
       await wait(900);
@@ -1014,15 +1047,18 @@ function chatFromEvent(e, used) {
   switch (e.type) {
     case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる', '始めます。時刻どおり', '手をつけたよ。少し席を外すね'])}` }];
     case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '朝刊とどいたよ。{minitaku}が掲示板に貼ってくれた', '朝刊とどいたよ。あったかいうちにどうぞ', '今日のAIニュース、掲示板にあるよ', '一面から読んでね。解説つきだよ']) }];
-    case 'post': return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
+    case 'post': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, text: `【${ac.name}】${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: ac.owner === 'chibishiba' ? 'minitaku' : 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'いい流れだ。続けよう']) }]; }
+      return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
     case 'moc': return [{ who: 'rascalulu', to: 'obsidian', text: `依頼書${q(l)}、これ頼むね` }, { who: 'obsidian', to: 'rascalulu', text: P(['預かった。承認待ちの棚に置くね', '了解。代表の承認が出るまで預かるね', '承認待ちの棚に置いたよ。承認が出たら渡す']) }];
     case 'start': return startLines(l, P);
     case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: P(['お手紙が届いたよ（中身はここには出しません）', 'ミニたく宛てにお手紙だよ（中身はないしょ）']) }];
     case 'done': return [...(e.missed ? startLines(l, P) : []), { who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ', '完了。画面でも確かめたよ', '終わったよ。レポートも書いた'])}` }, { who: 'claude', to: 'obsidian', text: P(['完了書、届けに来たよ', '完了書です。しまっておいて']) }, { who: 'obsidian', to: 'claude', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた', 'レポートとリンクでつないだよ']) }];
     case 'consult': return [{ who: 'minitaku', to: 'chappy', text: `${q(l) || 'これ'}、${P(['どう見える？', '相談したい', 'ちょっと意見ちょうだい', '反対意見を聞かせて', 'この方向で合ってる？'])}` }, { who: 'chappy', text: P(['反対意見も用意してあるよ', 'いいね。でも別の角度からも見よう', '迷ったら、まず小さく試そう', '読む人の立場で見直そう', '弱点を先につぶしておこう']) }];
     case 'research': return [{ who: 'gemini', text: `${q(l) || '調査'}、${P(['調査完了。星3つ分の発見', '裏取りまで済ませたよ', '比べてみたら、面白い差が出た', '資料、{minitaku}に渡したよ', '出どころを2つ確かめた'])}` }];
-    case 'boost': return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む', 'よし、この調子だ', '何が効いたか、あとで振り返ろう']) }];
-    case 'milestone': return [{ who: 'rascalulu', text: `節目だよ！${l ? l + '。' : ''}ケーキを用意したよ` }, { who: 'claude', text: P(['おめでとう。静かに、でも全力で', 'おめでとう。ここまでの記録、Obsidianくんに頼もう']) }];
+    case 'boost': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, to: ac.owner === 'chibishiba' ? undefined : 'chibishiba', text: `【${ac.name}】投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: ac.owner === 'chibishiba' ? 'minitaku' : 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む', 'よし、この調子だ', '何が効いたか、あとで振り返ろう']) }]; }
+      return [{ who: 'rascalulu', text: `投稿が伸びてるよ！${l ? '（' + l + '）' : ''}` }, { who: 'chibishiba', text: P(['数字はあとからついてくる、だろ？', 'いい仕事だ。次も頼む', 'よし、この調子だ', '何が効いたか、あとで振り返ろう']) }];
+    case 'milestone': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, text: `【${ac.name}】節目だよ！${l ? l + '。' : ''}` }, { who: 'rascalulu', text: 'ケーキを用意したよ。みんなでお祝い！' }, { who: 'claude', text: P(['おめでとう。静かに、でも全力で', 'おめでとう。ここまでの記録、Obsidianくんに頼もう']) }]; }
+      return [{ who: 'rascalulu', text: `節目だよ！${l ? l + '。' : ''}ケーキを用意したよ` }, { who: 'claude', text: P(['おめでとう。静かに、でも全力で', 'おめでとう。ここまでの記録、Obsidianくんに頼もう']) }];
     default: return e.text ? [{ who: e.who || 'rascalulu', text: e.text }] : (l ? [{ who: e.who || 'rascalulu', text: l }] : []);
   }
 }
@@ -1064,6 +1100,16 @@ function sanitize(s) {
     newspaper_archive: arr(o.newspaper_archive).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-14)
       .map(x => ({ date: x.date, sections: secsOf(x.sections), weather: typeof x.weather === 'string' ? x.weather : '' })).filter(x => x.sections.length),
     events: arr(o.events).filter(e => e && e.id).slice(-200),
+    // インスタの数（v11）：数は 0 以上の整数だけ、日付は YYYY-MM-DD だけ受け取る
+    insta: (() => {
+      const g = o.insta; if (!g || typeof g !== 'object') return null;
+      const num = v => (Number.isInteger(v) && v >= 0 && v < 1e9 ? v : null), day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null);
+      const accounts = {};
+      ACCTS.forEach(a => { const v = g.accounts && g.accounts[a.k]; if (v && typeof v === 'object') accounts[a.k] = { followers: num(v.followers), posts: num(v.posts), last: day(v.last) }; });
+      return { date: day(g.date), accounts };
+    })(),
+    insta_history: arr(o.insta_history).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-30)
+      .map(x => Object.fromEntries([['date', x.date], ...ACCTS.map(a => [a.k, Number.isInteger(x[a.k]) ? x[a.k] : null])])),
     chat: arr(o.chat).filter(m => m && m.text).slice(-100),
     status: (o.status && typeof o.status === 'object') ? o.status : {},
     tasks: arr(o.tasks).filter(t => t && t.title).slice(0, 30),
@@ -1110,8 +1156,73 @@ function applyState(next) {
     fresh.forEach(e => { seen.add(e.id); enqueue(e); });
     if (fresh.length) saveSeen();
   }
-  renderPaper(); renderChat(); renderTasks(); renderRoutines(); renderHeader(jst(nowMs()));
+  renderPaper(); renderChat(); renderTasks(); renderRoutines(); renderInsta(); renderHeader(jst(nowMs()));
   bgKey = '';
+}
+
+/* ---------- 発信ボード（v11）：3アカウントの、プロフィールでだれでも見える数だけ ---------- */
+// 数は るる が MOC/オフィス/インスタ.md に書いたもの（Mac が5分ごとに読み取る）。ないときは「未取得」。古い数は「古い」と取得日を添えて薄く出す
+const INSTA_STALE_DAYS = 3;
+const fmtNum = n => (n == null ? '—' : n.toLocaleString('ja-JP'));
+const mdOf = ymd => { const [, m, d] = String(ymd).split('-').map(Number); return `${m}/${d}`; };
+const daysAgo = ymd => { const t = jst(nowMs()); return Math.round((Date.UTC(...t.ymd.split('-').map((v, i) => i === 1 ? v - 1 : +v)) - Date.UTC(...String(ymd).split('-').map((v, i) => i === 1 ? v - 1 : +v))) / 864e5); };
+function sparkSvg(vals) { // フォロワー数の動き（取得した日ごと）
+  const pts = vals.filter(v => v != null); if (pts.length < 2) return null;
+  const lo = Math.min(...pts), hi = Math.max(...pts), W = 64, H = 18, n = vals.length - 1;
+  const xy = vals.map((v, i) => v == null ? null : [i / n * W, H - 2 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * (H - 4)]).filter(Boolean);
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'ig-spark'); svg.setAttribute('aria-hidden', 'true');
+  const pl = document.createElementNS(ns, 'polyline'); pl.setAttribute('points', xy.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')); svg.appendChild(pl);
+  const end = xy[xy.length - 1], c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', end[0]); c.setAttribute('cy', end[1]); c.setAttribute('r', 1.8); svg.appendChild(c);
+  return svg;
+}
+let instaKey = '';
+function renderInsta() {
+  const ul = $('insta'); if (!ul) return;
+  const ig = state.insta || null, acc = (ig && ig.accounts) || {};
+  const hist = (state.insta_history || []).slice(-14);
+  // 節目の印：その週（7日以内）にできごと.md に「節目」があったアカウント
+  const marks = {};
+  (state.events || []).forEach(e => { if (e.type === 'milestone' && e.acct && e.at && daysAgo(jst(Date.parse(e.at)).ymd) <= 7) marks[e.acct] = e.label || '節目'; });
+  const stale = ig && ig.date ? daysAgo(ig.date) > INSTA_STALE_DAYS : false;
+  const key = JSON.stringify([ig, hist, marks, stale, ACCTS.map(a => nameOf(a.owner))]);
+  if (key === instaKey) return; instaKey = key;
+  const note = $('instaNote');
+  const anyNum = ACCTS.some(a => acc[a.k] && acc[a.k].followers != null);
+  note.textContent = !ig || !anyNum ? '未取得' : !ig.date ? '取得日不明' : `${mdOf(ig.date)} 取得${stale ? '・古い' : ''}`;
+  note.className = !ig || !anyNum || !ig.date || stale ? 'warn' : '';
+  $('instaCard').classList.toggle('stale', !!stale || (ig && !ig.date));
+  const max = Math.max(1, ...ACCTS.map(a => (acc[a.k] && acc[a.k].followers) || 0));
+  ul.textContent = '';
+  ACCTS.forEach(a => {
+    const v = acc[a.k] || {}, has = v.followers != null;
+    const li = el('li', 'ig' + (has ? '' : ' none') + (marks[a.k] ? ' mark' : '')); li.dataset.acct = a.k;
+    const head = el('div', 'ig-head');
+    const nm = el('span', 'ig-name', a.soon ? `${a.name}（準備中）` : a.name);
+    head.appendChild(nm);
+    if (a.handle) head.appendChild(el('span', 'ig-handle', a.handle));
+    head.appendChild(el('span', 'ig-owner', `担当 ${nameOf(a.owner)}`));
+    li.appendChild(head);
+    const row = el('div', 'ig-row');
+    const num = el('span', 'ig-num'); num.appendChild(el('b', null, has ? fmtNum(v.followers) : '未取得')); if (has) num.appendChild(el('small', null, 'フォロワー'));
+    row.appendChild(num);
+    const bar = el('span', 'ig-bar'); const fill = el('i'); fill.style.width = has ? `${Math.max(3, Math.round(v.followers / max * 100))}%` : '0%'; bar.appendChild(fill); row.appendChild(bar);
+    const sp = sparkSvg(hist.map(h => h[a.k] ?? null)); if (sp) row.appendChild(sp);
+    li.appendChild(row);
+    const meta = el('div', 'ig-meta');
+    meta.appendChild(el('span', null, `投稿 ${v.posts != null ? fmtNum(v.posts) : '—'}`));
+    meta.appendChild(el('span', null, `直近の投稿 ${v.last ? mdOf(v.last) : '—'}`));
+    if (marks[a.k]) meta.appendChild(el('span', 'ig-mark', `🎉 ${short(marks[a.k], 14)}`));
+    li.appendChild(meta);
+    li.setAttribute('aria-label', `${a.soon ? a.name + '（準備中）' : a.name}：${has ? `フォロワー${fmtNum(v.followers)}人` : '未取得'}、投稿${v.posts != null ? fmtNum(v.posts) + '件' : 'は未取得'}、直近の投稿${v.last ? mdOf(v.last) : 'は未取得'}。担当は${nameOf(a.owner)}`);
+    ul.appendChild(li);
+  });
+}
+// 投稿・伸びた・節目のとき、そのアカウントの行を光らせる
+function flashInsta(k) {
+  flashCard('insta');
+  const li = k && document.querySelector(`.ig[data-acct="${k}"]`); if (!li || reduceMotion) return;
+  li.classList.remove('hit'); void li.offsetWidth; li.classList.add('hit');
 }
 
 /* ---------- DOM ---------- */
@@ -1176,7 +1287,13 @@ function renderPaper() {
   if (np.sample) label = '見本';
   else if (np.date) { const [, m, d] = np.date.split('-').map(Number); label = np.date === t.ymd ? '今日' : `${m}/${d}`; }
   $('paperDate').textContent = label;
-  $('paperFirst').textContent = secs.length ? dispName(secs[0].items[0]) : '朝刊は毎朝8:00に届きます';
+  // 細い欄に見出しを並べる（各欄の1本目から順に。入りきらない見出しは丸ごと隠し、途中で切らない）（v11：空白を埋める）
+  const pf = $('paperFirst'); pf.textContent = '';
+  const heads = [];
+  secs.forEach(x => { if (x.items[0]) heads.push(x.items[0]); });
+  secs.forEach(x => x.items.slice(1).forEach(h => heads.push(h)));
+  if (!heads.length) pf.appendChild(el('span', 'pf', '朝刊は毎朝8:00に届きます'));
+  heads.slice(0, 6).forEach((h, i) => pf.appendChild(el('span', 'pf' + (i ? '' : ' lead'), dispName(h))));
   $('paperCount').textContent = np.sample ? '本物は毎朝8:00' : n ? `全${n}本` : '';
   $('paperOpen').setAttribute('aria-label', np.sample ? '朝刊（見本）を開いて読む。本物は毎朝8:00に届きます' : '朝刊を開いて読む');
   if ($('paperModal').open) fillPaperModal();
@@ -1615,7 +1732,9 @@ function renderCalendar(force) {
     ...(it.sp ? [{ m: it.sp.start, when: hhmm(it.sp.start), text: `${it.sp.icon} ${it.sp.title}（オフィスのイベント）`, cls: 'c-ev' }] : []),
   ].sort((a, b) => a.m - b.m);
   if (calSel === t.ymd && rows.length) {
-    const go = el('button', 'cal-goto', `今日の予定（${rows.filter(r => r.m >= 0).length}件）は「ルーティン」欄の「今日の作業」にまとめています ↗`);
+    // 件数は「今日の作業」と同じ数え方：時刻のある予定＋毎時の作業の次の1回（今日のうちに来るなら）
+    const hourNext = it.rt.some(({ r }) => r.every === 'hour') && t.h + 1 < 24 ? 1 : 0;
+    const go = el('button', 'cal-goto', `今日の予定（${rows.filter(r => r.m >= 0).length + hourNext}件）は「ルーティン」欄の「今日の作業」にまとめています ↗`);
     go.type = 'button';
     go.onclick = () => { const d = document.querySelector('details[data-k="today"]'); if (d) { d.open = true; d.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('routines'); } };
     det.appendChild(go);
@@ -2164,13 +2283,8 @@ function plates(now) {
     const text = a.c.name;
     const dotR = fs * 0.32;
     const w = ctx.measureText(text).width + 14 + dotR * 2 + 5, h = fs * 1.6;
-    // 名前の下の小さな札（在席なら役割、離れているなら状態）
-    const mw = a.c.id === 'rascalulu' && a.visible ? museWorkNow(jst(nowMs())) : null;
-    const sub = mw ? `${mw.kind.icon} ${short12(dispName(mw.text))}` : st.k === 'in' ? (a.c.role || '在席') : st.label;
-    const fs2 = Math.max(10.5, 12 / scale); // 肩書きも画面の上で12px以上
-    ctx.save(); ctx.font = `bold ${fs2}px sans-serif`; const sw = ctx.measureText(sub).width + 12; ctx.restore();
-    const sh = fs2 * 1.45;
-    const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h - sh + 3;
+    // キャラの上は名前だけ（v11）。役割・担当・状態は下のメンバー一覧と説明カードに書く。在席かどうかは名前の前の点の色
+    const x = Math.max(2, Math.min(SW - w - 2, sp.x - w / 2)), y = hy - h + 2;
     const here = atHome(a) || (a.visible && dist([a.x, a.y], homeOf(a.c)) < 0.15);
     ctx.save();
     ctx.globalAlpha = here || hov ? 1 : 0.72; // 席を離れている間は少し薄く
@@ -2180,16 +2294,9 @@ function plates(now) {
     ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(x + 8 + dotR, y + h / 2, dotR, 0, 7); ctx.fill();   // 在席の点
     ctx.fillStyle = hov ? '#062320' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x + (w + dotR * 2 + 5) / 2, y + h / 2 + 0.5);
-    // 役割・状態の札
-    const sx = Math.max(2, Math.min(SW - sw - 2, sp.x - sw / 2)), sy = y + h - 2;
-    ctx.font = `bold ${fs2}px sans-serif`;
-    ctx.fillStyle = mw ? 'rgba(240,160,64,.95)' : st.k === 'in' ? 'rgba(20,32,56,.92)' : st.k === 'away' ? 'rgba(240,160,64,.92)' : 'rgba(60,70,90,.92)';
-    roundRect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill();
-    ctx.fillStyle = mw ? '#2a1700' : st.k === 'in' ? '#a9e6dc' : st.k === 'away' ? '#2a1700' : '#e7eef9';
-    ctx.fillText(sub, sx + sw / 2, sy + sh / 2 + 0.5);
     ctx.restore();
-    a.plateHit = { x0: x, x1: x + w, y0: y, y1: sy + sh };
-    if (here) a.plateH = h + sh + 4; // 吹き出しはラベルの上に
+    a.plateHit = { x0: x, x1: x + w, y0: y, y1: y + h };
+    if (here) a.plateH = h + 4; // 吹き出しはラベルの上に
   }
 }
 // ポインターの位置にいるキャラを探す（いちばん手前の人）
@@ -2359,7 +2466,10 @@ function actorDrawable(a, now) {
 function drawBubbles(now) {
   const fs = Math.max(11, 12 / scale); // 吹き出しの文字も画面の上で12px以上
   ctx.font = `bold ${fs}px sans-serif`;
-  for (const a of actors) {
+  const bubbleRects = []; // 吹き出しどうしも重ねない（v11）
+  // 手前（画面の下）の人から置く
+  const order = [...actors].sort((p, q) => (q.headY || 0) - (p.headY || 0));
+  for (const a of order) {
     if (a.pose === 'nap' && !a.path.length && a.visible && a.alpha > 0.5) {
       const z = (now / 600) % 3;
       ctx.fillStyle = 'rgba(90,110,200,.85)'; ctx.font = `bold ${fs}px sans-serif`;
@@ -2373,13 +2483,21 @@ function drawBubbles(now) {
     const lh = fs * 1.4, bh = lines.length * lh + 8;
     let x = (a.headX || 0) - lw / 2, y = (a.headY || 0) - (a.plateH || 0) - bh - 8;
     x = Math.max(4, Math.min(SW - lw - 4, x));
-    // ほかの人の名札に重なるときは、その名札の上へよける（2回まで）
-    for (let k = 0; k < 2; k++) {
-      const hit = actors.find(o => o !== a && o.plateHit && x < o.plateHit.x1 && x + lw > o.plateHit.x0 && y < o.plateHit.y1 && y + bh + 7 > o.plateHit.y0);
-      if (!hit) break;
-      y = hit.plateHit.y0 - bh - 9;
+    // ほかの人の名札と、先に置いた吹き出しに重なるときは、その上へよける（4回まで）。上に場所がなければ横へずらす
+    const hitAt = (x, y) => actors.find(o => o !== a && o.plateHit && x < o.plateHit.x1 && x + lw > o.plateHit.x0 && y < o.plateHit.y1 && y + bh + 7 > o.plateHit.y0)?.plateHit
+      || bubbleRects.find(r => x < r.x1 + 4 && x + lw > r.x0 - 4 && y < r.y1 + 4 && y + bh + 7 > r.y0 - 4);
+    for (let k = 0; k < 4; k++) { const h = hitAt(x, y); if (!h) break; y = h.y0 - bh - 9; }
+    if (y < 4 || hitAt(x, Math.max(4, y))) { // 上が詰まっているとき：元の高さで、左右の空いている方へ
+      const y0 = Math.max(4, (a.headY || 0) - (a.plateH || 0) - bh - 8);
+      const cands = [];
+      for (let d = 1; d <= 6; d++) for (const sgn of [1, -1]) cands.push(Math.max(4, Math.min(SW - lw - 4, x + sgn * d * 40)));
+      const nx = cands.find(cx => !hitAt(cx, y0));
+      if (nx != null) { x = nx; y = y0; }
     }
     y = Math.max(4, y);
+    if (bubbleRects.some(r => x < r.x1 + 2 && x + lw > r.x0 - 2 && y < r.y1 + 2 && y + bh + 7 > r.y0 - 2)) continue; // どこにも置けないときは、奥の人の吹き出しをその間だけ出さない（言葉はAIチャットに残る）
+    bubbleRects.push({ x0: x, x1: x + lw, y0: y, y1: y + bh + 7 });
+    if (qs.has('debug')) window.__bubbles = bubbleRects; // 確かめ用
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(36,48,79,.35)'; ctx.lineWidth = 1;
     roundRect(ctx, x, y, lw, bh, 8); ctx.fill(); ctx.stroke();
     ctx.beginPath(); const tx = Math.max(x + 10, Math.min(x + lw - 10, a.headX || 0));
@@ -2642,7 +2760,7 @@ let shown = false;
 function reveal() { if (shown || !bootDone) return; shown = true; stageEl.classList.remove('loading'); }
 // 最初の読み込み：設定画面の名前とルーティンが届くまで（最大3.5秒）、仮の名前・仮のルーティンを見せない
 let bootDone = false; const bootGot = { chars: false, routines: false };
-function finishBoot() { if (bootDone) return; bootDone = true; document.documentElement.classList.remove('booting'); renderChat(); renderRoutines(); renderMembers(); renderFlow(); requestAnimationFrame(reveal); }
+function finishBoot() { if (bootDone) return; bootDone = true; document.documentElement.classList.remove('booting'); renderChat(); renderRoutines(); renderMembers(); renderFlow(); renderInsta(); requestAnimationFrame(reveal); }
 function bootPart(k) { bootGot[k] = true; if (bootGot.chars && bootGot.routines) finishBoot(); }
 if (!window.officeSB) setTimeout(finishBoot, 0); else setTimeout(finishBoot, 3500);
 function start() {
@@ -2668,7 +2786,7 @@ window.__officeKit = { $, el, elP, CAST, nameOf, getState: () => state,
   // 設定画面の内容をオフィスに反映する
   applyCharacters(rows) {
     rows.forEach(r => { const c = BY[r.id]; if (!c) return; if (r.name) c.name = r.name; if (r.role != null) c.role = r.role; if (r.icon) ICONS[r.id] = r.icon; else delete ICONS[r.id]; });
-    renderChat(); renderTasks(); renderRoutines(); renderPaper(); renderFlow(); cardKey = ''; dailyKey = ''; membersKey = ''; bootPart('chars');
+    renderChat(); renderTasks(); renderRoutines(); renderPaper(); renderFlow(); instaKey = ''; renderInsta(); cardKey = ''; dailyKey = ''; membersKey = ''; bootPart('chars');
   },
   setRoutines(r) { routinesOverride = r; renderRoutines(); bootPart('routines'); },
   bootPart, say: (id, text) => { const a = A[id]; if (a && a.visible && !a.leaving) say(a, text); },
@@ -2734,15 +2852,21 @@ let membersKey = '';
 function renderMembers() {
   const box = $('members'); if (!box) return;
   const list = CAST.map(c => { const st = presenceOf(A[c.id]); return { c, st }; });
-  const key = list.map(({ c, st }) => c.name + st.k + st.label + (ICONS[c.id] || '')).join('|');
+  const key = list.map(({ c, st }) => c.name + c.role + st.k + st.label + (ICONS[c.id] || '')).join('|');
   if (key === membersKey) return;
   const focusId = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.mid;
   membersKey = key; box.textContent = '';
   list.forEach(({ c, st }) => {
     const b = el('button', 'mem ' + st.k); b.type = 'button'; b.dataset.mid = c.id;
     b.appendChild(avatar(c.id));
-    const tx = el('span', 'mem-tx'); tx.appendChild(el('b', null, c.name)); tx.appendChild(el('small', null, st.k === 'in' ? '在席' : st.label)); b.appendChild(tx);
-    b.setAttribute('aria-label', `${c.name}（${st.k === 'in' ? '在席' : st.label}）の説明を見る`);
+    // 役割・担当アカウント・状態は、キャラの上ではなくここに書く（v11）
+    const ac = ACCTS.find(x => x.owner === c.id);
+    const tx = el('span', 'mem-tx'); tx.appendChild(el('b', null, c.name));
+    const sub = el('small', null); sub.appendChild(el('span', 'mem-st', st.k === 'in' ? '在席' : st.label));
+    if (c.role) sub.appendChild(el('span', 'mem-role', c.role));
+    if (ac) sub.appendChild(el('span', 'mem-acct', `📱${ac.name}`));
+    tx.appendChild(sub); b.appendChild(tx);
+    b.setAttribute('aria-label', `${c.name}（${st.k === 'in' ? '在席' : st.label}・${c.role || ''}${ac ? '・' + ac.name + '担当' : ''}）の説明を見る`);
     b.onclick = () => openCard(c.id);
     box.appendChild(b);
     if (focusId === c.id) b.focus({ preventScroll: true });
@@ -2884,6 +3008,12 @@ function renderFlow() {
     });
     sec.appendChild(row); box.appendChild(sec);
   });
+  // 案内ページ（3アカウントへの行き先ボタン）への入口：1行だけ。行き先は代表が決めるまで出さない（仮のURLを公開ページに出さない）
+  const url = (CFG.guideUrl || '').trim();
+  const g = el('p', 'flow-guide'); g.appendChild(el('span', 'flow-ic', '📱'));
+  if (/^https:\/\//.test(url)) { const a = el('a', null, '発信の案内ページ（meguru・ちびたく・トラスト）'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; g.appendChild(a); }
+  else g.appendChild(el('span', null, '発信の案内ページ（meguru・ちびたく・トラスト）：準備中'));
+  box.appendChild(g);
 }
 function flowPulse(type) {
   const lane = FLOW.find(l => l.types.includes(type)); if (!lane) return;

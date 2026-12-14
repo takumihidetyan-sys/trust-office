@@ -158,8 +158,10 @@
     // 数え方：タスク欄で足したものの残り＋MOCの未着手の依頼書（自動で数える）
     const cnt = (arr) => arr.reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
     const mocAll = (K.getState().tasks || []).filter(t => /依頼書/.test(t.title));
-    const mocW = cnt(mocAll.filter(t => t.status === 'doing'));
-    const mocN = mocAll.filter(t => t.status !== 'doing').reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
+    // 件数は、棚の札と同じ数（state.json の moc_pending / moc_working）を正にする。古い state.json のときだけ行から数える
+    const stt = K.getState().status || {};
+    const mocW = stt.moc_working != null ? stt.moc_working : cnt(mocAll.filter(t => t.status === 'doing'));
+    const mocN = stt.moc_pending != null ? stt.moc_pending : mocAll.filter(t => t.status !== 'doing').reduce((n, t) => n + (parseInt((String(t.title).match(/(\d+)件/) || [])[1], 10) || 1), 0);
     // 「この欄で足したタスクの残り」と「MOCの未着手の依頼書」は別のもの。足し算に見えないよう、分けて書く
     if (note) note.textContent = [tasks ? `この欄の残り${open.length}件` : '', mocN ? `未着手の依頼書${mocN}件` : '', mocW ? `作業中${mocW}件` : '', inn ? 'ログイン中' : '表示のみ'].filter(Boolean).join('・');
     if (head) {

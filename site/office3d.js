@@ -553,8 +553,8 @@ export function mount(kit, host) {
         A.tagKey = key; A.tag.textContent = '';
         const n = document.createElement('span'); n.className = 'o3-name'; n.textContent = a.c.name;
         const d = document.createElement('i'); d.className = 'o3-dot ' + st.k; n.prepend(d);
-        const r = document.createElement('span'); r.className = 'o3-role ' + st.k; r.textContent = sub;
-        A.tag.append(n, r);
+        A.tag.append(n); // キャラの上は名前だけ（v11）。役割・状態は下のメンバー一覧に書く
+        void sub;
       }
       A.tag.classList.toggle('work', !!work);
       A.tag.title = `${a.c.name}｜${a.c.role}`;

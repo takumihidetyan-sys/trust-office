@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#24304f">
 <title>みんなのオフィス</title>
 <link rel="icon" href="assets/sprites/rascalulu.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/latin-500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/latin-700.css">
 <link rel="stylesheet" href="style.css">
 <!-- 3D表示のときだけ使う（2Dのときは読み込まない） -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -104,7 +106,12 @@
       <ul class="routines" id="routines"></ul>
     </section>
   </aside>
-  <aside class="panel panel-right" aria-label="日報・AIチャット">
+  <aside class="panel panel-right" aria-label="発信ボード・日報・AIチャット">
+    <section class="card insta-card" id="instaCard" aria-labelledby="instaTitle">
+      <h2 id="instaTitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r="0.9"/></svg>発信ボード <small id="instaNote">未取得</small></h2>
+      <ul class="insta" id="insta"></ul>
+      <p class="insta-foot">Instagramのプロフィールでだれでも見える数だけ（フォロワー数・投稿数・直近の投稿日）</p>
+    </section>
     <section class="card daily-card" id="dailyCard" hidden>
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5M9 8h4"/></svg>今日の日報 <small id="dailyDate"></small></h2>
       <ul class="daily-grid" id="dailyGrid"></ul>

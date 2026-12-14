@@ -798,3 +798,75 @@ html.is-day button.gear.bgm[aria-pressed="true"]{background:rgba(20,167,154,.14)
 .o3-labels.compact .o3-sign{font-size:10.5px;padding:2px 7px}
 .o3-labels.compact .o3-badge{transform-origin:center;font-size:10px}
 .o3-labels.compact .o3-tag.squeezed{visibility:hidden}
+
+/* ===== v11（2026-12-15）：キャラはポップなまま、パネルはシステムっぽく =====
+   角の丸みを小さく、枠を細く、数字と時刻は読みやすい等幅（JetBrains Mono、なければ端末の等幅） */
+:root{--radius:6px;--num:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.card,.paper{border-radius:6px;border-width:1px}
+.stage-scroll,.stage3d{border-radius:6px}
+.card h2{padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.card h2 small,.chip,.badge,.paper-go,.paper-title,.tbtn,.cal-goto,.mode-btns,.mode-btns button,.viewswitch button,.speedsw button,.demo-btn,.o3-home,.gear{border-radius:4px}
+.msg-text{border-radius:4px}
+.clock,.msg-time,.due,.paper-count,.paper-date,.cal-n,.rt-when,.daily-val,#taskNote,#rtNote,#instaNote,.badge{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:0}
+.clock{font-weight:700;letter-spacing:-.02em}
+
+/* 朝刊の帯：1行目は一面の見出し、2行目にほかの見出しを小さく並べて空白を埋める。入りきらない見出しは丸ごと隠す（途中で切らない） */
+.paper-first{display:flex;flex-wrap:wrap;column-gap:16px;height:2.9em;line-height:1.45em;overflow:hidden;text-overflow:clip;white-space:normal}
+.paper-first .pf{flex:none;white-space:nowrap;color:var(--ink-soft);font-size:11.5px;position:relative;padding-left:10px}
+.paper-first .pf::before{content:"";position:absolute;left:0;top:50%;width:4px;height:4px;margin-top:-2px;background:var(--teal);border-radius:1px}
+.paper-first .pf.lead{flex:1 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit;font-weight:700;font-size:13px;padding-left:0}
+.paper-first .pf.lead::before{display:none}
+.paper-head{align-items:center}
+
+/* 発信ボード */
+.insta{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ig{padding:7px 8px 6px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.03)}
+.ig-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:13px}
+.ig-name{font-weight:800}
+.ig-handle{font-family:var(--num);font-size:11.5px;color:var(--ink-soft)}
+.ig-owner{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--ink-soft)}
+.ig-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:3px 0 2px}
+.ig-num{display:flex;align-items:baseline;gap:4px;min-width:6.2em}
+.ig-num b{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:20px;line-height:1.1;letter-spacing:-.02em}
+.ig-num small{font-size:11px;font-weight:700;color:var(--ink-soft)}
+.ig-bar{height:8px;background:rgba(125,200,225,.14);border-radius:2px;overflow:hidden}
+.ig-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#7fe3d6);border-radius:2px;transform-origin:left;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.ig-spark{width:64px;height:18px;overflow:visible}
+.ig-spark polyline{fill:none;stroke:var(--teal);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.ig-spark circle{fill:var(--accent)}
+.ig-meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-family:var(--num);font-size:11.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.ig-mark{font-family:inherit;font-weight:800;color:#ffd39a}
+.ig.none .ig-num b{font-family:inherit;font-size:14px;color:var(--ink-soft)}
+.ig.mark{border-color:rgba(240,160,64,.7)}
+.ig.hit{animation:igHit 1.4s ease 2}
+@keyframes igHit{0%,100%{box-shadow:0 0 0 0 rgba(44,201,181,0)}40%{box-shadow:0 0 0 3px rgba(44,201,181,.55)}}
+.insta-card.stale .ig-num b,.insta-card.stale .ig-bar i,.insta-card.stale .ig-spark{opacity:.45}
+#instaNote.warn{color:#ffd39a;background:rgba(240,160,64,.16)}
+.insta-foot{margin:6px 0 0;font-size:11.5px;color:var(--ink-soft);line-height:1.5}
+html.is-day .ig{background:#f7f9fc;border-color:#e1e6ef}
+html.is-day .ig-bar{background:#e6ecf3}
+html.is-day .ig-mark{color:#a8550f}
+html.is-day #instaNote.warn{color:#8a4300;background:#fff1de}
+html.is-day .ig-bar i{background:linear-gradient(90deg,#0d7d73,#2cc9b5)}
+html.is-day .ig-spark polyline{stroke:#0d7d73}
+@media (prefers-reduced-motion:reduce){.ig-bar i{transition:none}.ig.hit{animation:none}}
+
+/* メンバー一覧：在席・役割・担当アカウントをここに（キャラの上は名前だけ） */
+.mem-tx small{display:flex;flex-wrap:wrap;gap:0 6px}
+.mem-role,.mem-acct{color:var(--ink-soft);font-weight:600}
+.mem-acct{font-family:var(--num);font-size:11px}
+.mem{border-radius:6px}
+/* 3Dの名札：名前だけ */
+.o3-tag{padding:2px 9px}
+
+/* 連携のしくみ：案内ページの入口（1行） */
+.flow-guide{display:flex;align-items:center;gap:6px;margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink-soft)}
+.flow-guide a{color:var(--teal-ink)}
+html.is-day .flow-guide a{color:#0d7d73}
+
+/* 朝刊の窓（v11）：欄の途中でも次の段へ流して、段の下の大きな空白をなくす。記事1本と、欄の名前と1本目は切り離さない */
+.np-sec:not(.lead){break-inside:auto}
+.np-sec .np-art{break-inside:avoid}
+.np-sec-name{break-after:avoid}
+/* 狭い画面では、朝刊の帯は一面の見出しだけ（2行目の見出しが途中で切れないように） */
+@media (max-width:700px){.paper-first{height:1.45em}.paper-first .pf:not(.lead){display:none}}
