@@ -425,8 +425,8 @@ export function mount(kit, host) {
       }
       const night = W.isNight(t), dusk = W.isDusk(t) || (W.isDark(t) && !night), day = !W.isDark(t);
       setDayLook(day);
-      hemi.intensity = night ? 1.05 : dusk ? 1.6 : 1.85; // 朝は白い壁・床が白っぽくならないよう、少し控えめ
-      sun.intensity = night ? 0.3 : dusk ? 1.2 : 1.9;
+      hemi.intensity = night ? 1.35 : dusk ? 1.6 : 1.85; // 夜も少し明るく（2026-12-15） // 朝は白い壁・床が白っぽくならないよう、少し控えめ
+      sun.intensity = night ? 0.5 : dusk ? 1.2 : 1.9;
       sun.color.set(dusk && !night ? '#ffd2a0' : '#fff6e8');
       hemi.color.set(night ? '#ffd9b0' : '#fffaf0'); // 夜は暖かい間接照明の色
       scene.background.set(day ? '#dfe6ef' : night ? '#0a1224' : '#0f1a30');

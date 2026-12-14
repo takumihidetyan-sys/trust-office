@@ -247,6 +247,17 @@ const short16 = s => (s.length > 16 ? s.slice(0, 16) + '…' : s);
 
 /* ---------- 1日のタイムテーブル ---------- */
 function forgotDay(t) { return t.d % 3 === 0; }
+// 夜の常駐（2026-12-15 たくみ）：ミニたく・ちびしば以外は、夜もオフィスにいる（デモのときは今までどおり出社・退社を見せる）
+const RESIDENTS = ['claude', 'rascalulu', 'obsidian', 'chappy', 'gemini'];
+const SLEEP_FROM = hm(22, 0), SLEEP_TO = hm(6, 30);
+const inSleepTime = m => m >= SLEEP_FROM || m < SLEEP_TO;
+// その夜にソファで寝る1人：夜ごとに常駐の5人からランダム（日付で決めるので、読み直しても同じ人）
+function sleeperOf(t) {
+  const d = new Date(Date.UTC(t.y, t.mo - 1, t.d - (t.min < hm(12, 0) ? 1 : 0)));
+  const key = d.toISOString().slice(0, 10);
+  let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return RESIDENTS[(h >>> 0) % RESIDENTS.length];
+}
 function desired(c, t, real = t) {
   const m = t.min;
   const away = { key: 'away', pos: DOOR_OUT, visible: false, pose: 'stand' };
@@ -255,20 +266,21 @@ function desired(c, t, real = t) {
   switch (c.id) {
     case 'minitaku': present = m >= c.arrive && m < hm(22, 0); break;
     case 'chibishiba': present = m >= c.arrive && m < hm(22, 2); break;
-    case 'claude': present = m >= c.arrive || m < hm(1, 0); break;
-    case 'rascalulu': present = m >= c.arrive || m < hm(1, 0) || (forgotDay(t) && m >= hm(2, 30) && m < hm(2, 33)); break;
+    case 'claude': present = !demo || m >= c.arrive || m < hm(1, 0); break;
+    case 'rascalulu': present = !demo || m >= c.arrive || m < hm(1, 0); break;
     case 'obsidian': present = true; break; // 資料室・保管室に常駐（v8）
-    case 'chappy': present = m >= c.arrive && m < hm(22, 5); break;
-    case 'gemini': present = m >= c.arrive && m < hm(22, 8); break;
+    case 'chappy': present = !demo || (m >= c.arrive && m < hm(22, 5)); break;
+    case 'gemini': present = !demo || (m >= c.arrive && m < hm(22, 8)); break;
     default: present = true;
   }
   if (!present) return away;
-  if (c.id === 'rascalulu' && m >= hm(2, 30) && m < hm(2, 33)) return { key: 'forgot', pos: seatOf(c), visible: true, pose: 'stand' };
   // Muse（るる）の作業中は、ラスカるるがその作業をする（会議・昼寝より先）
   if (c.id === 'rascalulu') { const w = museWorkNow(real); if (w) return museTarget(c, w, real.min); }
   // 季節・曜日のイベント（クリスマス会・週末の乾杯など）の時間は、みんなで集まる
   const sp = specialOf(t);
   if (sp && sp.where && m >= sp.start && m < sp.end) return { key: 'party-' + sp.id, pos: partySpot(c, sp), visible: true, pose: sp.where === 'break' && PARTY_SOFA[c.id] ? 'sofa' : 'stand' };
+  // 夜（22:00〜6:30）は、その夜の1人が休憩室のソファで寝る
+  if (!demo && inSleepTime(m) && sleeperOf(t) === c.id) return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
   // 10:00 会議
   if (m >= hm(10, 0) && m < hm(10, 15)) return { key: 'meet', pos: meetSpot(c), visible: true, pose: 'stand' };
   // 8:00 朝刊（ラスカるるが玄関へ → 掲示板へ）
@@ -292,14 +304,14 @@ function desired(c, t, real = t) {
   }
   // Obsidianくんは資料室・保管室が居場所（用事のときだけ出てきて、終わったら戻る）
   if (c.id === 'obsidian') return { key: 'archive', pos: ARCHIVE_SPOT, visible: true, pose: 'stand' };
-  // 22:00 夜：ラスカるるは休憩室で寝る
-  if (c.id === 'rascalulu' && (m >= hm(22, 0) || m < hm(1, 0))) return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
+  // 22:00 夜：デモのときだけ、今までどおりラスカるるが休憩室で寝る
+  if (demo && c.id === 'rascalulu' && (m >= hm(22, 0) || m < hm(1, 0))) return { key: 'nap', pos: NAP, visible: true, pose: 'nap' };
   return home;
 }
 
 function phaseOf(t) {
   const m = t.min;
-  if (m < hm(7, 0) || m >= hm(25, 0)) return m < hm(1, 0) ? '夜ふかしタイム' : '深夜（資料室・保管室の番だけ）';
+  if (m < hm(7, 0) || m >= hm(25, 0)) return m < hm(1, 0) ? '夜ふかしタイム' : '深夜（静かに常駐中）';
   if (m < hm(8, 0)) return '出社タイム';
   if (m < hm(8, 5)) return '朝刊タイム';
   if (m < hm(10, 0)) return 'お仕事中';
@@ -710,6 +722,26 @@ async function visit(a, toId, item, lines, replies) {
   if (present(toId) && !b.path.length) { say(b, pick(replies), 3400, a.c.id); hop(b); await wait(1800); }
 }
 let errandIdx = 0, errandRunning = 0, nextErrandAt = performance.now() + 6000;
+// 寝言（2026-12-15 たくみ「寝言を追加。ウィットなセリフで」）：ソファで寝ている人が、ときどきつぶやく。AIチャットにも「寝言」として出す
+const SLEEP_TALK = {
+  claude: ['…そのバグ…再現しました…むにゃ', '…コンテキスト…あふれる…あと少し…', '…テスト…全部…緑…', '…それ、仕様です…zzz'],
+  rascalulu: ['…号外…号外…しっぽに大ニュース…', '…使用率…120%…ひぃ…', '…朝刊…もう刷っちゃった…', '…しっぽ…もう1本ほしい…'],
+  obsidian: ['…索引…ア行から…順番に…', '…その記録…3段目の…左…', '…リンク切れ…許さない…', '…保管…完了…むにゃ'],
+  chappy: ['…反対意見…もう1つだけ…', '…別の角度から見ると…枕…', '…その案…いいね…でも…', '…コーヒー…おかわり…'],
+  gemini: ['…虫眼鏡…どこ置いたっけ…', '…裏取り…完了…むにゃ', '…その数字…出典は…夢…', '…比較表…あと1列…'],
+  any: ['…デプロイは…明日…まとめて…', '…キャッシュ…消して…もう一回…', '…代表…それ…承認で…', '…Netlify…クレジット…節約…', '…ローカルでは…動いてた…'],
+};
+let nextSleepTalkAt = performance.now() + 20000;
+function sleepTalk(now) {
+  if (now < nextSleepTalkAt || demo) return;
+  nextSleepTalkAt = now + 45000 + Math.random() * 45000;
+  const a = actors.find(o => o.visible && o.alpha > 0.5 && o.pose === 'nap' && !o.path.length && !o.busy);
+  if (!a) return;
+  const own = SLEEP_TALK[a.c.id] || [];
+  const text = pick(Math.random() < 0.65 && own.length ? own : SLEEP_TALK.any);
+  say(a, text, 4600, false);
+  if (performance.now() > chatQuietUntil) addLocalChat(a.c.id, `（寝言）${text}`, undefined, true);
+}
 // 席にいる人が、ときどき小さく体を動かす（5〜8秒に1人。吹き出し・チャットは出さない）
 let nextWiggleAt = performance.now() + 3000;
 function fidget(now) {
@@ -720,11 +752,27 @@ function fidget(now) {
   const a = seated[Math.floor(Math.random() * seated.length)];
   a.wiggleStart = now;
 }
+// 休憩室へ行く（2026-12-15 たくみ「休憩所へ行く頻度を上げて」）：水かコーヒーを取って、空いていればソファでひと息
+const BREAK_LINES = {
+  day: ['ひと息いれてくる', 'コーヒーの匂いにつられて', '休憩室でちょっと充電', '頭を冷やしてくる', 'おやつ残ってるかな'],
+  night: ['夜のコーヒーは格別', '夜食タイム', 'ちょっと伸びてくる', '眠気覚ましに一杯'],
+};
+const breakRun = night => async a => {
+  say(a, pick(night ? BREAK_LINES.night : BREAK_LINES.day), 3400, false);
+  await walkTo(a, WATER_SPOT); await wait(1600); hold(a, 'cup'); await sofaBreak(a, 5200 + Math.random() * 3000);
+};
 function maybeErrand(now, t) {
-  // 同時に4人まで（2026-12-14 から、2.5〜4.5秒ごと）。いつも2〜3人が席を離れているように
-  if (demo || errandRunning >= 4 || playing || queue.length || now < nextErrandAt) return;
-  const sm = sceneT(t).min; if (sm < hm(7, 0) || sm >= hm(22, 0)) return; // 夜（22:00〜7:00）は用事に出ない。Obsidianくんも保管庫で静かに
-  nextErrandAt = now + 2500 + Math.random() * 2000;
+  // 2026-12-15 から：昼は 6〜10秒ごと・同時に2人まで（できごとを減らす）。そのうち半分ほどは休憩室へ。
+  // 夜（22:00〜7:00）は 14〜22秒ごと・1人だけ、休憩室へ行くだけ（寝ている人は出ない）
+  if (demo || playing || queue.length || now < nextErrandAt) return;
+  const sm = sceneT(t).min, night = sm < hm(7, 0) || sm >= hm(22, 0);
+  if (errandRunning >= (night ? 1 : 2)) return;
+  nextErrandAt = now + (night ? 14000 + Math.random() * 8000 : 6000 + Math.random() * 4000);
+  if (night || Math.random() < 0.5) {
+    const ok = actors.filter(a => !a.busy && atHome(a) && ['seat', 'archive'].includes(desired(a.c, sceneT(t), t).key));
+    if (ok.length) { runErrand(ok[Math.floor(Math.random() * ok.length)], { run: breakRun(night) }); return; }
+    if (night) return;
+  }
   for (let k = 0; k < ERRANDS.length; k++) {
     const e = ERRANDS[(errandIdx + k) % ERRANDS.length], a = A[e.who];
     if (!a || a.busy || !atHome(a) || !['seat', 'archive'].includes(desired(a.c, sceneT(t), t).key)) continue;
@@ -1763,7 +1811,7 @@ function renderPlan() {
     li.appendChild(what);
     list.appendChild(li);
   });
-  const lg = $('planLegend'); if (lg) { lg.textContent = ''; const pc = $('planCard'); if (pc) pc.querySelector('h2').title = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`; }
+  const lg = $('planLegend'); if (lg) { lg.textContent = ''; const pn = $('planNote'); if (pn) pn.title = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`; }
 }
 
 // 欄の置き場所（2026-12-15 たくみ「3列配置から」）
@@ -2759,11 +2807,12 @@ const shade = document.createElement('canvas');
 const shc = shade.getContext('2d');
 function drawShade(t) {
   let alpha = 0, col = '4,8,20';
-  if (isNight(t)) alpha = 0.18;
+  // 夜も少し明るく（2026-12-15 たくみ「オフィス内も少し明るく」。みんな常駐なので）
+  if (isNight(t)) alpha = 0.11;
   else if (lightMode !== 'auto') alpha = 0;
-  else if (t.min >= hm(18, 30)) alpha = 0.16;
+  else if (t.min >= hm(18, 30)) alpha = 0.10;
   else if (isDusk(t)) { alpha = 0.1; col = '230,120,40'; }
-  else if (t.min < hm(7, 0)) alpha = 0.22;
+  else if (t.min < hm(7, 0)) alpha = 0.13;
   if (!alpha) return;
   if (shade.width !== canvas.width || shade.height !== canvas.height) { shade.width = canvas.width; shade.height = canvas.height; }
   shc.setTransform(1, 0, 0, 1, 0, 0); shc.clearRect(0, 0, shade.width, shade.height);
@@ -2860,8 +2909,11 @@ function tick(t, initial) {
     if (crossed(inc.at)) enqueue({ id: 'inc-' + t.ymd, type: 'incident', inc });
   }
   if (crossed(hm(22, 0)) && !demo) { const n = dailyCounts(t); addLocalChat('rascalulu', `今日の日報：投稿${n.post}本・完了${n.done}件・相談${n.consult}回・調査${n.research}回。おつかれさま！`); }
-  if (crossed(hm(22, 0))) { say(A.claude, pick(linesFor('night', 'claude'))); say(A.rascalulu, pick(['おやすみ…明日の朝刊が待ってる', 'ソファに沈みます…'])); }
-  if (crossed(hm(2, 30)) && forgotDay(t)) say(A.rascalulu, pick(['忘れ物しちゃった…しっぽだけ先に帰ってた', 'あっ、忘れ物…']));
+  if (crossed(hm(22, 0))) {
+    const sl = demo ? 'rascalulu' : sleeperOf(t);
+    if (sl !== 'claude') say(A.claude, pick(linesFor('night', 'claude')));
+    say(A[sl], pick(['おやすみ…明日の朝刊が待ってる', 'ソファに沈みます…', '今夜はソファ当番です…', '充電モードに入ります…']));
+  }
   if (crossed(hm(0, 0))) { bgKey = ''; }
   for (const { p, m } of todaysPosts(t)) {
     if (crossed(m) && present('minitaku')) {
@@ -2918,7 +2970,7 @@ function frame(now) {
     effects.signs = effects.signs.filter(s => now - s.t0 < s.ms);
     effects.confetti.length = 0;
     idleChatter(now, t);
-    maybeErrand(now, t); fidget(now);
+    maybeErrand(now, t); fidget(now); sleepTalk(now);
     requestAnimationFrame(frame);
     return;
   }
@@ -2942,7 +2994,7 @@ function frame(now) {
   drawSigns(now);
   drawConfetti(dt);
   idleChatter(now, t);
-  maybeErrand(now, t); fidget(now);
+  maybeErrand(now, t); fidget(now); sleepTalk(now);
   requestAnimationFrame(frame);
 }
 
@@ -3267,7 +3319,7 @@ function renderDaily(t) {
   }
   // 説明文は出さない（2026-12-15 たくみ「日報欄の説明はいらない」）。数の出どころは見出しにマウスを乗せたときだけ
   $('dailyNote').textContent = '';
-  card.querySelector('h2').title = n.demo ? 'デモで起きたできごとの数（本物の記録ではありません）'
+  $('dailyDate').title = n.demo ? 'デモで起きたできごとの数（本物の記録ではありません）'
     : '投稿〜届いた依頼書は、できごと.md・依頼書・完了書から。終えたタスクは左のタスク欄から。どれも今日の分';
 }
 

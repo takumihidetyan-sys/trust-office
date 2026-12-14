@@ -375,6 +375,18 @@ def to_int(cell):
     return int(c) if re.fullmatch(r'\d{1,9}', c) else None
 
 
+def loose_meta(body, keys):
+    """先頭の --- がないとき用：本文の「キー: 値」（全角の：も可）の行から、決まったキーだけ拾う"""
+    meta = {}
+    for line in re.sub(r'<!--.*?-->', '', body, flags=re.S).splitlines():
+        k, sep, v = line.partition(':')
+        if not sep:
+            k, sep, v = line.partition('：')
+        if sep and k.strip() in keys and k.strip() not in meta:
+            meta[k.strip()] = v.strip()
+    return meta
+
+
 def read_insta(warn):
     """MOC/オフィス/インスタ.md（v11）：プロフィールでだれでも見える数だけ（フォロワー数・投稿数・直近の投稿日）。
     書式：先頭に「取得日: YYYY-MM-DD」、本文に「- アカウント | フォロワー数 | 投稿数 | 直近の投稿日」"""
@@ -383,6 +395,8 @@ def read_insta(warn):
     if text is None:
         return None
     meta, body = frontmatter(text)
+    if not meta:   # 「---」がなくても「取得日: …」の行を読む（2026-12-15、るるが --- を省いて書いたため）
+        meta = loose_meta(body, ('取得日',))
     date = meta.get('取得日', '').strip()
     if date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
         warn(f'インスタ：取得日の形がちがう（YYYY-MM-DD）→ {date}')
@@ -476,12 +490,7 @@ def read_usage(warn):
     if text is not None:
         meta, body = frontmatter(text)
         if not meta:   # 先頭と末尾の --- がなくても「キー: 値」の行を読む（るるが --- を省いて書いても出るように）
-            for line in re.sub(r'<!--.*?-->', '', body, flags=re.S).splitlines():
-                k, sep, v = line.partition(':')
-                if not sep:
-                    k, sep, v = line.partition('：')
-                if sep and k.strip() in ('取得', '使用率', 'リセット'):
-                    meta[k.strip()] = v.strip()
+            meta = loose_meta(body, ('取得', '使用率', 'リセット'))
         m = {'week': pct(meta.get('使用率', '')), 'reset': when_iso(meta.get('リセット', '')), 'at': when_iso(meta.get('取得', ''))}
         if meta.get('使用率', '').strip() not in ('', '-') and m['week'] is None:
             warn(f'使用量：使用率は 0〜100 の数で → {meta.get("使用率")}')
