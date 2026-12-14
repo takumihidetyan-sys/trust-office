@@ -550,7 +550,7 @@ const hush = a => { if (a) a.bubble = null; };
 const hold = (a, item) => { if (a && !(a.muteUntil && performance.now() < a.muteUntil)) a.carry = item; }; // 手に持つもの：paper / letter / doc / cake / cup / null
 // 机や場所の上に、少しのあいだ札を出す（投稿完了・伸びた など）
 function popSign(pos, text, color = '#2fb36b', ms = 3200) { effects.signs.push({ pos, text, color, t0: performance.now(), ms }); }
-function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el || reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+function flashCard(id) { const el = $(id) && $(id).closest('.card'); if (!el) return; const pane = el.closest('.win-pane'); if (pane && pane.hidden) { const b = $('tab-' + pane.dataset.k); if (b) b.classList.add('ping'); return; } if (reduceMotion) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 const CAKE_SPOT = sd(MEET_S + 2.0, 1.0);   // 会議テーブルの手前（ケーキを置きに行く場所）
 // インスタの3アカウント（v11）。担当キャラが投稿ボタンを押し、伸びた・節目を知らせる
 // トラスト（合同会社トラスト）は @trust.7700（2026-12-15 代表が確定）
@@ -1834,7 +1834,71 @@ function placePlan() {
   Rt.setAttribute('aria-label', wide ? '日報・AIチャット' : '今日の予定・発信ボード・使用量・日報・AIチャット');
   B.setAttribute('aria-label', (wide ? '発信ボード・使用量・' : '') + 'カレンダー・連携のしくみ');
 }
-planMQ.addEventListener('change', placePlan); placePlan();
+// 窓をまとめる（2026-12-15 たくみ「窓が多いのかな。システムにもっと寄せて」）
+//  3列（1280px以上）のときだけ、左・右・下をそれぞれ1つの窓にして、上のタブで切り替える（9つの窓 → オフィス＋3つの窓）
+//  左：予定｜タスク｜ルーティン　下：指標（発信ボード＋使用量）｜カレンダー｜連携のしくみ　右：AIチャット｜日報（夜だけ）
+const WINS = [
+  { sel: '.panel-left', key: 'left', tabs: [['sch', 'SCH', '予定', ['planCard']], ['tsk', 'TSK', 'タスク', ['tasksCard']], ['rtn', 'RTN', 'ルーティン', ['routinesCard']]] },
+  { sel: '.panel-bottom', key: 'bottom', tabs: [['mon', 'MON', '指標', ['instaCard', 'usageCard']], ['cal', 'CAL', 'カレンダー', ['calCard']], ['flw', 'FLW', '連携のしくみ', ['flowCard']]] },
+  { sel: '.panel-right', key: 'right', tabs: [['log', 'LOG', 'AIチャット', ['chatCard']], ['rpt', 'RPT', '日報', ['dailyCard']]] },
+];
+const tabKey = k => 'office.tab.' + k;
+function setTab(win, k) {
+  const P = document.querySelector(win.sel); if (!P) return;
+  P.querySelectorAll(':scope > .win-tabs [role=tab]').forEach(b => { const on = b.dataset.k === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) b.classList.remove('ping'); });
+  P.querySelectorAll(':scope > .win-pane').forEach(p => { p.hidden = p.dataset.k !== k; });
+  try { localStorage.setItem(tabKey(win.key), k); } catch (_) {}
+  const chat = $('chat'); if (k === 'log' && chat) chat.scrollTop = chat.scrollHeight;
+}
+function buildWins() {
+  WINS.forEach(win => {
+    const P = document.querySelector(win.sel); if (!P || P.classList.contains('win')) return;
+    P.classList.add('win');
+    const bar = el('div', 'win-tabs'); bar.setAttribute('role', 'tablist');
+    win.tabs.forEach(([k, code, label, ids]) => {
+      const b = el('button', 'win-tab'); b.type = 'button'; b.dataset.k = k; b.setAttribute('role', 'tab'); b.id = 'tab-' + k;
+      b.appendChild(el('span', 'wt-code', code)); b.appendChild(el('span', 'wt-label', label));
+      b.onclick = () => setTab(win, k);
+      b.onkeydown = e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const bs = [...bar.querySelectorAll('[role=tab]:not([hidden])')]; const i = bs.indexOf(b); const n = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length]; n.focus(); n.click(); };
+      bar.appendChild(b);
+      const pane = el('div', 'win-pane' + (ids.length > 1 ? ' multi' : '')); pane.dataset.k = k; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', b.id);
+      ids.forEach(id => { const c = $(id); if (c) pane.appendChild(c); });
+      P.appendChild(pane);
+    });
+    P.prepend(bar);
+    let k0 = null; try { k0 = localStorage.getItem(tabKey(win.key)); } catch (_) {}
+    setTab(win, win.tabs.some(t => t[0] === k0) ? k0 : win.tabs[0][0]);
+  });
+  syncTabs();
+}
+function unbuildWins() {
+  WINS.forEach(win => {
+    const P = document.querySelector(win.sel); if (!P || !P.classList.contains('win')) return;
+    P.querySelectorAll(':scope > .win-pane').forEach(p => { while (p.firstChild) P.insertBefore(p.firstChild, p); p.remove(); });
+    P.querySelector(':scope > .win-tabs')?.remove(); P.classList.remove('win');
+  });  const d = $('dailyCard'), ch = $('chatCard'); if (d && ch && d.nextElementSibling !== ch) ch.before(d); // 狭い画面の並び（日報→チャット）に戻す
+}
+// 中身がすべて隠れているタブ（昼の日報）は出さない。選んでいたタブが消えたら最初のタブへ
+function syncTabs() {
+  WINS.forEach(win => {
+    const P = document.querySelector(win.sel); if (!P || !P.classList.contains('win')) return;
+    let cur = null;
+    P.querySelectorAll(':scope > .win-pane').forEach(p => {
+      const empty = [...p.children].every(c => c.hidden);
+      const b = P.querySelector(`#tab-${p.dataset.k}`); if (b && b.hidden !== empty) b.hidden = empty;
+      if (!p.hidden) cur = empty ? null : p.dataset.k;
+    });
+    if (!cur) { const first = win.tabs.find(t => !P.querySelector(`#tab-${t[0]}`).hidden); if (first) setTab(win, first[0]); }
+  });
+}
+// その欄の入っているタブを開く（上の要約の札・カレンダーの「今日の予定」から飛ぶとき）
+function revealCard(id) {
+  const c = $(id); const pane = c && c.closest('.win-pane'); if (!pane || !pane.hidden) return;
+  const win = WINS.find(w => pane.parentElement.matches(w.sel)); if (win) setTab(win, pane.dataset.k);
+}
+function layoutWins() { placePlan(); if (planMQ.matches) buildWins(); }
+planMQ.addEventListener('change', () => { unbuildWins(); layoutWins(); });
+layoutWins();
 
 /* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
    取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
@@ -1856,7 +1920,7 @@ function renderKpis() {
   const chip = (cls, label, val, sub, target, tip) => {
     const b = el('button', 'kpi ' + cls); b.type = 'button'; b.title = tip;
     b.appendChild(el('span', 'kpi-k', label)); b.appendChild(el('b', 'kpi-v', val)); if (sub) b.appendChild(el('span', 'kpi-s', sub));
-    b.onclick = () => { const c = $(target); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard(target); } };
+    b.onclick = () => { revealCard(target); const c = $(target); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard(target); } };
     box.appendChild(b);
   };
   chip('k-next', '次', next ? next.when : '—', next ? (dispName(next.text).length <= 12 ? dispName(next.text) : '') : '予定なし', 'planCard', next ? `次の予定：${next.when} ${dispName(next.text)}` : '今日の予定はぜんぶ終わりました');
@@ -1973,7 +2037,7 @@ function renderCalendar(force) {
     // 件数は「今日の予定」欄と同じ（同じ planItems で数える）
     const go = el('button', 'cal-goto', `今日の予定 ${planItems(t).length}件 ↗`);
     go.type = 'button';
-    go.onclick = () => { const c = $('planCard'); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('planList'); } };
+    go.onclick = () => { revealCard('planCard'); const c = $('planCard'); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('planList'); } };
     det.appendChild(go);
     return;
   }
@@ -3015,7 +3079,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {
