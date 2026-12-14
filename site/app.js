@@ -1461,7 +1461,6 @@ function renderRoutines() {
     if (nextShow.r.hourly && next) { const j2 = jst(next.at), d2 = j2.ymd === t.ymd ? '' : `${j2.mo}/${j2.d}（${WD[j2.wd]}）`; top.appendChild(elP('div', 'rt-hourly', `その次：${d2}${next.r.time}${next.r.approx ? '頃' : ''}　${dispName(next.r.text)}`)); }
   }
   hourly.forEach(r => top.appendChild(elP('div', 'rt-hourly', `毎時：${dispName(r.text)}（次は ${pad2((t.h + 1) % 24)}:00）`)));
-  const lg = el('div', 'rt-legend'); [...(hourly.length ? ['毎時の作業は、今日の作業に次の1回だけ出します'] : [])].forEach(x => lg.appendChild(elP('span', null, x))); top.appendChild(lg);
   ul.appendChild(top);
   const whenOf = (k, r) => (k === 'weekly' ? String(r.weekday).slice(0, 1) + ' ' : k === 'monthly' ? `${r.day}日 ` : '') + r.time + (r.approx ? '頃' : '');
   const row = (k, r, { todayList } = {}) => {
