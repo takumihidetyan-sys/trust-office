@@ -1171,6 +1171,8 @@ function sanitize(s) {
       ACCTS.forEach(a => { const v = g.accounts && g.accounts[a.k]; if (v && typeof v === 'object') accounts[a.k] = { followers: num(v.followers), posts: num(v.posts), last: day(v.last) }; });
       return { date: day(g.date), accounts };
     })(),
+    usage_history: arr(o.usage_history).filter(x => x && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(String(x.h))).slice(-168)
+      .map(x => ({ h: x.h, muse: Number.isInteger(x.muse) && x.muse >= 0 && x.muse <= 100 ? x.muse : null, claude: Number.isInteger(x.claude) && x.claude >= 0 && x.claude <= 100 ? x.claude : null })),
     insta_history: arr(o.insta_history).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-30)
       .map(x => Object.fromEntries([['date', x.date], ...ACCTS.map(a => [a.k, Number.isInteger(x[a.k]) ? x[a.k] : null])])),
     // 代表の予定（v11）：今日から7日先まで。時刻は HH:MM、名前は30字まで
@@ -1825,10 +1827,12 @@ function placePlan() {
     if (c && L.firstElementChild !== c) L.prepend(c);
     if (us && B.firstElementChild !== us) B.prepend(us);
     if (ig && B.firstElementChild !== ig) B.prepend(ig);
+    const ch = $('chartCard'); if (ch && B.firstElementChild !== ch) B.prepend(ch);
   } else {
     if (us && Rt.firstElementChild !== us) Rt.prepend(us);
     if (ig && Rt.firstElementChild !== ig) Rt.prepend(ig);
     if (c && Rt.firstElementChild !== c) Rt.prepend(c);
+    const ch = $('chartCard'); if (ch && us && us.nextElementSibling !== ch) us.after(ch); // 稼働のグラフは使用量のすぐ下
   }
   L.setAttribute('aria-label', (wide ? '今日の予定・' : '') + 'タスク・ルーティン');
   Rt.setAttribute('aria-label', wide ? '日報・AIチャット' : '今日の予定・発信ボード・使用量・日報・AIチャット');
@@ -1839,7 +1843,7 @@ function placePlan() {
 //  左：予定｜タスク｜ルーティン　下：指標（発信ボード＋使用量）｜カレンダー｜連携のしくみ　右：AIチャット｜日報（夜だけ）
 const WINS = [
   { sel: '.panel-left', key: 'left', tabs: [['sch', 'SCH', '予定', ['planCard']], ['tsk', 'TSK', 'タスク', ['tasksCard']], ['rtn', 'RTN', 'ルーティン', ['routinesCard']]] },
-  { sel: '.panel-bottom', key: 'bottom', tabs: [['mon', 'MON', '指標', ['instaCard', 'usageCard']], ['cal', 'CAL', 'カレンダー', ['calCard']], ['flw', 'FLW', '連携のしくみ', ['flowCard']]] },
+  { sel: '.panel-bottom', key: 'bottom', tabs: [['mon', 'MON', '指標', ['chartCard', 'instaCard', 'usageCard']], ['cal', 'CAL', 'カレンダー', ['calCard']], ['flw', 'FLW', '連携のしくみ', ['flowCard']]] },
   { sel: '.panel-right', key: 'right', tabs: [['log', 'LOG', 'AIチャット', ['chatCard']], ['rpt', 'RPT', '日報', ['dailyCard']]] },
 ];
 const tabKey = k => 'office.tab.' + k;
@@ -1903,6 +1907,100 @@ layoutWins();
 /* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
    取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
 const USAGE_STALE_H = { muse: 3, claude: 6 };
+/* ---------- グラフ（2026-12-15 たくみ「グラフや図とか足していいよ」） ----------
+   稼働：直近24時間の動き（1時間ごとの棒）と、依頼書の流れ（未着手・作業中・今日完了の帯）。使用量：週の使用率の7日の線。
+   色は2つだけ（青緑＝Claude・動き、橙＝るる）。色覚の点検（dataviz の validate_palette）を昼・夜それぞれで通した色 */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const sv = (tag, at = {}, parent) => { const n = document.createElementNS(SVGNS, tag); for (const k in at) n.setAttribute(k, at[k]); if (parent) parent.appendChild(n); return n; };
+let chtTip = null;
+function tipShow(target, rows) {
+  if (!chtTip) { chtTip = el('div', 'cht-tip'); chtTip.setAttribute('role', 'status'); document.body.appendChild(chtTip); }
+  chtTip.textContent = '';
+  rows.forEach(([v, k, cls]) => { const r = el('div', 'ct-row'); if (cls) r.appendChild(el('i', 'ct-key ' + cls)); r.appendChild(el('b', null, v)); if (k) r.appendChild(el('span', null, k)); chtTip.appendChild(r); });
+  const b = target.getBoundingClientRect(); chtTip.hidden = false;
+  const w = chtTip.offsetWidth, x = Math.min(innerWidth - w - 8, Math.max(8, b.left + b.width / 2 - w / 2));
+  chtTip.style.left = x + 'px'; chtTip.style.top = Math.max(8, b.top - chtTip.offsetHeight - 8) + 'px';
+}
+function tipHide() { if (chtTip) chtTip.hidden = true; }
+function hoverable(node, rows) { node.setAttribute('tabindex', '0'); node.addEventListener('pointerenter', () => tipShow(node, rows())); node.addEventListener('pointerleave', tipHide); node.addEventListener('focus', () => tipShow(node, rows())); node.addEventListener('blur', tipHide); }
+const EV_KIND = { post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
+let chartKey = '';
+function renderCharts() {
+  const card = $('chartCard'); if (!card) return;
+  const now = nowMs(), t = jst(now), hourMs = 3600e3, end = Math.floor(now / hourMs) * hourMs + hourMs;
+  const evs = (state.events || []).filter(e => e.at && Date.parse(e.at) > end - 24 * hourMs && Date.parse(e.at) <= now);
+  const pend = (state.status && state.status.moc_pending) || 0, work = (state.status && state.status.moc_working) || 0;
+  const doneToday = (state.events || []).filter(e => e.type === 'done' && e.at && jst(Date.parse(e.at)).ymd === t.ymd).length;
+  const uh = state.usage_history || [];
+  const key = JSON.stringify([Math.floor(now / 60e3), evs.length, pend, work, doneToday, uh.length, uh[uh.length - 1], document.documentElement.className]);
+  if (key === chartKey) return; chartKey = key;
+  $('chartNote').textContent = `直近24時間 ${evs.length}件`;
+  // 直近24時間の動き：1時間ごとの棒（1系列なので凡例なし）
+  const fa = $('chtAct'); fa.textContent = '';
+  fa.appendChild(el('figcaption', 'cht-cap', '直近24時間の動き'));
+  const bins = Array.from({ length: 24 }, (_, i) => ({ from: end - (24 - i) * hourMs, items: [] }));
+  evs.forEach(e => { const i = Math.floor((Date.parse(e.at) - (end - 24 * hourMs)) / hourMs); if (bins[i]) bins[i].items.push(e); });
+  const W = 300, H = 80, pl = 18, pr = 4, pt = 6, pb = 18, iw = W - pl - pr, ih = H - pt - pb;
+  const mx = Math.max(2, ...bins.map(b => b.items.length)), step = iw / 24, bw = Math.max(3, step - 2);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cht-svg', role: 'img', 'aria-label': `直近24時間の動き。合計${evs.length}件。いちばん多い時間は${Math.max(...bins.map(b => b.items.length))}件` });
+  [0, Math.ceil(mx / 2), mx].forEach(v => { const y = pt + ih - v / mx * ih; sv('line', { x1: pl, x2: W - pr, y1: y, y2: y, class: v ? 'cht-grid' : 'cht-base' }, svg); const tx = sv('text', { x: pl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; });
+  bins.forEach((b, i) => {
+    const x = pl + i * step + (step - bw) / 2, n = b.items.length, h = n / mx * ih, y = pt + ih - h, r = Math.min(3, h / 2, bw / 2);
+    if (n) sv('path', { d: `M${x},${pt + ih}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${pt + ih}Z`, class: 'cht-bar' }, svg);
+    const hr = jst(b.from).h;
+    if (hr % 6 === 0) { const tx = sv('text', { x: x + bw / 2, y: H - 5, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = hr + '時'; }
+    const hit = sv('rect', { x: pl + i * step, y: pt, width: step, height: ih, class: 'cht-hit' }, svg);
+    hoverable(hit, () => {
+      const kinds = {}; b.items.forEach(e => { const k = EV_KIND[e.type] || 'そのほか'; kinds[k] = (kinds[k] || 0) + 1; });
+      return [[`${n}件`, `${pad2(hr)}時台`, 'k1'], ...Object.entries(kinds).map(([k, v]) => [`${v}`, k])];
+    });
+  });
+  const nowX = pl + iw - (end - now) / hourMs * step; sv('line', { x1: nowX, x2: nowX, y1: pt, y2: pt + ih, class: 'cht-now' }, svg);
+  fa.appendChild(svg);
+  // 依頼書の流れ：未着手・作業中・今日完了の帯（数は帯の上に直接書く。色だけに頼らない）
+  const fp = $('chtPipe'); fp.textContent = '';
+  fp.appendChild(el('figcaption', 'cht-cap', '依頼書の流れ'));
+  const segs = [['未着手', pend, 'p-wait'], ['作業中', work, 'p-work'], ['今日完了', doneToday, 'p-done']];
+  const tot = segs.reduce((a, s) => a + s[1], 0);
+  const bar = el('div', 'pipe-bar'); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', segs.map(s => `${s[0]}${s[1]}件`).join('、'));
+  segs.forEach(([k, v, cls]) => { if (!v) return; const s = el('span', 'pipe-seg ' + cls); s.style.flexGrow = v; hoverable(s, () => [[`${v}件`, k]]); bar.appendChild(s); });
+  if (!tot) bar.appendChild(el('span', 'pipe-empty', '依頼書はありません'));
+  fp.appendChild(bar);
+  const lg = el('div', 'pipe-legend');
+  segs.forEach(([k, v, cls]) => { const s = el('span', 'pl-item'); s.appendChild(el('i', 'pl-sw ' + cls)); s.appendChild(el('span', null, k)); s.appendChild(el('b', null, String(v))); lg.appendChild(s); });
+  fp.appendChild(lg);
+  // 使用量の推移：週の使用率（0〜100%、目盛り 70・80・90）。るる＝橙、Claude＝青緑。線の右端に名前を直接書く
+  const ul = $('usage'); if (!ul) return;
+  let tr = $('usageTrend'); if (!tr) { tr = el('figure', 'cht us-trend'); tr.id = 'usageTrend'; ul.after(tr); }
+  tr.textContent = ''; tr.appendChild(el('figcaption', 'cht-cap', '週の使用率の推移（7日）'));
+  const pts = uh.map(x => ({ t: Date.parse(x.h + ':00:00+09:00'), muse: x.muse, claude: x.claude })).filter(x => x.t > now - 7 * 864e5);
+  const series = [['muse', nameOf('rascalulu'), 's2'], ['claude', 'Claude', 's1']].map(([k, label, cls]) => ({ k, label, cls, pts: pts.filter(p => p[k] != null).map(p => [p.t, p[k]]) })).filter(s => s.pts.length);
+  if (!series.length) { tr.appendChild(el('p', 'cht-empty', 'まだ記録がありません（1時間ごとにたまります）')); return; }
+  const TW = 300, TH = 96, tl = 24, trr = 82, tt = 6, tb = 16, tw = TW - tl - trr, th = TH - tt - tb, t0 = now - 7 * 864e5;
+  const X = ms => tl + (ms - t0) / (now - t0) * tw, Y = v => tt + th - v / 100 * th;
+  const s2 = sv('svg', { viewBox: `0 0 ${TW} ${TH}`, class: 'cht-svg', role: 'img', 'aria-label': '週の使用率の推移。' + series.map(s => `${s.label} 最新${s.pts[s.pts.length - 1][1]}%`).join('、') });
+  [0, 70, 80, 90, 100].forEach(v => { const y = Y(v); sv('line', { x1: tl, x2: tl + tw, y1: y, y2: y, class: v === 0 ? 'cht-base' : v === 100 ? 'cht-grid' : 'cht-grid th' }, s2); const tx = sv('text', { x: tl - 4, y: y + 3, class: 'cht-ax', 'text-anchor': 'end' }, s2); tx.textContent = v; });
+  for (let d = 0; d <= 7; d++) { const ms = Date.UTC(t.y, t.mo - 1, t.d) - JST - (7 - d) * 864e5 + 864e5; if (ms <= t0 || ms > now) continue; const j = jst(ms); const tx = sv('text', { x: X(ms), y: TH - 4, class: 'cht-ax', 'text-anchor': 'middle' }, s2); tx.textContent = `${j.mo}/${j.d}`; }
+  const ends = [];
+  series.forEach(s => {
+    const d = s.pts.map(([x, v], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+    if (s.pts.length > 1) sv('path', { d, class: 'cht-line ' + s.cls }, s2);
+    const [lx, lv] = s.pts[s.pts.length - 1]; sv('circle', { cx: X(lx), cy: Y(lv), r: 4, class: 'cht-dot ' + s.cls }, s2);
+    ends.push({ y: Y(lv), text: `${s.label} ${lv}%`, x: X(lx) });
+  });
+  ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 11) ends[i].y = ends[i - 1].y + 11;
+  ends.forEach(e => { const tx = sv('text', { x: tl + tw + 6, y: Math.min(tt + th, e.y) + 3, class: 'cht-lab' }, s2); tx.textContent = e.text; });
+  // 十字線：いちばん近い時刻の両方の値
+  const cross = sv('line', { x1: 0, x2: 0, y1: tt, y2: tt + th, class: 'cht-cross', visibility: 'hidden' }, s2);
+  const hit = sv('rect', { x: tl, y: tt, width: tw, height: th, class: 'cht-hit' }, s2);
+  const near = ms => pts.reduce((a, p) => (Math.abs(p.t - ms) < Math.abs(a.t - ms) ? p : a), pts[0]);
+  const show = p => { cross.setAttribute('x1', X(p.t)); cross.setAttribute('x2', X(p.t)); cross.setAttribute('visibility', 'visible'); const j = jst(p.t);
+    tipShow(cross, [[`${j.mo}/${j.d} ${pad2(j.h)}時`, ''], ...series.map(s => [p[s.k] != null ? `${p[s.k]}%` : '—', s.label, s.cls])]); };
+  hit.addEventListener('pointermove', e => { const r = s2.getBoundingClientRect(); show(near(t0 + ((e.clientX - r.left) / r.width * TW - tl) / tw * (now - t0))); });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); tipHide(); });
+  hit.setAttribute('tabindex', '0'); hit.addEventListener('focus', () => show(pts[pts.length - 1])); hit.addEventListener('blur', () => { cross.setAttribute('visibility', 'hidden'); tipHide(); });
+  tr.appendChild(s2);
+}
 // 上の帯の要約（2026-12-15）：次の予定・るるの使用量・未着手の依頼書を小さな数字で。押すとその欄へ
 let kpiKey = '';
 function renderKpis() {
@@ -3079,7 +3177,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {

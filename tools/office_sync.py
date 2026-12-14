@@ -607,6 +607,16 @@ def build(state, warn):
         s['usage'] = usage
     else:
         s.pop('usage', None)
+    # 使用量の推移（2026-12-15）：週の使用率を、取得した時刻の「時」ごとに1点。7日ぶん。
+    # 点の時刻は数を取った時刻（ファイルを読んだ時刻ではない）なので、古い数が新しい点にならない
+    hist = {x['h']: dict(x) for x in s.get('usage_history', []) if isinstance(x, dict) and x.get('h')}
+    for who, d, val in (('muse', (usage or {}).get('muse') or {}, 'week'), ('claude', (usage or {}).get('claude') or {}, 'week')):
+        if d.get(val) is None or not d.get('at'):
+            continue
+        h = d['at'][:13]
+        hist.setdefault(h, {'h': h})[who] = d[val]
+    cut = (datetime.now(JST) - timedelta(days=7)).strftime('%Y-%m-%dT%H')
+    s['usage_history'] = [hist[k] for k in sorted(hist) if k >= cut][-168:]
 
     # 投稿予定
     posts = read_posts(warn)

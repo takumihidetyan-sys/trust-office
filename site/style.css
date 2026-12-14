@@ -1142,3 +1142,53 @@ html.is-day .panel .msg-text{background:transparent}
   .panel-left.win .win-tab:last-child{border-right:0}
 }
 @media (min-width:1280px){.panel-left.win .wt-code{display:none}.panel-left.win .win-tab{font-size:13px}}
+
+/* ================= グラフ（2026-12-15） =================
+   色は2つ：青緑（--c1）と橙（--c2）。夜と昼で別々に色覚の点検を通した値。線は2px、棒は上だけ角丸、格子は控えめ */
+:root{--c1:#1fae9e;--c2:#c98022;--c3:#5b6b86}
+html.is-day{--c1:#12968a;--c2:#c77700;--c3:#9aa6b8}
+.chart-card #chartTitle::before{content:"OPS"}
+.charts{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
+.cht{margin:0;min-width:0}
+.cht-cap{font-size:11.5px;font-weight:700;color:var(--ink-soft);margin:0 0 4px;letter-spacing:.02em}
+.cht-svg{display:block;width:100%;height:auto;overflow:visible}
+.cht-svg text{font-family:var(--num);font-size:9px}
+.cht-ax{fill:var(--ink-soft)}
+.cht-lab{fill:var(--ink);font-size:9.5px;font-weight:700}
+.cht-grid{stroke:var(--line);stroke-width:1}
+.cht-grid.th{stroke-dasharray:2 3}
+.cht-base{stroke:var(--ink-soft);stroke-opacity:.45;stroke-width:1}
+.cht-bar{fill:var(--c1)}
+.cht-now{stroke:var(--c2);stroke-width:1.5;stroke-dasharray:2 2}
+.cht-hit{fill:transparent;cursor:crosshair;outline:none}
+.cht-hit:focus-visible{stroke:var(--teal);stroke-width:1.5}
+.cht-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.cht-line.s1{stroke:var(--c1)}.cht-line.s2{stroke:var(--c2)}
+.cht-dot{stroke:var(--bg);stroke-width:2}
+.cht-dot.s1{fill:var(--c1)}.cht-dot.s2{fill:var(--c2)}
+.cht-cross{stroke:var(--ink-soft);stroke-width:1}
+.cht-empty{font-size:12px;color:var(--ink-soft);margin:2px 0 0}
+.us-trend{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+/* 依頼書の流れ：1本の帯。区切りは2pxのすき間 */
+.pipe-bar{display:flex;gap:2px;height:16px;margin:6px 0 8px}
+.pipe-seg{flex-basis:0;min-width:6px;border-radius:2px;cursor:default;outline:none}
+.pipe-seg:focus-visible{box-shadow:0 0 0 2px var(--teal)}
+.pipe-seg:hover{filter:brightness(1.15)}
+.p-wait{background:var(--c2)}.p-work{background:var(--c1)}.p-done{background:var(--c3)}
+.pipe-empty{font-size:12px;color:var(--ink-soft);align-self:center}
+.pipe-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink-soft)}
+.pl-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.pl-item b{font-family:var(--num);color:var(--ink);font-size:14px}
+.pl-sw{width:9px;height:9px;border-radius:1px;display:inline-block}
+/* ツールチップ：値が先、名前があと。系列は短い線で示す */
+.cht-tip{position:fixed;z-index:60;pointer-events:none;background:rgba(9,16,31,.96);color:#eef3fb;border:1px solid var(--line);border-radius:3px;padding:5px 8px;font-size:12px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+html.is-day .cht-tip{background:#fff;color:#17233d;box-shadow:0 6px 18px rgba(23,35,61,.15)}
+.cht-tip[hidden]{display:none}
+.ct-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.ct-row b{font-family:var(--num)}
+.ct-row span{color:var(--ink-soft)}
+.ct-key{width:10px;height:2px;display:inline-block}
+.ct-key.k1,.ct-key.s1{background:var(--c1)}.ct-key.s2{background:var(--c2)}
+/* 指標の窓：稼働のグラフは横いっぱい */
+@media (min-width:1280px){.win-pane.multi > .chart-card{grid-column:1 / -1;border-bottom:1px solid var(--line)}.win-pane.multi > .chart-card + .card{border-left:0}}
+@media (max-width:700px){.charts{grid-template-columns:1fr}}

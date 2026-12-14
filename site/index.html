@@ -125,6 +125,13 @@
       <h2 id="usageTitle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.2"/></svg>使用量 <small id="usageNote" title="出すのは使用率とリセット日時だけ。目盛りは 70・80・90%">未取得</small></h2>
       <ul class="usage" id="usage"></ul>
     </section>
+    <section class="card chart-card" id="chartCard" aria-labelledby="chartTitle">
+      <h2 id="chartTitle">稼働 <small id="chartNote"></small></h2>
+      <div class="charts">
+        <figure class="cht" id="chtAct"></figure>
+        <figure class="cht" id="chtPipe"></figure>
+      </div>
+    </section>
     <section class="card daily-card" id="dailyCard" hidden>
       <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5M9 8h4"/></svg>今日の日報 <small id="dailyDate"></small></h2>
       <ul class="daily-grid" id="dailyGrid"></ul>
