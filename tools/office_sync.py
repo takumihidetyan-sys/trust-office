@@ -41,6 +41,7 @@ KINDS = {
     '朝刊': 'newspaper', '投稿': 'post', '依頼書': 'moc', 'お手紙': 'dm', 'dm': 'dm', '完了': 'done',
     '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
     '作業': 'work', 'るる作業': 'work',
+    '巡回': 'patrol',  # v12：Threads・Instagram巡回。3番目の欄＝アカウント、4番目＝件数／収穫なし／中止
 }
 # インスタのアカウント（v11）。できごと.md の3番目の欄・インスタ.md の1番目の欄に書く名前
 ACCOUNTS = {
@@ -357,6 +358,18 @@ def read_events(warn):
         e = {'id': 'ev-' + hid(line), 'type': kind, 'at': iso(at), 'label': label}
         if acct:
             e['acct'] = acct
+        if kind == 'patrol':
+            # 巡回の結果は件数だけ（URL・相手の名前・本文は書かない。書かれていても clean で落ちる）
+            if re.search(r'中止|制限', label):
+                e['res'] = 'stopped'
+            elif re.search(r'収穫なし|なし|0件', label):
+                e['res'], e['n'] = 'none', 0
+            else:
+                m = re.search(r'(\d+)\s*件', label) or re.fullmatch(r'(\d+)', label)
+                if m:
+                    e['res'], e['n'] = 'ok', int(m[1])
+                else:
+                    warn(f'できごと：巡回の件数が読めない（「5件」「収穫なし」「中止」のどれか）→ {line[:40]}')
         out.append(e)
     return out
 
@@ -700,7 +713,7 @@ def build(state, warn):
     s['links'] = {k: v for k, v in {
         'newspaper': mt(INBOX / '朝刊.md'), 'insta': mt(INBOX / 'インスタ.md'), 'usage': mt(INBOX / '使用量.md'),
         'plans': mt(INBOX / '予定.md'), 'posts': mt(INBOX / '投稿予定.md'), 'events': mt(INBOX / 'できごと.md'),
-        'chat': mt(INBOX / '会話.md'), 'moc': latest(MOC / '依頼書'), 'done': latest(MOC / '完了書'),
+        'chat': mt(INBOX / '会話.md'), 'patrol': mt(INBOX / '巡回ネタ.md'), 'moc': latest(MOC / '依頼書'), 'done': latest(MOC / '完了書'),
         'claude_usage': mt(CLAUDE_USAGE), 'sync': iso(t),
     }.items() if v}
     # 仕事の流れの数（公開）：題名は出さず、時間（時間単位）と数だけ。届いた時刻が分からないものはファイルができた時刻で代える
@@ -759,6 +772,40 @@ def git(*args):
     return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
 
 
+PATROL = REPO / 'site' / 'patrol.local.json'   # 巡回ネタ：手元だけ。.gitignore で GitHub に送らない・Netlify でも出さない（v12）
+
+
+def read_patrol(warn):
+    """巡回ネタ.md：「- 日付 | アカウント | 要旨 | 転用案 | 元の投稿のURL」／「- 日付 | アカウント | 収穫なし」／「- 日付 | アカウント | 中止（制限）」"""
+    text = read(INBOX / '巡回ネタ.md')
+    if text is None:
+        return None
+    out = []
+    for line, cells in bullet_rows(text):
+        if len(cells) < 3:
+            continue
+        d = re.match(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', cells[0])
+        acct = account_id(cells[1])
+        if not d or not acct:
+            warn(f'巡回ネタ：日付かアカウントが読めない → {line[:40]}')
+            continue
+        date = f'{d[1]}-{int(d[2]):02d}-{int(d[3]):02d}'
+        first = cells[2]
+        if re.search(r'中止|制限', first) and len(cells) == 3:
+            out.append({'date': date, 'acct': acct, 'res': 'stopped', 'note': first[:40]})
+            continue
+        if re.search(r'収穫なし', first) and len(cells) == 3:
+            out.append({'date': date, 'acct': acct, 'res': 'none'})
+            continue
+        url = cells[4].strip() if len(cells) > 4 else ''
+        if url and not re.fullmatch(r'https://[^\s<>"]+', url):
+            warn(f'巡回ネタ：リンクは https:// で始まる形だけ出す → {line[:40]}')
+            url = ''
+        out.append({'date': date, 'acct': acct, 'res': 'ok', 'gist': first[:80], 'idea': (cells[3] if len(cells) > 3 else '')[:80], 'url': url})
+    cut = (datetime.now(JST) - timedelta(days=60)).strftime('%Y-%m-%d')
+    return {'updated_at': iso(now()), 'items': sorted([x for x in out if x['date'] >= cut], key=lambda x: x['date'], reverse=True)}
+
+
 def main():
     dry = '--dry-run' in sys.argv
     no_push = '--no-push' in sys.argv
@@ -770,6 +817,12 @@ def main():
             print('pull に失敗:', r.stderr.strip())
     state = json.loads(STATE.read_text(encoding='utf-8'))
     new, seen, added, first = build(state, warn)
+    patrol = read_patrol(warn)
+    if patrol is not None and not dry:
+        old = read(PATROL)
+        body = json.dumps(patrol, ensure_ascii=False, indent=1)
+        if not old or json.loads(old).get('items') != patrol['items']:
+            PATROL.write_text(body + '\n', encoding='utf-8')
     for w in warnings:
         print('注意:', w)
     if first:

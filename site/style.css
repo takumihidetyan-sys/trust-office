@@ -1371,3 +1371,27 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .ig-trend{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 .ig-period{font-family:var(--num);font-size:11px;color:var(--ink-soft);margin:-2px 0 6px}
 .ig-foot{font-size:11px;color:var(--ink-soft);margin:6px 0 0;word-break:auto-phrase}
+
+/* 巡回（v12） */
+.ig-patrol{font-family:var(--num);color:var(--ink-soft)}
+.ig-patrol.warn{color:var(--warn)}
+.patrol-card h2::before{content:"NET"}
+.pt-day{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.pt-date{margin:0 0 6px;font-size:12.5px;font-family:var(--num);color:var(--ink)}
+.pt-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pt-acct{margin:0 0 4px;font-size:12px;color:var(--ink-soft)}
+.pt-item{padding:6px 0;border-top:1px dotted var(--line)}
+.pt-gist{margin:0;font-size:13px;line-height:1.6;color:var(--ink);word-break:auto-phrase}
+.pt-idea{margin:2px 0 0;font-size:12px;line-height:1.6;color:var(--ink-soft);word-break:auto-phrase}
+.pt-link{display:inline-block;margin-top:2px;font-size:12px;color:var(--teal);text-decoration:none;padding:2px 0}
+.pt-link:hover{text-decoration:underline}
+.pt-link:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.pt-none{margin:0;font-size:12px;color:var(--ink-soft)}
+.pt-none.warn{color:var(--warn)}
+.pt-past summary{cursor:pointer;font-size:12px;color:var(--ink-soft);padding:8px 0}
+.pt-foot{font-size:11px;color:var(--ink-soft);margin:8px 0 0}
+@media (max-width:700px){.pt-cols{grid-template-columns:minmax(0,1fr)}}
+
+/* 丸いアイコン：顔の範囲で切り抜く（v12）。大きさの違う場所（チャット34px・名簿28px など）でも同じ切り抜き */
+.ava.fit{position:relative;display:block;flex-shrink:0}
+.ava.fit img,.mem .ava.fit img,.flow-node .ava.fit img,.cc-ava .ava.fit img,.pn-who .ava.fit img,.us-head .ava.fit img{position:absolute;height:auto;margin:0;max-width:none;image-rendering:pixelated}

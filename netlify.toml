@@ -17,3 +17,10 @@
   for = "/state.json"
   [headers.values]
     Cache-Control = "no-cache"
+
+# 巡回ネタ（他人の投稿へのリンクを含む）は手元だけ。万一ファイルが混ざっても公開ページでは出さない（v12）
+[[redirects]]
+  from = "/patrol.local.json"
+  to = "/404"
+  status = 404
+  force = true

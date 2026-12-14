@@ -866,6 +866,22 @@ async function playEvent(e) {
       });
       break;
     }
+    case 'patrol': { // 巡回（v12）：担当（meguru＝ミニたく、ちびたく＝Rascalulu）がボードの前で確かめて、件数を一言
+      const ac = acctOf(e.acct), oid = ac ? ac.owner : 'rascalulu', m = A[oid];
+      flashInsta(e.acct);
+      if (!present(oid)) await waitUntil(() => present(oid), 8000);
+      if (!present(oid)) break;
+      const line = e.res === 'stopped' ? `${ac ? ac.name + 'の' : ''}巡回、制限で中止だった` : e.res === 'none' ? `${ac ? ac.name + '、' : ''}今日は収穫なし` : `${ac ? ac.name + 'の' : ''}ネタ、${e.n != null ? e.n + '件' : ''}拾えたよ`;
+      await borrow([oid], async () => {
+        await walkTo(m, BOARD_SPOT);
+        say(m, pick(['どれどれ…', 'ボードで確認、と']), 2400, false); await wait(1800);
+        say(m, line, 4200, false); hop(m);
+        popSign(BOARD_SPOT, e.res === 'ok' && e.n != null ? `📱 ${ac ? ac.name : ''} ${e.n}件` : e.res === 'none' ? '📱 収穫なし' : '📱 中止', e.res === 'stopped' ? '#c77700' : '#2fb36b');
+        await wait(2600);
+        await walkTo(m, seatOf(BY[oid]));
+      });
+      break;
+    }
     case 'post': { // 投稿：そのアカウントの担当が投稿ボタンを押す（meguru＝ミニたく、ちびたく＝Rascalulu、トラスト＝ミニしば。書いていなければミニたく）
       const ac = acctOf(e.acct), oid = ac ? ac.owner : 'minitaku', m = A[oid];
       flashInsta(e.acct);
@@ -1116,6 +1132,10 @@ function chatFromEvent(e, used) {
     case 'post': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, text: `【${ac.name}】${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: ac.owner === 'chibishiba' ? 'minitaku' : 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'いい流れだ。続けよう']) }]; }
       return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
     case 'moc': return [{ who: 'rascalulu', to: 'obsidian', text: `依頼書${q(l)}、これ頼むね` }, { who: 'obsidian', to: 'rascalulu', text: P(['預かった。承認待ちの棚に置くね', '了解。代表の承認が出るまで預かるね', '承認待ちの棚に置いたよ。承認が出たら渡す']) }];
+    case 'patrol': { const ac = acctOf(e.acct), who = ac ? ac.owner : 'rascalulu', nm = ac ? ac.name : '';
+      if (e.res === 'stopped') return [{ who, text: `【${nm || '巡回'}】巡回は制限で中止。また次回！` }];
+      if (e.res === 'none') return [{ who, text: `【${nm || '巡回'}】${P(['今日は収穫なし。こういう日もある', '今日は収穫なし。明日また見に行くね'])}` }];
+      return [{ who, text: `【${nm || '巡回'}】ネタ、${e.n != null ? e.n + '件' : ''}拾えたよ` }]; }
     case 'start': return startLines(l, P);
     case 'dm': return [{ who: 'rascalulu', to: 'minitaku', text: P(['お手紙が届いたよ（中身はここには出しません）', 'ミニたく宛てにお手紙だよ（中身はないしょ）']) }];
     case 'done': return [...(e.missed ? startLines(l, P) : []), { who: 'claude', text: `${q(l) || '依頼'}、${P(['完了。次の山はどれ？', '完了。テストも静かだ', '終わった。いい手ごたえ', '完了。画面でも確かめたよ', '終わったよ。レポートも書いた'])}` }, { who: 'claude', to: 'obsidian', text: P(['完了書、届けに来たよ', '完了書です。しまっておいて']) }, { who: 'obsidian', to: 'claude', text: P(['完了書、棚の特等席にしまった', '完了書、索引つきで保管したよ', '記録は未来の自分への手紙。しまっておいた', 'レポートとリンクでつないだよ']) }];
@@ -1274,6 +1294,55 @@ function growthOf(k) {
 /* ---------- 今週と先週の比較（2026-12-15 たくみ「もっとデータ分析感を」） ----------
    直近7日（今日まで）と、その前の7日を比べる。先週の記録がないときは差を出さない（作った数は出さない）
    ▲▼は増減の向きだけ。良い・悪いの色は付けない */
+/* ---------- 巡回ネタ（v12） ----------
+   るるが 巡回ネタ.md に書いたネタを、meguru／ちびたく に分けて日付ごとに。要旨・転用案・元の投稿へのリンク
+   他人の投稿へのリンクを含むので、手元で開いたとき（?local）だけ。データは patrol.local.json（GitHub に送らない・公開ページでも出さない）
+   公開に切り替えるときは、出す範囲（リンク・相手名）を たくみ に確かめ直す */
+let patrolData = null, patrolKey = '';
+async function loadPatrol() {
+  if (!qs.has('local')) return;
+  try { const r = await fetch('patrol.local.json?t=' + Date.now(), { cache: 'no-store' }); patrolData = r.ok ? await r.json() : { items: [] }; } catch (_) { patrolData = { items: [] }; }
+  renderPatrol();
+}
+function renderPatrol() {
+  const card = $('patrolCard'); if (!card) return;
+  card.hidden = !qs.has('local'); if (card.hidden) return;
+  const items = (patrolData && patrolData.items) || [];
+  const key = JSON.stringify([items, ACCTS.map(a => a.name)]); if (key === patrolKey) return; patrolKey = key;
+  const note = $('patrolNote'), box = $('patrol'); box.textContent = '';
+  const dates = [...new Set(items.map(x => x.date))].sort().reverse();
+  note.textContent = dates.length ? `最新 ${dates[0].slice(5).replace('-', '/')}` : 'まだありません';
+  if (!dates.length) { box.appendChild(el('p', 'cht-empty', '巡回ネタはまだありません。るるが 巡回ネタ.md に書くと、ここに並びます')); return; }
+  const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}/${d}（${WD[new Date(Date.UTC(...ymd.split('-').map((v, i) => i === 1 ? v - 1 : +v))).getUTCDay()]}）`; };
+  const RECENT = 3; // 直近3日分を開いて、それより前は「過去の分」に畳む
+  const dayBlock = ymd => {
+    const sec = el('section', 'pt-day'); sec.appendChild(el('h3', 'pt-date', md(ymd)));
+    const cols = el('div', 'pt-cols');
+    ACCTS.filter(a => a.k !== 'trust').forEach(a => {
+      const col = el('div', 'pt-col'); col.appendChild(el('h4', 'pt-acct', a.name));
+      const rows = items.filter(x => x.date === ymd && x.acct === a.k);
+      if (!rows.length) col.appendChild(el('p', 'pt-none', '記録なし'));
+      rows.forEach(x => {
+        if (x.res === 'none') { col.appendChild(el('p', 'pt-none', '収穫なし')); return; }
+        if (x.res === 'stopped') { col.appendChild(el('p', 'pt-none warn', x.note || '制限で中止')); return; }
+        const it = el('div', 'pt-item');
+        it.appendChild(el('p', 'pt-gist', x.gist || ''));
+        if (x.idea) it.appendChild(el('p', 'pt-idea', `→ ${x.idea}`));
+        if (x.url) { const ln = el('a', 'pt-link', '元の投稿 ↗'); ln.href = x.url; ln.target = '_blank'; ln.rel = 'noopener noreferrer'; it.appendChild(ln); }
+        col.appendChild(it);
+      });
+      cols.appendChild(col);
+    });
+    sec.appendChild(cols); return sec;
+  };
+  dates.slice(0, RECENT).forEach(d => box.appendChild(dayBlock(d)));
+  if (dates.length > RECENT) {
+    const det = el('details', 'pt-past'); det.appendChild(el('summary', null, `過去の分（${dates.length - RECENT}日）`));
+    dates.slice(RECENT).forEach(d => det.appendChild(dayBlock(d)));
+    box.appendChild(det);
+  }
+}
+if (qs.has('local')) { loadPatrol(); setInterval(loadPatrol, 60000); }
 let weekKey = '';
 const dayStart = ms => { const t = jst(ms); return Date.UTC(t.y, t.mo - 1, t.d) - JST; };
 function weekSpark(vals) { // 14日分。前の7日は薄く、直近7日は濃く
@@ -1395,6 +1464,9 @@ function renderIgTrend() {
   fig.appendChild(el('p', 'ig-foot', '点＝投稿した日（投稿数が前の記録より増えた日）。フォロワー数と投稿数は、誰でも見られるプロフィールの数'));
 }
 
+// 巡回（v12）：結果は件数だけ。拾った投稿の URL・相手の名前・本文は、吹き出しにもボードにも出さない
+const patrolText = e => e.res === 'stopped' ? '制限で中止' : e.res === 'none' ? '今日は収穫なし' : e.n != null ? `ネタ ${e.n}件` : (e.label || '巡回');
+function latestPatrol(k) { return (state.events || []).filter(e => e.type === 'patrol' && e.acct === k).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null; }
 let instaKey = '';
 function renderInsta() {
   const ul = $('insta'); if (!ul) return;
@@ -1404,7 +1476,7 @@ function renderInsta() {
   const marks = {};
   (state.events || []).forEach(e => { if (e.type === 'milestone' && e.acct && e.at && daysAgo(jst(Date.parse(e.at)).ymd) <= 7) marks[e.acct] = e.label || '節目'; });
   const stale = ig && ig.date ? daysAgo(ig.date) > INSTA_STALE_DAYS : false;
-  const key = JSON.stringify([ig, hist, marks, stale, ACCTS.map(a => nameOf(a.owner))]);
+  const key = JSON.stringify([ig, hist, marks, stale, ACCTS.map(a => nameOf(a.owner)), ACCTS.map(a => latestPatrol(a.k))]);
   if (key === instaKey) return; instaKey = key;
   const note = $('instaNote');
   const anyNum = ACCTS.some(a => acc[a.k] && acc[a.k].followers != null);
@@ -1457,6 +1529,8 @@ function renderInsta() {
       li.appendChild(g);
     }
     if (marks[a.k]) meta.appendChild(el('span', 'ig-mark', `🎉 ${short(marks[a.k], 14)}`));
+    // 巡回の結果（v12）：いちばん新しい巡回の件数と日付（古い件数を今日のように見せない）
+    { const pe = latestPatrol(a.k); if (pe) { const j = jst(Date.parse(pe.at)), today = j.ymd === jst(nowMs()).ymd; meta.appendChild(el('span', 'ig-patrol' + (pe.res === 'stopped' ? ' warn' : ''), `巡回 ${today ? '今日' : `${j.mo}/${j.d}`} ${patrolText(pe)}`)); } }
     li.appendChild(meta);
     li.setAttribute('aria-label', `${a.soon ? a.name + '（準備中）' : a.name}：${has ? `フォロワー${fmtNum(v.followers)}人` : '未取得'}、投稿${v.posts != null ? fmtNum(v.posts) + '件' : 'は未取得'}、直近の投稿${v.last ? mdOf(v.last) : 'は未取得'}。担当は${nameOf(a.owner)}`);
     ul.appendChild(li);
@@ -1653,9 +1727,17 @@ function flashPaper() {
   p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
 }
 
+// 丸いアイコンに入れる顔の範囲（絵の中の x, y, 一辺。絵の幅・高さ）（v12：見切れをなくす。7人とも拡大して確かめた）
+//  前はどの絵も高さ58pxにそろえていたため、絵の縦横の違いで顔が枠から外れていた
+const FACE = { chappy: [0, -3, 42, 42, 63], chibishiba: [1, -2, 45, 47, 81], claude: [0, -6, 45, 45, 54], gemini: [12, -2, 54, 71, 73], minitaku: [-3, -3, 41, 35, 80], obsidian: [-4, 2, 46, 38, 69], rascalulu: [6, -3, 51, 63, 72] };
 function avatar(id) {
   const c = castOf(id); const box = el('span', 'ava');
-  if (c) { const im = el('img'); im.src = ICONS[c.id] || `assets/sprites/${c.id}.png`; im.alt = ''; if (ICONS[c.id]) box.classList.add('custom'); box.appendChild(im); }
+  if (c) {
+    const im = el('img'); im.src = ICONS[c.id] || `assets/sprites/${c.id}.png`; im.alt = '';
+    if (ICONS[c.id]) box.classList.add('custom');
+    else if (FACE[c.id]) { const [x, y, sz, w] = FACE[c.id]; box.classList.add('fit'); im.style.width = `${w / sz * 100}%`; im.style.left = `${-x / sz * 100}%`; im.style.top = `${-y / sz * 100}%`; }
+    box.appendChild(im);
+  }
   return box;
 }
 const nameOf = who => (castOf(who) || {}).name || String(who || '');
@@ -1694,6 +1776,7 @@ function factOf(e) {
     case 'start': return { who: 'claude', text: `依頼書に着手${c}` };
     case 'done': return { who: 'claude', text: `依頼書を完了${c}${e.missed ? '（着手の記録なし）' : ''}` };
     case 'work': return { who: e.who || 'rascalulu', text: `作業${c}` };
+    case 'patrol': return { who: ac ? ac.owner : 'rascalulu', text: `${ac ? `【${ac.name}】` : ''}巡回：${patrolText(e)}` };
     case 'research': return { who: e.who || 'gemini', text: `調査${c}` };
     case 'consult': return { who: e.who || 'minitaku', text: `相談${c}` };
     case 'newspaper': return { who: 'rascalulu', text: `朝刊を発行${c}` };
@@ -2097,7 +2180,7 @@ function placePlan() {
 //  左：予定｜タスク｜ルーティン　下：指標（発信ボード＋使用量）｜カレンダー｜連携のしくみ　右：AIチャット｜日報（夜だけ）
 const WINS = [
   { sel: '.panel-left', key: 'left', tabs: [['sch', 'SCH', '予定', ['planCard']], ['tsk', 'TSK', 'タスク', ['tasksCard']], ['rtn', 'RTN', 'ルーティン', ['routinesCard']]] },
-  { sel: '.panel-bottom', key: 'bottom', tabs: [['ops', 'OPS', '稼働', ['chartCard', 'workCard']], ['mon', 'MON', '指標', ['instaCard', 'usageCard']], ['cal', 'CAL', 'カレンダー', ['calCard']], ['flw', 'FLW', '連携のしくみ', ['flowCard']]] },
+  { sel: '.panel-bottom', key: 'bottom', tabs: [['ops', 'OPS', '稼働', ['chartCard', 'workCard']], ['mon', 'MON', '指標', ['instaCard', 'usageCard']], ['cal', 'CAL', 'カレンダー', ['calCard']], ['flw', 'FLW', '連携のしくみ', ['flowCard']]].concat(qs.has('local') ? [['net', 'NET', '巡回ネタ', ['patrolCard']]] : []) },
   { sel: '.panel-right', key: 'right', tabs: [['log', 'LOG', 'AIチャット', ['chatCard']], ['rpt', 'RPT', '日報', ['dailyCard']]] },
 ];
 const tabKey = k => 'office.tab.' + k;
@@ -2178,7 +2261,7 @@ function tipShow(target, rows) {
 }
 function tipHide() { if (chtTip) chtTip.hidden = true; }
 function hoverable(node, rows) { node.setAttribute('tabindex', '0'); node.addEventListener('pointerenter', () => tipShow(node, rows())); node.addEventListener('pointerleave', tipHide); node.addEventListener('focus', () => tipShow(node, rows())); node.addEventListener('blur', tipHide); }
-const EV_KIND = { post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
+const EV_KIND = { patrol: '巡回', post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
 let chartKey = '';
 // グラフは入れ物の実際の幅（px）で描く。viewBox を固定にすると、広い窓で字や棒が引き伸ばされて大きくなるため（2026-12-15）
 const pxW = (id, d) => { const e = $(id); return Math.round((e && e.clientWidth) || 0) || d; };
@@ -3760,6 +3843,7 @@ const FLOW = [
     { k: 'posts', link: 'posts', types: ['post'], what: '投稿の予定', file: 'オフィス/投稿予定.md', shows: '予定・カレンダー', when: '決まったとき', staleH: 24 * 7 },
     { k: 'events', link: 'events', types: ['consult', 'research', 'post', 'boost', 'dm'], what: '投稿・相談・調査などのできごと', file: 'オフィス/できごと.md', shows: 'オフィスの動き・稼働・日報', when: 'あったとき', staleH: 24 },
     { k: 'chat', link: 'chat', types: [], what: 'ひとこと', file: 'オフィス/会話.md', shows: 'AIチャット', when: '話したいとき', staleH: 48 },
+    { k: 'patrol', link: 'patrol', types: [], what: '巡回で拾ったネタ（要旨・転用案・元の投稿）', file: 'オフィス/巡回ネタ.md', shows: '巡回ネタ（手元で開いたときだけ）', when: '毎日13:00の巡回のあと', staleH: 48 },
   ] },
   { who: 'claude', items: [
     { k: 'moc', link: 'moc', types: ['moc', 'start'], what: '依頼書を受け取って作業する', file: '依頼書/', shows: '承認待ちの棚・タスク・稼働 › 仕事の流れ', when: '「依頼書確認して」と言われたとき' },
