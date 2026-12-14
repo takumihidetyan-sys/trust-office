@@ -757,7 +757,7 @@ async function playEvent(e) {
     case 'incident': { // 日替わりの小さな事件
       const inc = e.inc; if (!inc) break;
       if (inc.need.some(id => !present(id))) break; // 主役がいないときは起きない
-      toast(`${inc.icon} 今日の小さな事件：${inc.title}`);
+      toast(`${inc.icon} 今日の小さな事件：${dispName(inc.title)}`);
       await inc.run();
       break;
     }
@@ -2921,7 +2921,7 @@ function renderDaily(t) {
   if (!n.demo) {
     const sp = specialOf(t), inc = incidentOf(t);
     if (sp && t.min >= sp.start) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', sp.icon)); li.appendChild(el('span', 'daily-label', '今日のイベント')); li.appendChild(el('span', 'daily-text', `${sp.title}（${fmtHM(sp.start)}）`)); grid.appendChild(li); }
-    if (t.min >= inc.at) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', inc.icon)); li.appendChild(el('span', 'daily-label', '今日の小さな事件')); li.appendChild(el('span', 'daily-text', `${inc.title}（${fmtHM(inc.at)}）`)); grid.appendChild(li); }
+    if (t.min >= inc.at) { const li = el('li', 'daily-item wide'); li.appendChild(el('span', 'daily-ic', inc.icon)); li.appendChild(el('span', 'daily-label', '今日の小さな事件')); li.appendChild(el('span', 'daily-text', `${dispName(inc.title)}（${fmtHM(inc.at)}）`)); grid.appendChild(li); }
   }
   $('dailyNote').textContent = n.demo
     ? 'デモで起きたできごとを数えています（本物の記録ではありません）'
@@ -2999,16 +2999,16 @@ const INCIDENTS = [
     say(A.claude, 'あれ、ネットが遅い…'); await wait(1800); say(A.gemini, 'ルーター見てくる！'); await walkTo(A.gemini, WATER_SPOT); await wait(1800);
     say(A.gemini, '再起動したよ'); popSign(WATER_SPOT, '📶 復活', '#2fb36b'); await wait(1400); say(A.claude, '直った！ありがとう'); hop(A.claude); await wait(1800);
   }) },
-  { id: 'sashiire', icon: '🍡', title: 'ミニしばの差し入れ', need: ['chibishiba'], run: async () => borrow(['chibishiba'], async () => {
+  { id: 'sashiire', icon: '🍡', title: '{chibishiba}の差し入れ', need: ['chibishiba'], run: async () => borrow(['chibishiba'], async () => {
     hold(A.chibishiba, 'cake'); say(A.chibishiba, '差し入れを持ってきたぞ');
     for (const id of ['minitaku', 'claude', 'gemini']) { if (!present(id)) continue; await walkTo(A.chibishiba, exitOf(A[id].c)); say(A.chibishiba, 'ひとつどうだ'); await wait(1200); say(A[id], pick(['いただきます！', 'わーい、ありがとうございます', '甘いもの、助かる'])); hop(A[id]); await wait(1500); }
     hold(A.chibishiba, null);
   }) },
-  { id: 'discovery', icon: '💡', title: 'ジェミたんの大発見', need: ['gemini', 'claude'], run: async () => borrow(['gemini'], async () => {
+  { id: 'discovery', icon: '💡', title: '{gemini}の大発見', need: ['gemini', 'claude'], run: async () => borrow(['gemini'], async () => {
     say(A.gemini, 'すごい資料見つけた！'); hop(A.gemini); await wait(1400); hold(A.gemini, 'doc'); await walkTo(A.gemini, exitOf(A.claude.c)); hold(A.gemini, null);
     say(A.gemini, 'これ、読んでみて！'); await wait(1600); say(A.claude, 'おお…これは使える。あとで要約する'); hop(A.claude); await wait(2000);
   }) },
-  { id: 'dajare', icon: '😆', title: 'チャッピーのダジャレ', need: ['chappy'], run: async () => {
+  { id: 'dajare', icon: '😆', title: '{chappy}のダジャレ', need: ['chappy'], run: async () => {
     say(A.chappy, pick(['AIが、あいさつ。なんてね', 'データが、でーたー！', '会議が快適、なんちゃって']), 3400); hop(A.chappy); await wait(2600);
     const rs = [['minitaku', '…'], ['gemini', 'ふふっ'], ['chibishiba', '座布団1枚'], ['claude', '…いまの、記録しとく？']];
     for (const [id, line] of rs) { if (!present(id)) continue; say(A[id], line, 2400); await wait(1200); }
