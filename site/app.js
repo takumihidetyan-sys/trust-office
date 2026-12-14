@@ -1271,6 +1271,130 @@ function growthOf(k) {
   const df = last[k] - ref[k], dp = last[k + '_posts'] != null && ref[k + '_posts'] != null ? last[k + '_posts'] - ref[k + '_posts'] : null;
   return { days, df, base: ref[k], dp, perPost: dp ? df / dp : null };
 }
+/* ---------- 今週と先週の比較（2026-12-15 たくみ「もっとデータ分析感を」） ----------
+   直近7日（今日まで）と、その前の7日を比べる。先週の記録がないときは差を出さない（作った数は出さない）
+   ▲▼は増減の向きだけ。良い・悪いの色は付けない */
+let weekKey = '';
+const dayStart = ms => { const t = jst(ms); return Date.UTC(t.y, t.mo - 1, t.d) - JST; };
+function weekSpark(vals) { // 14日分。前の7日は薄く、直近7日は濃く
+  const W = 140, H = 26, pts = vals.map((v, i) => v == null ? null : [i / 13 * W, v]).filter(Boolean);
+  if (pts.length < 2) return null;
+  const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), Y = v => H - 3 - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (H - 6);
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wk-spark', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const seg = (from, to, cls) => { const p = pts.filter(q => q[0] >= from / 13 * W - .01 && q[0] <= to / 13 * W + .01); if (p.length > 1) sv('path', { d: p.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${Y(q[1]).toFixed(1)}`).join(''), class: cls, 'vector-effect': 'non-scaling-stroke' }, svg); };
+  seg(0, 7, 'wk-prev'); seg(7, 13, 'wk-now');
+  return svg;
+}
+function renderWeekCmp() {
+  const box = $('weekCmp'); if (!box) return;
+  const now = nowMs(), d0 = dayStart(now) - 13 * 864e5;
+  const f = state.moc_flow || { log: [] }, ih = state.insta_history || [], uh = state.usage_history || [];
+  const key = JSON.stringify([Math.floor(now / 600e3), (f.log || []).length, (state.events || []).length, ih.length && ih[ih.length - 1], uh.length && uh[uh.length - 1]]);
+  if (key === weekKey) return; weekKey = key;
+  const since = ms => ms >= d0 && ms <= now;
+  const perDay = list => { const a = Array(14).fill(0); let first = Infinity; list.forEach(ms => { if (isFinite(ms)) first = Math.min(first, ms); if (since(ms)) a[Math.floor((ms - d0) / 864e5)]++; }); return { a, first }; };
+  const sum = (a, i, j) => a.slice(i, j).reduce((x, y) => x + y, 0);
+  const tiles = [];
+  // 数えるもの（完了・出来事）：前の7日がまるごと記録の中にあるときだけ比べる
+  const count = (label, list, unit) => {
+    const { a, first } = perDay(list), cur = sum(a, 7, 14), prev = sum(a, 0, 7), full = first <= d0;
+    const spark = a.map((v, i) => d0 + (i + 1) * 864e5 <= first ? null : v); // 記録が始まる前の日は0ではなく「なし」（線を引かない）
+    tiles.push({ label, big: `${cur}${unit}`, diff: full ? cur - prev : null, prevText: full ? `先週 ${prev}${unit}` : null, unit, spark });
+  };
+  count('完了した依頼書', (f.log || []).map(x => Date.parse(x.at)), '件');
+  count('出来事', (state.events || []).map(e => Date.parse(e.at)), '件');
+  // フォロワー（3アカウントの合計）：日ごとの記録
+  { const byDay = Array(14).fill(null), tot = x => ACCTS.every(a => x[a.k] != null) ? ACCTS.reduce((n, a) => n + x[a.k], 0) : null;
+    ih.forEach(x => { const ms = Date.parse(x.date + 'T12:00:00+09:00'); if (since(ms) || (ms > now - 864e5 && ms <= now + 864e5)) { const i = Math.floor((ms - d0) / 864e5); if (i >= 0 && i < 14) byDay[i] = tot(x); } });
+    const last = [...ih].reverse().find(x => tot(x) != null);
+    const lastMs = last ? Date.parse(last.date + 'T12:00:00+09:00') : null;
+    const ref = last && ih.find(x => x.date === jst(lastMs - 7 * 864e5).ymd && tot(x) != null);
+    tiles.push({ label: 'フォロワー 3アカウント', big: last ? `${tot(last).toLocaleString('ja-JP')}人` : '—', diff: ref ? tot(last) - tot(ref) : null, prevText: ref ? `先週 ${tot(ref).toLocaleString('ja-JP')}人` : null, unit: '人', spark: byDay }); }
+  // Claude の週の使用率：今の値と、ちょうど7日前の同じ時刻
+  { const at = h => Date.parse(h.h + ':00:00+09:00'), cl = uh.filter(x => x.claude != null);
+    const last = cl[cl.length - 1], ref = last && cl.find(x => Math.abs(at(x) - (at(last) - 7 * 864e5)) <= 3600e3);
+    const byDay = Array(14).fill(null); cl.forEach(x => { const ms = at(x); if (since(ms)) byDay[Math.floor((ms - d0) / 864e5)] = x.claude; });
+    tiles.push({ label: 'Claude 週の使用率', big: last ? `${last.claude}%` : '—', diff: ref ? last.claude - ref.claude : null, prevText: ref ? `先週の同じ時刻 ${ref.claude}%` : null, unit: 'pt', spark: byDay }); }
+  box.textContent = '';
+  box.appendChild(el('p', 'wk-cap', '今週と先週の比較（直近7日と、その前の7日）'));
+  const row = el('div', 'w-tiles wk-tiles');
+  tiles.forEach(t => {
+    const d = el('div', 'wt wk');
+    d.appendChild(el('span', 'wt-l', t.label));
+    const top = el('div', 'wk-top'); top.appendChild(el('b', 'wt-v', t.big));
+    if (t.diff != null) top.appendChild(el('span', 'wk-diff', t.diff > 0 ? `▲ +${t.diff.toLocaleString('ja-JP')}${t.unit}` : t.diff < 0 ? `▼ −${(-t.diff).toLocaleString('ja-JP')}${t.unit}` : `± 0${t.unit}`));
+    d.appendChild(top);
+    d.appendChild(el('span', 'wt-s', t.prevText || '先週の記録はまだありません'));
+    const sp = weekSpark(t.spark); if (sp) d.appendChild(sp);
+    d.setAttribute('aria-label', `${t.label}：今週 ${t.big}。${t.diff != null ? `先週より ${t.diff >= 0 ? '+' : '−'}${Math.abs(t.diff)}${t.unit}` : '先週の記録はまだありません'}`);
+    row.appendChild(d);
+  });
+  box.appendChild(row);
+}
+
+/* ---------- インスタの伸びの比べ（2026-12-15） ----------
+   3アカウントを、期間の最初の日＝100 にそろえた折れ線。人数の差が大きくても、伸び方を同じ目盛りで比べられる
+   色は --c1・--c2・--c3 をアカウントの並び順に固定。線の右端に名前。投稿した日（投稿数が前の記録より増えた日）に点 */
+let igTrendKey = '';
+function renderIgTrend() {
+  const fig = $('igTrend'); if (!fig) return;
+  const hist = (state.insta_history || []).slice(-30);
+  const key = JSON.stringify([hist, document.documentElement.className, pxW('igTrend', 0), ACCTS.map(a => a.name)]);
+  if (key === igTrendKey) return; igTrendKey = key;
+  fig.textContent = '';
+  fig.appendChild(el('figcaption', 'cht-cap', '伸び方の比べ（最初の日＝100）'));
+  if (hist.length < 2) { fig.appendChild(el('p', 'cht-empty', `2日分の記録がたまると、伸び方の線が出ます（いまは${hist.length}日分）`)); return; }
+  const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}/${d}`; };
+  fig.appendChild(el('p', 'ig-period', `${md(hist[0].date)}〜${md(hist[hist.length - 1].date)}（${hist.length}日分）`));
+  const ms = x => Date.parse(x.date + 'T12:00:00+09:00'), x0 = ms(hist[0]), x1 = ms(hist[hist.length - 1]);
+  const S = ACCTS.map((a, i) => {
+    const pts = hist.filter(x => x[a.k] != null), base = pts.length ? pts[0][a.k] : null;
+    return { a, cls: 's' + (i + 1), base, pts: pts.map((x, j) => ({ x, v: x[a.k], idx: base ? x[a.k] / base * 100 : null, post: j > 0 && x[a.k + '_posts'] != null && pts[j - 1][a.k + '_posts'] != null && x[a.k + '_posts'] > pts[j - 1][a.k + '_posts'] })) };
+  }).filter(s => s.base);
+  const all = S.flatMap(s => s.pts.map(p => p.idx));
+  let lo = Math.min(100, ...all), hi = Math.max(100, ...all); const pad = Math.max(1, (hi - lo) * .12); lo = Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+  const W = pxW('igTrend', 300), H = 150, pl = 34, pr = 74, pt = 10, pb = 22, iw = W - pl - pr, ih2 = H - pt - pb;
+  const X = t => pl + (x1 === x0 ? iw : (t - x0) / (x1 - x0) * iw), Y = v => pt + ih2 - (v - lo) / (hi - lo) * ih2;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'cht-svg', role: 'img', 'aria-label': '伸び方の比べ。' + S.map(s => { const l = s.pts[s.pts.length - 1]; return `${s.a.name} ${Math.round(l.idx * 10) / 10}`; }).join('、') });
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find(k => (hi - lo) / k <= 4) || 200; // 目盛りの字は4〜5本まで
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = Y(v); sv('line', { x1: pl, x2: pl + iw, y1: y, y2: y, class: v === 100 ? 'cht-base' : 'cht-grid' }, svg); const tx = sv('text', { x: pl - 5, y: y + 4, class: 'cht-ax', 'text-anchor': 'end' }, svg); tx.textContent = v; }
+  const nDays = Math.round((x1 - x0) / 864e5), every = Math.max(1, Math.ceil(nDays / Math.max(2, Math.floor(iw / 48))));
+  const lastI = hist.length - 1, lastShown = lastI - (lastI % every); // 最後の日は、前の目盛りと離れているときだけ出す
+  hist.forEach((x, i) => { if (i % every && !(i === lastI && lastI - lastShown >= every * .7)) return; const tx = sv('text', { x: X(ms(x)), y: H - 6, class: 'cht-ax', 'text-anchor': 'middle' }, svg); tx.textContent = md(x.date); });
+  S.forEach(s => {
+    sv('path', { d: s.pts.map((p, i) => `${i ? 'L' : 'M'}${X(ms(p.x)).toFixed(1)},${Y(p.idx).toFixed(1)}`).join(''), class: 'cht-line ' + s.cls }, svg);
+    s.pts.forEach(p => { if (p.post) sv('circle', { cx: X(ms(p.x)), cy: Y(p.idx), r: 3.5, class: 'cht-dot ' + s.cls }, svg); });
+  });
+  // 線の右端の名前：近すぎるときは上下にずらす
+  const ends = S.map(s => { const l = s.pts[s.pts.length - 1]; return { s, x: X(ms(l.x)), y: Y(l.idx), idx: l.idx }; }).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+  ends.forEach(e => { const tx = sv('text', { x: e.x + 6, y: e.y + 4, class: 'cht-lab' }, svg); tx.textContent = `${e.s.a.name} ${Math.round(e.idx * 10) / 10}`; });
+  // なぞると、その日の3アカウント
+  const colW = iw / Math.max(1, hist.length - 1);
+  hist.forEach(x => {
+    const hit = sv('rect', { x: X(ms(x)) - colW / 2, y: pt, width: colW, height: ih2, class: 'cht-hit' }, svg);
+    hoverable(hit, () => [[md(x.date), '']].concat(S.map(s => { const p = s.pts.find(q => q.x === x); return p ? [`${p.v.toLocaleString('ja-JP')}人`, `${s.a.name}（${Math.round(p.idx * 10) / 10}）${p.post ? '・投稿' : ''}`, s.cls] : [`—`, s.a.name, s.cls]; })));
+  });
+  fig.appendChild(svg);
+  // 表：期間の増減・投稿数・1投稿あたり・いちばん伸びた日
+  const tb = el('table', 'fc-table ig-table'), hd = el('tr');
+  ['', '期間の増減', '期間の投稿', '1投稿あたり', 'いちばん伸びた日'].forEach(h => hd.appendChild(el('th', null, h)));
+  const thead = el('thead'); thead.appendChild(hd); tb.appendChild(thead);
+  const body = el('tbody'), sg = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('ja-JP');
+  S.forEach(s => {
+    const f = s.pts[0], l = s.pts[s.pts.length - 1], df = l.v - f.v;
+    const pf = f.x[s.a.k + '_posts'], pl2 = l.x[s.a.k + '_posts'], dp = pf != null && pl2 != null ? pl2 - pf : null;
+    let best = null; for (let i = 1; i < s.pts.length; i++) { const g = s.pts[i].v - s.pts[i - 1].v, gap = Math.round((ms(s.pts[i].x) - ms(s.pts[i - 1].x)) / 864e5); if (gap === 1 && (!best || g > best.g)) best = { g, d: s.pts[i].x.date }; }
+    const r = el('tr'), nm = el('th'); nm.setAttribute('scope', 'row'); nm.appendChild(el('i', 'ct-key ' + s.cls)); nm.appendChild(document.createTextNode(s.a.name)); r.appendChild(nm);
+    const cells = [`${sg(df)}人（${sg(Math.round(df / f.v * 1000) / 10)}%）`, dp == null ? '—' : `${dp}件`, dp ? `${sg(Math.round(df / dp * 10) / 10)}人` : '—', best && best.g > 0 ? `${md(best.d)} ${sg(best.g)}人` : '—'];
+    const labels = ['期間の増減', '期間の投稿', '1投稿あたり', 'いちばん伸びた日'];
+    cells.forEach((c, i) => { const td = el('td', null, c); td.dataset.l = labels[i]; r.appendChild(td); });
+    body.appendChild(r);
+  });
+  tb.appendChild(body); fig.appendChild(tb);
+  fig.appendChild(el('p', 'ig-foot', '点＝投稿した日（投稿数が前の記録より増えた日）。フォロワー数と投稿数は、誰でも見られるプロフィールの数'));
+}
+
 let instaKey = '';
 function renderInsta() {
   const ul = $('insta'); if (!ul) return;
@@ -3411,7 +3535,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); renderFlow(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); renderWeekCmp(); renderIgTrend(); renderFlow(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {

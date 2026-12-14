@@ -1341,6 +1341,7 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
   .fc-table tbody td{border:0;text-align:left;padding:2px 0;white-space:normal}
   .fc-table tbody td::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--ink-soft);font-weight:400}
   .wt-l{white-space:normal;word-break:auto-phrase}
+  .wt-s{white-space:normal;word-break:auto-phrase}
 }
 
 /* チャットの見せ方の切り替え（様子・記録） */
@@ -1355,3 +1356,18 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .ig-link:active{transform:translateY(1px)}
 .ig-link:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
 .ig-ext{font-size:10px;opacity:.8}
+
+/* 今週と先週の比較・インスタの伸びの比べ（2026-12-15） */
+.wk-cmp{margin:0 0 12px}
+.wk-cap{font-size:11.5px;font-weight:700;color:var(--ink-soft);margin:0 0 4px;letter-spacing:.02em}
+.wk-tiles{margin:0}
+.wk-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wk-diff{font-family:var(--num);font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.wk-spark{display:block;width:100%;height:26px;margin-top:4px;overflow:visible}
+.wk-spark path{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+.wk-spark .wk-prev{stroke:var(--c3);opacity:.7}
+.wk-spark .wk-now{stroke:var(--c1)}
+.cht-line.s3{stroke:var(--c3)}.cht-dot.s3{fill:var(--c3)}.ct-key.s3{background:var(--c3)}
+.ig-trend{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.ig-period{font-family:var(--num);font-size:11px;color:var(--ink-soft);margin:-2px 0 6px}
+.ig-foot{font-size:11px;color:var(--ink-soft);margin:6px 0 0;word-break:auto-phrase}

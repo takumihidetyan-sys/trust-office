@@ -27,7 +27,7 @@ MOC = Path.home() / 'Desktop' / 'Obsidian' / 'Knowledge' / 'MOC'
 INBOX = MOC / 'オフィス'
 SEEN = REPO / '.office_sync' / 'seen.json'   # 一度反映した依頼書・完了書（Gitには入れない）
 
-MAX_EVENTS = 80
+MAX_EVENTS = 400  # 14日分の出来事を数えるため（今週と先週の比較。2026-12-15）
 MAX_CHAT = 60
 MAX_MOC_TASKS = 6
 
@@ -597,7 +597,7 @@ def build(state, warn):
             hist = [x for x in s.get('insta_history', []) if x.get('date') != insta['date']]
             hist.append({'date': insta['date'], **{k: v.get('followers') for k, v in insta['accounts'].items()},
                          **{k + '_posts': v.get('posts') for k, v in insta['accounts'].items() if v.get('posts') is not None}})   # 投稿数も（週の投稿数を出すため）
-            s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-30:]
+            s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-90:]
 
     # 代表の予定・使用量（v11）
     plans = read_plans(warn)
@@ -618,8 +618,8 @@ def build(state, warn):
             continue
         h = d['at'][:13]
         hist.setdefault(h, {'h': h})[who] = d[val]
-    cut = (datetime.now(JST) - timedelta(days=7)).strftime('%Y-%m-%dT%H')
-    s['usage_history'] = [hist[k] for k in sorted(hist) if k >= cut][-168:]
+    cut = (datetime.now(JST) - timedelta(days=14)).strftime('%Y-%m-%dT%H')  # 先週の同じ時点と比べるため14日分
+    s['usage_history'] = [hist[k] for k in sorted(hist) if k >= cut][-336:]
 
     # 投稿予定
     posts = read_posts(warn)
