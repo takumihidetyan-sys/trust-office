@@ -116,6 +116,26 @@ function paintBack(W, H) {
   return cv;
 }
 
+// 表紙（たたんだときの外側）：「朝刊」の題字だけ。下半分の裏に貼り、たたむと上下が逆さになるので、さかさまに描いておく
+function paintCover(np, W, H) {
+  const dpr = DPR(), cv = document.createElement('canvas'), h = H / 2;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  ctx.translate(0, h); ctx.scale(1, -1);
+  ctx.fillStyle = '#f6f1e4'; ctx.fillRect(0, 0, W, h);
+  ctx.globalAlpha = .05; for (let i = 0; i < W * h / 90; i++) { ctx.fillStyle = Math.random() < .5 ? '#000' : '#7a6a48'; ctx.fillRect(Math.random() * W, Math.random() * h, 1, 1); } ctx.globalAlpha = 1;
+  const t = np.querySelector('.np-title'), cs = t ? getComputedStyle(t) : null;
+  const fs = Math.min(h * .34, W * .16);
+  ctx.font = `900 ${fs}px ${cs ? cs.fontFamily : 'serif'}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${fs * .3}px`;
+  ctx.fillStyle = '#1c1a16'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('朝刊', W / 2 + fs * .15, h / 2);
+  // 題字の上下の二重線
+  const lw = Math.min(W * .62, fs * 3.6), x0 = (W - lw) / 2;
+  [[h / 2 - fs * .78, 1], [h / 2 - fs * .78 - 5, 3], [h / 2 + fs * .78, 1], [h / 2 + fs * .78 + 5, 3]].forEach(([y, w]) => ctx.fillRect(x0, y, lw, w));
+  return cv;
+}
+
 /* ---------- 3Dの舞台 ---------- */
 // 画面の座標（左上が0、下が+）→ 3Dの座標（真ん中が0、上が+）。カメラは z の手前から見て、z=0 の面で1＝1px になる距離に置く
 function makeStage(host) {
@@ -132,9 +152,9 @@ function makeStage(host) {
   const key = new THREE.DirectionalLight(0xfff4e0, 1.5); key.position.set(-.35, .7, 1); scene.add(key);
   return { canvas, renderer, scene, cam };
 }
-function makePaper(stage, frontCv, backCv, W, H) {
+function makePaper(stage, frontCv, backCv, coverCv, W, H) {
   const tex = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = stage.renderer.capabilities.getMaxAnisotropy(); return t; };
-  const fT = tex(frontCv), bT = tex(backCv);
+  const fT = tex(frontCv), bT = tex(backCv), cT = tex(coverCv);
   const half = (v0, v1, segs) => {
     const g = new THREE.PlaneGeometry(W, H / 2, 1, segs);
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, lerp(v0, v1, uv.getY(i)));
@@ -149,8 +169,12 @@ function makePaper(stage, frontCv, backCv, W, H) {
   // 下半分：折り目を軸に回る。たわませるので縦に細かく割る
   const gBot = half(0, .5, 28); gBot.translate(0, -H / 4, 0);
   const base = Float32Array.from(gBot.attributes.position.array);
-  const hinge = new THREE.Group(); hinge.position.z = -.6; // 二つ折りのとき上半分とちらつかないよう、ほんの少し奥
-  const mF = new THREE.Mesh(gBot, matF(fT)), mB = new THREE.Mesh(gBot, matB(bT)); hinge.add(mF, mB); group.add(hinge);
+  // 中身を内側にして、下半分を手前へ折り上げる。たたんだときに見えるのは下半分の裏＝表紙
+  const hinge = new THREE.Group(); hinge.position.z = .6; // 二つ折りのとき上半分とちらつかないよう、ほんの少し手前
+  const gCov = new THREE.BufferGeometry(); // 形は下半分と同じ（たわみも一緒）、表紙の絵を全面に貼る
+  gCov.setIndex(gBot.index); gCov.setAttribute('position', gBot.attributes.position); gCov.setAttribute('normal', gBot.attributes.normal);
+  const uvc = gBot.attributes.uv.clone(); for (let i = 0; i < uvc.count; i++) uvc.setY(i, uvc.getY(i) * 2); gCov.setAttribute('uv', uvc);
+  const mF = new THREE.Mesh(gBot, matF(fT)), mB = new THREE.Mesh(gCov, matB(cT)); hinge.add(mF, mB); group.add(hinge);
   // 折り目の影
   const crease = new THREE.Mesh(new THREE.PlaneGeometry(W, 14), new THREE.MeshBasicMaterial({ color: 0x3c3018, transparent: true, opacity: 0, depthWrite: false }));
   crease.position.z = .4; group.add(crease);
@@ -164,7 +188,7 @@ function makePaper(stage, frontCv, backCv, W, H) {
       p.needsUpdate = true; gBot.computeVertexNormals();
     },
     opacity(o) { mats.forEach(m => { m.opacity = o; }); },
-    dispose() { [gTop, gBot, crease.geometry].forEach(g => g.dispose()); mats.forEach(m => m.dispose()); crease.material.dispose(); fT.dispose(); bT.dispose(); },
+    dispose() { [gTop, gBot, crease.geometry].forEach(g => g.dispose()); mats.forEach(m => m.dispose()); crease.material.dispose(); fT.dispose(); bT.dispose(); cT.dispose(); gCov.dispose(); },
   };
 }
 
@@ -176,7 +200,7 @@ function pose(P, W, H, k) {
   g.scale.setScalar(k.s); g.rotation.set(k.rx, k.ry || 0, k.rz);
   // 二つ折り：下半分を後ろへ回す（π で上半分の真裏に重なる）
   const th = Math.PI * k.fold;
-  P.hinge.rotation.x = th === Math.PI ? Math.PI - .001 : th;
+  P.hinge.rotation.x = -(th === Math.PI ? Math.PI - .001 : th); // 手前へ折り上げる向き
   P.bend(Math.sin(Math.PI * k.fold) * H * .09);
   P.crease.material.opacity = .22 * Math.min(1, k.fold * 3) + .12 * (k.creaseHold || 0);
   P.opacity(k.o);
@@ -191,8 +215,8 @@ function openPose(t, from, to, W, H) {
     return { x: lerp(from.cx, to.cx, e2), y: lerp(from.cy + H / 4 * s0, yFold + H / 2, e) , s: lerp(s0, 1, e2), rx: lerp(-1.05, 0, e2), rz: lerp(-.22, 0, e2), fold: 1, o: Math.min(1, u * 3), creaseHold: 1 };
   }
   const u = clamp01((t - A) / B), e = ease.inOutCubic(u);
-  // 下半分が後ろにある間（fold 1→0.5、見えない）は3割の時間で、手前に倒れてくる所（0.5→0）は7割の時間をかけて、最後に少し行きすぎて戻る
-  const fold = u < .3 ? 1 - .5 * ease.inCubic(u / .3) : .5 * (1 - ease.outBack((u - .3) / .7));
+  // 表紙（下半分）が手前へめくれて下りてくる。最後に少し行きすぎて戻る
+  const fold = u < .85 ? 1 - 1.03 * ease.inOutCubic(u / .85) : -.03 * (1 - ease.outCubic((u - .85) / .15));
   return { x: to.cx, y: lerp(yFold + H / 2, to.cy, e), s: 1, rx: Math.sin(u * Math.PI) * -.14, rz: 0, fold: Math.max(-.03, fold), o: 1, creaseHold: 1 - u, done: t >= T };
 }
 function closePose(t, from, to, W, H) {
@@ -209,8 +233,8 @@ export function play(dialog, mode, { at = null } = {}) {
   const r = np.getBoundingClientRect(), b = document.getElementById('paperOpen').getBoundingClientRect();
   const W = r.width, H = r.height;
   const to = { cx: r.left + W / 2, cy: r.top + H / 2 }, from = { cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width };
-  const front = paintFront(np, W, H), back = paintBack(W, H);
-  const stage = makeStage(dialog), P = makePaper(stage, front, back, W, H);
+  const front = paintFront(np, W, H), back = paintBack(W, H), cover = paintCover(np, W, H);
+  const stage = makeStage(dialog), P = makePaper(stage, front, back, cover, W, H);
   const fn = mode === 'open' ? openPose : closePose;
   const draw = t => { const k = fn(t, from, to, W, H); pose(P, W, H, k); stage.renderer.render(stage.scene, stage.cam); return k; };
   const cleanup = () => { P.dispose(); stage.renderer.dispose(); stage.canvas.remove(); };
