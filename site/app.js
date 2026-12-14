@@ -1295,7 +1295,15 @@ function renderInsta() {
     const head = el('div', 'ig-head');
     const nm = el('span', 'ig-name', a.name);
     head.appendChild(nm);
-    if (a.handle) head.appendChild(el('span', 'ig-handle', a.handle));
+    // アカウントを押すと、インスタのプロフィールを新しいタブで開く（2026-12-15 たくみ「インスタをリンクさせよう」。どれも公開のアカウント）
+    if (a.handle) {
+      const ln = el('a', 'ig-handle ig-link', a.handle);
+      ln.href = `https://www.instagram.com/${encodeURIComponent(a.handle.replace(/^@/, ''))}/`;
+      ln.target = '_blank'; ln.rel = 'noopener noreferrer';
+      ln.setAttribute('aria-label', `${a.name}のインスタグラム（${a.handle}）を新しいタブで開く`);
+      ln.appendChild(el('span', 'ig-ext', '↗')); ln.lastChild.setAttribute('aria-hidden', 'true');
+      head.appendChild(ln);
+    }
     head.appendChild(el('span', 'ig-owner', `担当 ${nameOf(a.owner)}`));
     li.appendChild(head);
     // 数がまだないアカウントは1行だけ（空の棒や「—」を並べず、未取得とだけ出す）

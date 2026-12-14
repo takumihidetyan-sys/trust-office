@@ -1348,3 +1348,10 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .chat-mode .mode-btns button{font-size:12.5px;min-height:30px;padding:2px 14px}
 .chat-mode-note{font-size:11.5px;color:var(--ink-soft);word-break:auto-phrase}
 .win .chat-mode{margin-top:10px}
+
+/* インスタのプロフィールへのリンク */
+.ig-link{text-decoration:none;color:var(--teal);border-radius:3px;padding:2px 3px;margin:-2px -3px;display:inline-flex;align-items:center;gap:2px}
+.ig-link:hover{text-decoration:underline;text-underline-offset:2px}
+.ig-link:active{transform:translateY(1px)}
+.ig-link:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.ig-ext{font-size:10px;opacity:.8}
