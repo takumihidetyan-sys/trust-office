@@ -866,6 +866,55 @@ async function playEvent(e) {
       });
       break;
     }
+    case 'stamp_new': { // LINEスタンプの新しいセット（v14）：担当の Rascalulu が代表（ミニしば）の机へ知らせに来る
+      if (!present('rascalulu')) await waitUntil(() => present('rascalulu'), 8000);
+      if (!present('rascalulu')) break;
+      const r = A.rascalulu, boss = present('chibishiba');
+      flashCard('stampBox');
+      await borrow(['rascalulu'], async () => {
+        if (boss) await walkTo(r, exitOf(BY.chibishiba));
+        say(r, `LINEスタンプの新しいセット${label ? `「${short(label, 10)}」` : ''}できたよ！`, 4200, false);
+        popSign(boss ? exitOf(BY.chibishiba) : exitOf(BY.rascalulu), '🎨 新作スタンプ', '#2fb36b');
+        await wait(2200);
+        if (boss) { say(A.chibishiba, pick(['いいね。審査、通るといいな', 'お、見せて見せて', 'ナイス。次は審査だ']), 3400, false); hop(A.chibishiba); }
+        await wait(1800);
+        if (boss) await walkTo(r, seatOf(BY.rascalulu));
+      });
+      break;
+    }
+    case 'stamp_ok': { // 審査通過（v14）：ミニしば・ミニたくが Rascalulu の机へお祝いに来る
+      const r = present('rascalulu') ? A.rascalulu : null;
+      const fans = ['chibishiba', 'minitaku'].filter(present);
+      flashCard('stampBox');
+      if (r) say(r, `LINEスタンプ${label ? `「${short(label, 10)}」` : ''}、審査通ったよ！`, 4200, false);
+      if (!fans.length) { if (r) hop(r); break; }
+      const spot = exitOf(BY.rascalulu);
+      await borrow(fans, async () => {
+        await Promise.all(fans.map((id, i) => walkTo(A[id], [spot[0] + (i ? 1.1 : -0.2), spot[1] + (i ? 0.2 : 0.9)])));
+        burst(70);
+        popSign(spot, '🎉 審査通過', '#c77700');
+        if (r) hop(r);
+        fans.forEach(id => hop(A[id]));
+        if (fans.includes('chibishiba')) say(A.chibishiba, pick(['おめでとう！いよいよ販売だ', 'やったな。お祝いだ']), 3400, false);
+        await wait(900);
+        if (fans.includes('minitaku')) say(A.minitaku, pick(['おめでとう！スタンプ使うね', '通った！最高！']), 3400, false);
+        await wait(2600);
+        await Promise.all(fans.map(id => walkTo(A[id], seatOf(BY[id]))));
+      });
+      break;
+    }
+    case 'stamp_sales': { // 月の売上（v14）：Rascalulu が席で知らせる（月の合計だけ）
+      flashCard('stampBox');
+      if (!present('rascalulu')) break;
+      const r = A.rascalulu, mo = e.ym ? Number(e.ym.slice(5)) : null;
+      say(r, `LINEスタンプ、${mo ? mo + '月は' : ''}${e.yen != null ? fmtNum(e.yen) + '円' : label}だったよ`, 4600, false);
+      popSign(exitOf(BY.rascalulu), `💴 ${mo ? mo + '月 ' : ''}${e.yen != null ? fmtNum(e.yen) + '円' : ''}`, '#2fb36b');
+      hop(r);
+      await wait(2400);
+      if (present('minitaku')) say(A.minitaku, pick(['コツコツ積み上がってる', 'リアルな数字、いいね', '次の月も楽しみ']), 3400, false);
+      await wait(1800);
+      break;
+    }
     case 'patrol': { // 巡回（v12）：担当（meguru＝ミニたく、ちびたく＝Rascalulu）がボードの前で確かめて、件数を一言
       const ac = acctOf(e.acct), oid = ac ? ac.owner : 'rascalulu', m = A[oid];
       flashInsta(e.acct);
@@ -1132,6 +1181,9 @@ function chatFromEvent(e, used) {
     case 'post': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, text: `【${ac.name}】${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: ac.owner === 'chibishiba' ? 'minitaku' : 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'いい流れだ。続けよう']) }]; }
       return [{ who: 'minitaku', text: `${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。ボタンは任せてって言ったでしょ', '投稿完了。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'よし。数字はあとからついてくる', '時刻どおり。さすがだ', 'いい流れだ。続けよう']) }];
     case 'moc': return [{ who: 'rascalulu', to: 'obsidian', text: `依頼書${q(l)}、これ頼むね` }, { who: 'obsidian', to: 'rascalulu', text: P(['預かった。承認待ちの棚に置くね', '了解。代表の承認が出るまで預かるね', '承認待ちの棚に置いたよ。承認が出たら渡す']) }];
+    case 'stamp_new': return [{ who: 'rascalulu', to: 'chibishiba', text: `LINEスタンプの新しいセット${l ? `「${short(l, 14)}」` : ''}、できたよ！` }, { who: 'chibishiba', to: 'rascalulu', text: P(['いいね。審査、通るといいな', 'お、見せて見せて', 'ナイス。次は審査だね']) }];
+    case 'stamp_ok': return [{ who: 'rascalulu', text: `LINEスタンプ${l ? `「${short(l, 14)}」` : ''}、審査通ったよ！` }, { who: 'chibishiba', to: 'rascalulu', text: P(['おめでとう！いよいよ販売だ', 'やったな。お祝いだ']) }, { who: 'minitaku', to: 'rascalulu', text: P(['おめでとう！スタンプ使うね', '通った！最高！']) }];
+    case 'stamp_sales': return [{ who: 'rascalulu', text: `LINEスタンプ、${e.ym ? Number(e.ym.slice(5)) + '月の売上は' : '月の売上は'}${e.yen != null ? fmtNum(e.yen) + '円' : l}だったよ` }, { who: 'minitaku', to: 'rascalulu', text: P(['コツコツ積み上がってる', 'リアルな数字、いいね', '次の月も楽しみ']) }];
     case 'patrol': { const ac = acctOf(e.acct), who = ac ? ac.owner : 'rascalulu', nm = ac ? ac.name : '';
       if (e.res === 'stopped') return [{ who, text: `【${nm || '巡回'}】巡回は制限で中止。また次回！` }];
       if (e.res === 'none') return [{ who, text: `【${nm || '巡回'}】${P(['今日は収穫なし。こういう日もある', '今日は収穫なし。明日また見に行くね'])}` }];
@@ -1185,7 +1237,7 @@ function sanitize(s) {
     // 過去の号（本物の朝刊だけ。14号まで）
     newspaper_archive: arr(o.newspaper_archive).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-14)
       .map(x => ({ date: x.date, sections: secsOf(x.sections), weather: typeof x.weather === 'string' ? x.weather : '' })).filter(x => x.sections.length),
-    events: arr(o.events).filter(e => e && e.id).slice(-200),
+    events: arr(o.events).filter(e => e && e.id).slice(-400), // 読み取り側の MAX_EVENTS（400）と合わせる（今週と先週の比較に14日分）
     // インスタの数（v11）：数は 0 以上の整数だけ、日付は YYYY-MM-DD だけ受け取る
     insta: (() => {
       const g = o.insta; if (!g || typeof g !== 'object') return null;
@@ -1194,7 +1246,7 @@ function sanitize(s) {
       ACCTS.forEach(a => { const v = g.accounts && g.accounts[a.k]; if (v && typeof v === 'object') accounts[a.k] = { followers: num(v.followers), posts: num(v.posts), last: day(v.last) }; });
       return { date: day(g.date), accounts };
     })(),
-    usage_history: arr(o.usage_history).filter(x => x && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(String(x.h))).slice(-168)
+    usage_history: arr(o.usage_history).filter(x => x && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(String(x.h))).slice(-336)
       .map(x => ({ h: x.h, muse: Number.isInteger(x.muse) && x.muse >= 0 && x.muse <= 100 ? x.muse : null, claude: Number.isInteger(x.claude) && x.claude >= 0 && x.claude <= 100 ? x.claude : null })),
     links: (() => { const l = o.links; if (!l || typeof l !== 'object') return {}; const out = {}; for (const k in l) if (typeof l[k] === 'string' && !isNaN(Date.parse(l[k]))) out[k] = l[k]; return out; })(),
     moc_flow: (() => {
@@ -1203,8 +1255,14 @@ function sanitize(s) {
       return { queue: arr(f.queue).map(hr).filter(v => v != null).slice(0, 40), working: arr(f.working).map(hr).filter(v => v != null).slice(0, 10),
         log: arr(f.log).filter(x => x && !isNaN(Date.parse(x.at)) && hr(x.lead_h) != null).slice(-200).map(x => ({ at: x.at, lead_h: x.lead_h, work_h: hr(x.work_h) })) };
     })(),
-    insta_history: arr(o.insta_history).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-30)
+    insta_history: arr(o.insta_history).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date))).slice(-90)
       .map(x => Object.fromEntries([['date', x.date], ...ACCTS.map(a => [a.k, Number.isInteger(x[a.k]) ? x[a.k] : null]), ...ACCTS.map(a => [a.k + '_posts', Number.isInteger(x[a.k + '_posts']) ? x[a.k + '_posts'] : null])])),
+    // LINEスタンプ（v14）：セットの数（0以上の整数）と取得時刻だけ
+    stamps: (() => {
+      const g = o.stamps; if (!g || typeof g !== 'object') return null;
+      const num = v => (Number.isInteger(v) && v >= 0 && v < 1e4 ? v : null);
+      return { at: typeof g.at === 'string' && !isNaN(Date.parse(g.at)) ? g.at : null, draft: num(g.draft), review: num(g.review), sale: num(g.sale) };
+    })(),
     // 代表の予定（v11）：今日から7日先まで。時刻は HH:MM、名前は30字まで
     plans: arr(o.plans).filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.date)) && /^\d{2}:\d{2}$/.test(String(p.time)) && typeof p.text === 'string' && p.text.trim()).slice(0, 40)
       .map(p => ({ date: p.date, time: p.time, text: p.text.trim().slice(0, 30), approx: !!p.approx })),
@@ -1475,6 +1533,40 @@ function renderIgTrend() {
 // 巡回（v12）：結果は件数だけ。拾った投稿の URL・相手の名前・本文は、吹き出しにもボードにも出さない
 const patrolText = e => e.res === 'stopped' ? '制限で中止' : e.res === 'none' ? '今日は収穫なし' : e.n != null ? `ネタ ${e.n}件` : (e.label || '巡回');
 function latestPatrol(k) { return (state.events || []).filter(e => e.type === 'patrol' && e.acct === k).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null; }
+/* ---------- LINEスタンプ（v14） ----------
+   セットの数（下書き・審査中・販売中）を1本の帯で。売上は月の合計だけ（できごと「スタンプ売上」のいちばん新しいもの） */
+let stampKey = '';
+function renderStamps() {
+  const box = $('stampBox'); if (!box) return;
+  const st = state.stamps || null;
+  const sales = (state.events || []).filter(e => e.type === 'stamp_sales' && e.ym && e.yen != null).sort((a, b) => (b.ym + b.at).localeCompare(a.ym + a.at))[0] || null;
+  const key = JSON.stringify([st, sales, nameOf('rascalulu'), jst(nowMs()).ymd]); if (key === stampKey) return; stampKey = key;
+  box.textContent = '';
+  const head = el('div', 'stp-head');
+  head.appendChild(el('b', null, 'LINEスタンプ'));
+  const old = st && st.at && nowMs() - Date.parse(st.at) > 7 * 864e5;
+  if (st && st.at) { const j = jst(Date.parse(st.at)); head.appendChild(el('span', 'stp-at' + (old ? ' warn' : ''), `${j.mo}/${j.d} 取得${old ? '・古い' : ''}`)); }
+  head.appendChild(el('span', 'ig-owner', `担当 ${nameOf('rascalulu')}`));
+  box.appendChild(head);
+  const parts = [['draft', '下書き', 's3'], ['review', '審査中', 's2'], ['sale', '販売中', 's1']];
+  const total = st ? parts.reduce((n, [k]) => n + (st[k] || 0), 0) : 0;
+  if (!st || parts.every(([k]) => st[k] == null)) {
+    box.appendChild(el('p', 'stp-na', 'セットの数はまだありません（るるが LINEスタンプ.md に書くと出ます）'));
+  } else {
+    const bar = el('div', 'stp-bar'); bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', parts.map(([k, n]) => `${n}${st[k] ?? 0}セット`).join('、'));
+    parts.forEach(([k, n, c]) => { const v = st[k] || 0; if (!v) return; const i = el('i', c); i.style.flexGrow = v; i.title = `${n} ${v}セット`; bar.appendChild(i); });
+    if (!total) bar.appendChild(el('i', 'empty'));
+    box.appendChild(bar);
+    const lg = el('ul', 'stp-legend');
+    parts.slice().reverse().forEach(([k, n, c]) => { const li = el('li'); li.appendChild(el('i', c)); li.appendChild(el('span', null, n)); li.appendChild(el('b', null, `${st[k] ?? '—'}`)); lg.appendChild(li); });
+    box.appendChild(lg);
+  }
+  const sl = el('p', 'stp-sales');
+  if (sales) { const [y, m] = sales.ym.split('-').map(Number); sl.appendChild(el('span', null, `${y !== jst(nowMs()).y ? y + '年' : ''}${m}月の売上`)); sl.appendChild(el('b', null, `${fmtNum(sales.yen)}円`)); }
+  else sl.appendChild(el('span', null, '月の売上はまだありません'));
+  box.appendChild(sl);
+}
 let instaKey = '';
 function renderInsta() {
   const ul = $('insta'); if (!ul) return;
@@ -1784,6 +1876,9 @@ function factOf(e) {
     case 'start': return { who: 'claude', text: `依頼書に着手${c}` };
     case 'done': return { who: 'claude', text: `依頼書を完了${c}${e.missed ? '（着手の記録なし）' : ''}` };
     case 'work': return { who: e.who || 'rascalulu', text: `作業${c}` };
+    case 'stamp_new': return { who: 'rascalulu', text: `LINEスタンプ 新しいセット${c}` };
+    case 'stamp_ok': return { who: 'rascalulu', text: `LINEスタンプ 審査通過${c}` };
+    case 'stamp_sales': return { who: 'rascalulu', text: `LINEスタンプ ${e.ym ? Number(e.ym.slice(5)) + '月の' : ''}売上：${e.yen != null ? fmtNum(e.yen) + '円' : l}` };
     case 'patrol': return { who: ac ? ac.owner : 'rascalulu', text: `${ac ? `【${ac.name}】` : ''}巡回：${patrolText(e)}` };
     case 'research': return { who: e.who || 'gemini', text: `調査${c}` };
     case 'consult': return { who: e.who || 'minitaku', text: `相談${c}` };
@@ -2269,7 +2364,7 @@ function tipShow(target, rows) {
 }
 function tipHide() { if (chtTip) chtTip.hidden = true; }
 function hoverable(node, rows) { node.setAttribute('tabindex', '0'); node.addEventListener('pointerenter', () => tipShow(node, rows())); node.addEventListener('pointerleave', tipHide); node.addEventListener('focus', () => tipShow(node, rows())); node.addEventListener('blur', tipHide); }
-const EV_KIND = { patrol: '巡回', post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
+const EV_KIND = { stamp_new: '新作スタンプ', stamp_ok: '審査通過', stamp_sales: 'スタンプ売上', patrol: '巡回', post: '投稿', done: '完了', start: '着手', moc: '依頼書', consult: '相談', research: '調査', work: '作業', milestone: '節目', grow: '伸びた' };
 let chartKey = '';
 // グラフは入れ物の実際の幅（px）で描く。viewBox を固定にすると、広い窓で字や棒が引き伸ばされて大きくなるため（2026-12-15）
 const pxW = (id, d) => { const e = $(id); return Math.round((e && e.clientWidth) || 0) || d; };
@@ -3631,7 +3726,7 @@ function start() {
   const t = jst(nowMs());
   tick(t, true);
   renderHeader(t); renderPaper(); renderChat(); renderTasks(); renderRoutines();
-  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); renderWeekCmp(); renderIgTrend(); renderFlow(); }, 500);
+  setInterval(() => { const tt = jst(nowMs()); renderHeader(tt); tick(tt, false); renderDaily(tt); refreshCard(); renderMembers(); renderKpis(); syncTabs(); renderCharts(); renderWork(); renderWeekCmp(); renderIgTrend(); renderStamps(); renderFlow(); }, 500);
   renderFlow();
   requestAnimationFrame(now => { frame(now); requestAnimationFrame(reveal); });
   fetchState().then(() => {
@@ -3851,6 +3946,7 @@ const FLOW = [
   { who: 'rascalulu', items: [
     { k: 'news', link: 'newspaper', types: ['newspaper'], what: 'AIニュースの朝刊', file: 'オフィス/朝刊.md', keep: '全文は 朝刊アーカイブ に日付ごとに保管', shows: '上の朝刊の帯・掲示板', when: '毎朝 8:00', staleH: 26 },
     { k: 'insta', link: 'insta', types: ['grow', 'milestone'], what: 'インスタ3アカウントのフォロワー数・投稿数・直近の投稿日', file: 'オフィス/インスタ.md', shows: '指標 › 発信ボード', when: '数を見た日', staleH: 48 },
+    { k: 'stamps', link: 'stamps', types: ['stamp_new', 'stamp_ok', 'stamp_sales'], what: 'LINEスタンプのセットの数（下書き・審査中・販売中）', file: 'オフィス/LINEスタンプ.md', shows: '指標 › 発信ボード › LINEスタンプ', when: '数が変わったとき', staleH: 24 * 7 },
     { k: 'usage', link: 'usage', types: [], what: 'Muse の週の使用率とリセット日時', file: 'オフィス/使用量.md', shows: '指標 › 使用量・上の帯', when: '毎時', staleH: 3 },
     { k: 'plans', link: 'plans', types: [], what: '代表の予定', file: 'オフィス/予定.md', shows: '左の予定・10分前に知らせに来る', when: '予定が入ったとき' },
     { k: 'posts', link: 'posts', types: ['post'], what: '投稿の予定', file: 'オフィス/投稿予定.md', shows: '予定・カレンダー', when: '決まったとき', staleH: 24 * 7 },

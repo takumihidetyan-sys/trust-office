@@ -1404,3 +1404,23 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .us-row.old .us-bar i{background:var(--ink-soft);opacity:.35}
 .us-row.old .us-v{color:var(--ink-soft)}
 .us-hint{margin:4px 0 0;font-size:11.5px;line-height:1.6;color:var(--warn)}
+
+/* LINEスタンプ（v14）：セットの数を1本の帯（下書き・審査中・販売中）。色は --c3/--c2/--c1 の順で固定 */
+.stamp-box{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.stp-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.stp-head b{font-size:13.5px;color:var(--ink)}
+.stp-head .ig-owner{margin-left:auto}
+.stp-at{font-family:var(--num);font-size:11px;color:var(--ink-soft)}
+.stp-at.warn{color:var(--warn)}
+.stp-bar{display:flex;gap:2px;height:12px;margin:10px 0 6px;border-radius:4px;overflow:hidden;background:var(--line)}
+.stp-bar i{display:block;min-width:6px}
+.stp-bar i.s1{background:var(--c1)}.stp-bar i.s2{background:var(--c2)}.stp-bar i.s3{background:var(--c3)}
+.stp-bar i.empty{flex-grow:1;background:transparent}
+.stp-legend{display:flex;gap:14px;flex-wrap:wrap;margin:0;padding:0;list-style:none;font-size:12px;color:var(--ink-soft)}
+.stp-legend li{display:flex;align-items:center;gap:5px}
+.stp-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.stp-legend i.s1{background:var(--c1)}.stp-legend i.s2{background:var(--c2)}.stp-legend i.s3{background:var(--c3)}
+.stp-legend b{font-family:var(--num);color:var(--ink);font-size:13px}
+.stp-sales{margin:8px 0 0;font-size:12px;color:var(--ink-soft);display:flex;gap:8px;align-items:baseline}
+.stp-sales b{font-family:var(--num);font-size:15px;color:var(--ink)}
+.stp-na{margin:8px 0 0;font-size:12px;color:var(--ink-soft)}

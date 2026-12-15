@@ -41,6 +41,9 @@ KINDS = {
     '朝刊': 'newspaper', '投稿': 'post', '依頼書': 'moc', 'お手紙': 'dm', 'dm': 'dm', '完了': 'done',
     '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
     '作業': 'work', 'るる作業': 'work',
+    # v14：LINEスタンプ（担当 Rascalulu）。売上は「月の合計だけ」：- 日時 | スタンプ売上 | 2026-11 | 1,234円
+    '新作スタンプ': 'stamp_new', 'スタンプ新作': 'stamp_new', 'スタンプ審査通過': 'stamp_ok', '審査通過': 'stamp_ok',
+    'スタンプ売上': 'stamp_sales',
     '巡回': 'patrol',  # v12：Threads・Instagram巡回。3番目の欄＝アカウント、4番目＝件数／収穫なし／中止
 }
 # インスタのアカウント（v11）。できごと.md の3番目の欄・インスタ.md の1番目の欄に書く名前
@@ -349,7 +352,17 @@ def read_events(warn):
             warn(f'できごと：日時か種類が読めない → {line[:40]}')
             continue
         # 3番目の欄がアカウント名（meguru・ちびたく・トラスト）なら、4番目の欄を名前として読む（v11）
-        acct = account_id(cells[2]) if len(cells) > 2 else None
+        acct = account_id(cells[2]) if len(cells) > 2 and kind != 'stamp_sales' else None
+        if kind == 'stamp_sales':
+            # 月の合計だけ（2026-12-15 たくみ決定）。3番目＝月（YYYY-MM）、4番目＝金額。月のないもの・1件ごとの売上は出さない
+            ym = re.fullmatch(r'(\d{4})[-/](\d{1,2})', cells[2].strip()) if len(cells) > 2 else None
+            yen = to_int(re.sub(r'[円¥,\s]', '', cells[3])) if len(cells) > 3 else None
+            if not ym or yen is None or not 1 <= int(ym[2]) <= 12:
+                warn(f'できごと：スタンプ売上は「- 日時 | スタンプ売上 | 2026-11 | 1,234円」の形で → {line[:40]}')
+                continue
+            ymd = f'{ym[1]}-{int(ym[2]):02d}'
+            out.append({'id': 'ev-' + hid(line), 'type': kind, 'at': iso(at), 'label': f'{int(ym[2])}月 {yen:,}円', 'ym': ymd, 'yen': yen})
+            continue
         rest = cells[3] if acct and len(cells) > 3 else ('' if acct else (cells[2] if len(cells) > 2 else ''))
         label = clean(rest, 30)
         if label is None:
@@ -427,6 +440,25 @@ def read_insta(warn):
                        'posts': to_int(cells[2]) if len(cells) > 2 else None,
                        'last': last or None}
     return {'date': date, 'accounts': accts}
+
+
+def read_stamps(warn):
+    """MOC/オフィス/LINEスタンプ.md（v14）：セットの数だけ。「取得: YYYY-MM-DD HH:MM」「下書き: 2」「審査中: 1」「販売中: 3」
+    （セット名・売上はここには書かない。売上は できごと.md の「スタンプ売上」に月の合計で）"""
+    text = read(INBOX / 'LINEスタンプ.md')
+    if text is None:
+        return None
+    meta, body = frontmatter(text)
+    keys = ('取得', '下書き', '審査中', '販売中')
+    if not all(k in meta for k in keys[1:]):
+        meta = {**loose_meta(body, keys), **meta}
+    out = {'at': when_iso(meta.get('取得', ''))}
+    for k, key in (('下書き', 'draft'), ('審査中', 'review'), ('販売中', 'sale')):
+        v = to_int(re.sub(r'[件セット\s]', '', meta.get(k, '')))
+        if meta.get(k, '').strip() and v is None:
+            warn(f'LINEスタンプ：{k} は数で → {meta.get(k)}')
+        out[key] = v
+    return out
 
 
 def read_plans(warn):
@@ -601,6 +633,11 @@ def build(state, warn):
             s['newspaper_archive'] = sorted(arc, key=lambda x: x['date'])[-14:]
 
     # インスタの数（v11）：ファイルがないときは消す（ページは「未取得」と出す）。フォロワー数は日ごとに30日分残してグラフにする
+    stamps = read_stamps(warn)
+    if stamps is not None:
+        s['stamps'] = stamps
+    else:
+        s.pop('stamps', None)
     insta = read_insta(warn)
     if insta is None:
         s.pop('insta', None)
@@ -713,7 +750,7 @@ def build(state, warn):
     s['links'] = {k: v for k, v in {
         'newspaper': mt(INBOX / '朝刊.md'), 'insta': mt(INBOX / 'インスタ.md'), 'usage': mt(INBOX / '使用量.md'),
         'plans': mt(INBOX / '予定.md'), 'posts': mt(INBOX / '投稿予定.md'), 'events': mt(INBOX / 'できごと.md'),
-        'chat': mt(INBOX / '会話.md'), 'patrol': mt(INBOX / '巡回ネタ.md'), 'moc': latest(MOC / '依頼書'), 'done': latest(MOC / '完了書'),
+        'chat': mt(INBOX / '会話.md'), 'patrol': mt(INBOX / '巡回ネタ.md'), 'stamps': mt(INBOX / 'LINEスタンプ.md'), 'moc': latest(MOC / '依頼書'), 'done': latest(MOC / '完了書'),
         'claude_usage': mt(CLAUDE_USAGE), 'sync': iso(t),
     }.items() if v}
     # 仕事の流れの数（公開）：題名は出さず、時間（時間単位）と数だけ。届いた時刻が分からないものはファイルができた時刻で代える
