@@ -780,14 +780,16 @@ def read_patrol(warn):
     text = read(INBOX / '巡回ネタ.md')
     if text is None:
         return None
-    out = []
+    out, skipped = [], []   # skipped：書き方が違って読まなかった行（巡回ネタ欄に「読めなかった行」として出す）
     for line, cells in bullet_rows(text):
         if len(cells) < 3:
+            skipped.append(re.sub(r'\s*https?://\S+', '', line[2:]).strip()[:40])
             continue
         d = re.match(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', cells[0])
         acct = account_id(cells[1])
         if not d or not acct:
             warn(f'巡回ネタ：日付かアカウントが読めない → {line[:40]}')
+            skipped.append(line[2:42])
             continue
         date = f'{d[1]}-{int(d[2]):02d}-{int(d[3]):02d}'
         first = cells[2]
@@ -803,7 +805,9 @@ def read_patrol(warn):
             url = ''
         out.append({'date': date, 'acct': acct, 'res': 'ok', 'gist': first[:80], 'idea': (cells[3] if len(cells) > 3 else '')[:80], 'url': url})
     cut = (datetime.now(JST) - timedelta(days=60)).strftime('%Y-%m-%d')
-    return {'updated_at': iso(now()), 'items': sorted([x for x in out if x['date'] >= cut], key=lambda x: x['date'], reverse=True)}
+    if skipped:
+        warn(f'巡回ネタ：「|」で区切っていない行が {len(skipped)} 行あり、読んでいない')
+    return {'updated_at': iso(now()), 'skipped': skipped[:20], 'n_skipped': len(skipped), 'items': sorted([x for x in out if x['date'] >= cut], key=lambda x: x['date'], reverse=True)}
 
 
 def main():
@@ -821,7 +825,7 @@ def main():
     if patrol is not None and not dry:
         old = read(PATROL)
         body = json.dumps(patrol, ensure_ascii=False, indent=1)
-        if not old or json.loads(old).get('items') != patrol['items']:
+        if not old or {k: v for k, v in json.loads(old).items() if k != 'updated_at'} != {k: v for k, v in patrol.items() if k != 'updated_at'}:
             PATROL.write_text(body + '\n', encoding='utf-8')
     for w in warnings:
         print('注意:', w)

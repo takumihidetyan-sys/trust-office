@@ -1395,3 +1395,7 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 /* 丸いアイコン：顔の範囲で切り抜く（v12）。大きさの違う場所（チャット34px・名簿28px など）でも同じ切り抜き */
 .ava.fit{position:relative;display:block;flex-shrink:0}
 .ava.fit img,.mem .ava.fit img,.flow-node .ava.fit img,.cc-ava .ava.fit img,.pn-who .ava.fit img,.us-head .ava.fit img{position:absolute;height:auto;margin:0;max-width:none;image-rendering:pixelated}
+
+.pt-warn{margin:8px 0 4px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:6px;font-size:12px;line-height:1.6;color:var(--ink)}
+.pt-warn p{margin:0}
+.pt-warn ul{margin:4px 0 0;padding-left:1.2em;color:var(--ink-soft)}

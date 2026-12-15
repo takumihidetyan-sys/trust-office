@@ -1308,10 +1308,18 @@ function renderPatrol() {
   const card = $('patrolCard'); if (!card) return;
   card.hidden = !qs.has('local'); if (card.hidden) return;
   const items = (patrolData && patrolData.items) || [];
-  const key = JSON.stringify([items, ACCTS.map(a => a.name)]); if (key === patrolKey) return; patrolKey = key;
+  const skipped = (patrolData && patrolData.skipped) || [], nSkip = (patrolData && patrolData.n_skipped) || 0;
+  const key = JSON.stringify([items, skipped, ACCTS.map(a => a.name)]); if (key === patrolKey) return; patrolKey = key;
   const note = $('patrolNote'), box = $('patrol'); box.textContent = '';
   const dates = [...new Set(items.map(x => x.date))].sort().reverse();
   note.textContent = dates.length ? `最新 ${dates[0].slice(5).replace('-', '/')}` : 'まだありません';
+  // 書き方が違って読めなかった行（るるが見て直せるように、先頭だけ出す）
+  if (nSkip) {
+    const w = el('div', 'pt-warn');
+    w.appendChild(el('p', null, `巡回ネタ.md に、読めなかった行が ${nSkip} 行あります。「日付 | アカウント | 要旨 | 転用案 | URL」の1行で書くと出ます`));
+    const ul = el('ul'); skipped.slice(0, 3).forEach(t => ul.appendChild(el('li', null, t))); w.appendChild(ul);
+    box.appendChild(w);
+  }
   if (!dates.length) { box.appendChild(el('p', 'cht-empty', '巡回ネタはまだありません。るるが 巡回ネタ.md に書くと、ここに並びます')); return; }
   const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}/${d}（${WD[new Date(Date.UTC(...ymd.split('-').map((v, i) => i === 1 ? v - 1 : +v))).getUTCDay()]}）`; };
   const RECENT = 3; // 直近3日分を開いて、それより前は「過去の分」に畳む
