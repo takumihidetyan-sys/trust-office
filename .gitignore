@@ -4,3 +4,4 @@ __pycache__/
 .claude/
 .office_sync/
 site/patrol.local.json
+site/plans.local.json

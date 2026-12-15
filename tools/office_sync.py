@@ -41,6 +41,8 @@ KINDS = {
     '朝刊': 'newspaper', '投稿': 'post', '依頼書': 'moc', 'お手紙': 'dm', 'dm': 'dm', '完了': 'done',
     '相談': 'consult', '調査': 'research', '伸びた': 'boost', '節目': 'milestone',
     '作業': 'work', 'るる作業': 'work',
+    # v13：作業の結果。今日の予定の ✓ は、この記録（と朝刊・巡回・投稿の記録）があるときだけ付く
+    '作業完了': 'work_done', '済み': 'work_done', '作業失敗': 'work_fail', '失敗': 'work_fail',
     # v14：LINEスタンプ（担当 Rascalulu）。売上は「月の合計だけ」：- 日時 | スタンプ売上 | 2026-11 | 1,234円
     '新作スタンプ': 'stamp_new', 'スタンプ新作': 'stamp_new', 'スタンプ審査通過': 'stamp_ok', '審査通過': 'stamp_ok',
     'スタンプ売上': 'stamp_sales',
@@ -649,12 +651,12 @@ def build(state, warn):
                          **{k + '_posts': v.get('posts') for k, v in insta['accounts'].items() if v.get('posts') is not None}})   # 投稿数も（週の投稿数を出すため）
             s['insta_history'] = sorted(hist, key=lambda x: x['date'])[-90:]
 
-    # 代表の予定・使用量（v11）
+    # 代表の予定・使用量（v11）。v13（2026-12-15 たくみ決定）：公開の state.json には時刻だけ。内容は plans.local.json（手元だけ）
     plans = read_plans(warn)
     if plans is None:
         s.pop('plans', None)
     else:
-        s['plans'] = plans
+        s['plans'] = [{k: v for k, v in p.items() if k != 'text'} for p in plans]
     usage = read_usage(warn)
     if usage:
         s['usage'] = usage
@@ -810,6 +812,7 @@ def git(*args):
 
 
 PATROL = REPO / 'site' / 'patrol.local.json'   # 巡回ネタ：手元だけ。.gitignore で GitHub に送らない・Netlify でも出さない（v12）
+PLANS_LOCAL = REPO / 'site' / 'plans.local.json'   # 代表の予定の内容：手元だけ（v13）。公開の state.json には時刻だけ入る
 
 
 def read_patrol(warn):
@@ -864,6 +867,16 @@ def main():
         body = json.dumps(patrol, ensure_ascii=False, indent=1)
         if not old or {k: v for k, v in json.loads(old).items() if k != 'updated_at'} != {k: v for k, v in patrol.items() if k != 'updated_at'}:
             PATROL.write_text(body + '\n', encoding='utf-8')
+    plans = read_plans(lambda _w: None)   # 注意は build で1回出している
+    if not dry:
+        body = {'items': plans or []}
+        old = read(PLANS_LOCAL)
+        try:
+            same = old is not None and {k: v for k, v in json.loads(old).items() if k != 'updated_at'} == body
+        except ValueError:
+            same = False
+        if not same:
+            PLANS_LOCAL.write_text(json.dumps({'updated_at': iso(now()), **body}, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for w in warnings:
         print('注意:', w)
     if first:

@@ -24,3 +24,10 @@
   to = "/404"
   status = 404
   force = true
+
+# 代表の予定の内容は手元だけ（v13）。公開ページは時刻と「たくみん予定」だけ
+[[redirects]]
+  from = "/plans.local.json"
+  to = "/404"
+  status = 404
+  force = true

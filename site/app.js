@@ -226,8 +226,11 @@ function museWorkNow(t) {
   const manual = [];
   if (museManual) manual.push(museManual);
   (state.events || []).filter(e => e.type === 'work' && e.at).forEach(e => { const ms = Date.parse(e.at); if (!isNaN(ms)) { const j = jst(ms); manual.push({ text: e.label || '作業', ymd: j.ymd, start: j.min }); } });
+  // v13：「作業完了」「作業失敗」の記録があとにある作業は、もう作業中ではない
+  const ended = (state.events || []).filter(e => (e.type === 'work_done' || e.type === 'work_fail') && e.at).map(e => { const j = jst(Date.parse(e.at)); return { text: e.label || '', ymd: j.ymd, m: j.min }; });
   for (const w of manual) {
     if (w.ymd !== t.ymd) continue;
+    if (ended.some(x => x.ymd === w.ymd && x.m >= w.start && (x.text === w.text || sameTask(x.text, w.text)))) continue;
     const k = museKind(w.text);
     if (m >= w.start && m < w.start + k.min && (!best || best.hourly || w.start >= best.start)) best = { text: w.text, kind: k, start: w.start, end: w.start + k.min, hourly: false };
   }
@@ -839,6 +842,12 @@ async function playEvent(e) {
       if (present('rascalulu')) say(A.rascalulu, `${short16(label || '作業')}、${pick(['取りかかるね', '始めるよ'])}`);
       break;
     }
+    case 'work_done': case 'work_fail': { // v13：るるの作業の結果（できごと.md の「作業完了」「作業失敗」）。今日の予定の ✓／✕ になる
+      if (museManual && (museManual.text === label || sameTask(museManual.text, label))) museManual = null;
+      flashCard('planList');
+      if (present('rascalulu')) say(A.rascalulu, e.type === 'work_done' ? `${short16(label || '作業')}、${pick(['終わったよ', '完了！'])}` : `${short16(label || '作業')}、うまくいかなかった…`);
+      break;
+    }
     case 'newspaper': {
       if (!present('rascalulu')) { flashPaper(); break; }
       // ラスカるるが玄関で受け取り → ミニたくに渡す → ミニたくが掲示板に貼る（ミニたくがいなければ自分で貼る）
@@ -1176,6 +1185,8 @@ function chatFromEvent(e, used) {
     return arr[i];
   };
   switch (e.type) {
+    case 'work_done': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['終わったよ', '完了。記録しておいた', 'できた。次にいくね'])}` }];
+    case 'work_fail': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['うまくいかなかった。あとで見直すね', '失敗しちゃった。記録に残しておく'])}` }];
     case 'work': return [{ who: 'rascalulu', text: `${l ? l + '、' : ''}${P(['いま取りかかってるよ', 'はじめたよ。終わったら知らせるね', 'スタート。静かに進めてる', '始めます。時刻どおり', '手をつけたよ。少し席を外すね'])}` }];
     case 'newspaper': return [{ who: 'rascalulu', text: l ? `朝刊を貼ったよ：${l}` : P(['朝刊、今日も未来が来てるよ', '朝刊とどいたよ。{minitaku}が掲示板に貼ってくれた', '朝刊とどいたよ。あったかいうちにどうぞ', '今日のAIニュース、掲示板にあるよ', '一面から読んでね。解説つきだよ']) }];
     case 'post': if (acctOf(e.acct)) { const ac = acctOf(e.acct); return [{ who: ac.owner, text: `【${ac.name}】${l ? l + '、' : ''}${P(['投稿完了。届け、タイムラインの向こうへ', '投稿したよ。あとは反応を待つだけ', '出したよ。表紙、自信あり', '投稿完了。次のネタももう考えてる'])}` }, { who: ac.owner === 'chibishiba' ? 'minitaku' : 'chibishiba', text: P(['いい仕事だ。次も頼む', 'ナイス。いい1本だ', 'いい流れだ。続けよう']) }]; }
@@ -1263,9 +1274,10 @@ function sanitize(s) {
       const num = v => (Number.isInteger(v) && v >= 0 && v < 1e4 ? v : null);
       return { at: typeof g.at === 'string' && !isNaN(Date.parse(g.at)) ? g.at : null, draft: num(g.draft), review: num(g.review), sale: num(g.sale) };
     })(),
-    // 代表の予定（v11）：今日から7日先まで。時刻は HH:MM、名前は30字まで
-    plans: arr(o.plans).filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.date)) && /^\d{2}:\d{2}$/.test(String(p.time)) && typeof p.text === 'string' && p.text.trim()).slice(0, 40)
-      .map(p => ({ date: p.date, time: p.time, text: p.text.trim().slice(0, 30), approx: !!p.approx })),
+    // 代表の予定（v11）：今日から7日先まで。時刻は HH:MM
+    // v13（2026-12-15 たくみ決定）：公開ページでは内容を出さない。state.json に内容があっても捨てて、時刻と「たくみん予定」だけ。内容は手元（?local）の plans.local.json から
+    plans: arr(o.plans).filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.date)) && /^\d{2}:\d{2}$/.test(String(p.time))).slice(0, 40)
+      .map(p => ({ date: p.date, time: p.time, text: '', approx: !!p.approx })),
     // 使用量（v11）：使用率（0〜100の整数）とリセット日時・取得時刻だけ受け取る
     usage: (() => {
       const u = o.usage; if (!u || typeof u !== 'object') return null;
@@ -1409,6 +1421,24 @@ function renderPatrol() {
   }
 }
 if (qs.has('local')) { loadPatrol(); setInterval(loadPatrol, 60000); }
+/* ---------- 代表の予定の内容（v13） ----------
+   公開ページは時刻と「たくみん予定」だけ。内容は手元で開いたとき（?local）だけ plans.local.json から読む（GitHub に送らない・Netlify でも404）
+   ログインしたときに出す方式は、Supabase のログイン者だけ読める表が要るので後回し（v13 レポート参照） */
+let plansLocal = null, plansLocalAt = null;
+async function loadPlansLocal() {
+  if (!qs.has('local')) return;
+  try {
+    const r = await fetch('plans.local.json?t=' + Date.now(), { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
+    if (j && Array.isArray(j.items)) {
+      plansLocal = j.items.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.date)) && /^\d{2}:\d{2}$/.test(String(p.time))).slice(0, 40)
+        .map(p => ({ date: p.date, time: p.time, text: typeof p.text === 'string' ? p.text.trim().slice(0, 30) : '', approx: !!p.approx }));
+      plansLocalAt = typeof j.updated_at === 'string' ? j.updated_at : null;
+    }
+  } catch (_) {}
+  if (typeof renderRoutines === 'function') renderRoutines();
+}
+const plansSrc = () => plansLocal || state.plans || [];
+if (qs.has('local')) { loadPlansLocal(); setInterval(loadPlansLocal, 60000); }
 let weekKey = '';
 const dayStart = ms => { const t = jst(ms); return Date.UTC(t.y, t.mo - 1, t.d) - JST; };
 function weekSpark(vals) { // 14日分。前の7日は薄く、直近7日は濃く
@@ -1876,6 +1906,8 @@ function factOf(e) {
     case 'start': return { who: 'claude', text: `依頼書に着手${c}` };
     case 'done': return { who: 'claude', text: `依頼書を完了${c}${e.missed ? '（着手の記録なし）' : ''}` };
     case 'work': return { who: e.who || 'rascalulu', text: `作業${c}` };
+    case 'work_done': return { who: e.who || 'rascalulu', text: `作業完了${c}` };
+    case 'work_fail': return { who: e.who || 'rascalulu', text: `作業失敗${c}` };
     case 'stamp_new': return { who: 'rascalulu', text: `LINEスタンプ 新しいセット${c}` };
     case 'stamp_ok': return { who: 'rascalulu', text: `LINEスタンプ 審査通過${c}` };
     case 'stamp_sales': return { who: 'rascalulu', text: `LINEスタンプ ${e.ym ? Number(e.ym.slice(5)) + '月の' : ''}売上：${e.yen != null ? fmtNum(e.yen) + '円' : l}` };
@@ -2195,62 +2227,170 @@ function planItems(t) {
   });
   const sp = specialOf(t);
   if (sp) out.push({ m: sp.start, end: sp.end, when: hhmm(sp.start), text: `${sp.icon} ${sp.title}`, who: sp.host || 'rascalulu', kind: 'event', tag: 'イベント' });
-  (state.plans || []).filter(p => p.date === t.ymd).forEach(p => { const m = parseHM(p.time); if (m != null) out.push({ m, when: p.time + (p.approx ? '頃' : ''), text: p.text, who: 'chibishiba', kind: 'boss', tag: '代表' }); });
-  return out.sort((a, b) => a.m - b.m || (a.kind === 'boss') - (b.kind === 'boss'));
+  plansSrc().filter(p => p.date === t.ymd).forEach(p => { const m = parseHM(p.time); if (m != null) out.push({ m, when: p.time + (p.approx ? '頃' : ''), text: p.text || 'たくみん予定', hidden: !p.text, who: 'chibishiba', kind: 'boss', tag: '代表' }); });
+  // 同じ投稿を二重に数えない（v13）：名前に「投稿」のあるルーティンと、同じ時刻・同じアカウントの投稿予定は1件にまとめる（ルーティンの名前を残す）
+  const dup = new Set();
+  out.filter(x => x.kind === 'post').forEach(p => {
+    const r = out.find(x => x.kind === 'rt' && x.m === p.m && /投稿/.test(x.raw || '') && samePostAcct(x.raw, p.acct));
+    if (r) { Object.assign(r, { kind: 'post', acct: p.acct, who: p.who, tag: '投稿' }); dup.add(p); }
+  });
+  return out.filter(x => !dup.has(x)).sort((a, b) => a.m - b.m || (a.kind === 'boss') - (b.kind === 'boss'));
+}
+// ルーティンの名前に、投稿予定のアカウント名（または同じ担当のアカウント）が入っているか
+function samePostAcct(text, acctName) {
+  const s = String(text || '').toLowerCase(), ac = ACCTS.find(a => a.name === acctName || a.k === String(acctName || '').toLowerCase() || a.handle === acctName);
+  if (!acctName) return true;
+  if (s.includes(String(acctName).toLowerCase())) return true;
+  if (ac && [ac.name, ac.k, ac.handle].filter(Boolean).some(v => s.includes(String(v).toLowerCase()))) return true;
+  // 名前にどのアカウントも書いていないルーティン（「便利サイトランキング投稿」など）は、同じ時刻の投稿と同じものとみなす
+  return !ACCTS.some(a => [a.name, a.k, a.handle].filter(Boolean).some(v => s.includes(String(v).toLowerCase())));
+}
+/* ---------- 予定の状態（v13） ----------
+   予定／もうすぐ／実行中／完了／失敗／未確認（代表の予定は 予定／もうすぐ／過ぎた）
+   ✓ は「時刻を過ぎた」だけでは付けない。今日の記録（できごと.md → state.json の events）で確かめられたときだけ：
+     朝刊 → 朝刊の記録／巡回 → 巡回の記録（全部「中止」なら失敗）／投稿 → 投稿の記録（アカウントが合うもの）
+     そのほか → 「作業」「作業完了」（名前が合うもの。るるは「作業」を終えた時刻に書く決まり＝できごと連携の指示書）／「作業失敗」は失敗
+     名前は言い回しが少し違っても合わせる（2文字ずつの重なりで比べる）。ただし別のアカウント名が入っていれば別のもの
+   記録のないまま作業の時間（短くて30分、「頃」は＋60分）を過ぎたら「未確認」。オフィスのイベントはページが自分で動かすので、時刻で完了 */
+const ST_LABEL = { plan: '予定', soon: 'もうすぐ', live: '実行中', done: '完了', fail: '失敗', unknown: '未確認', passed: '過ぎた' };
+const normTask = s => dispName(String(s || '')).replace(/[（(][^）)]*[）)]/g, '').replace(/[\s・、。,.:：!！?？「」『』【】\-ー〜~]/g, '').toLowerCase();
+const acctsIn = s => { const t = String(s || '').toLowerCase(); return ACCTS.filter(a => [a.name, a.k, a.handle].filter(Boolean).some(v => t.includes(String(v).toLowerCase()))).map(a => a.k); };
+function sameTask(a, b) {
+  const x = normTask(a), y = normTask(b); if (!x || !y) return false;
+  const ax = acctsIn(a), ay = acctsIn(b);
+  if (ax.length && ay.length && !ax.some(k => ay.includes(k))) return false; // meguru と ちびたく は別の作業
+  if (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))) return true;
+  const bg = s => { const o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; };
+  const A = bg(x), B = bg(y); let n = 0; A.forEach(g => { if (B.has(g)) n++; });
+  return A.size + B.size > 0 && 2 * n / (A.size + B.size) >= 0.5;
+}
+function evidenceKind(x, e) {
+  const raw = x.raw || x.text || '';
+  if (x.kind === 'post' || (x.kind === 'rt' && /投稿/.test(raw))) {
+    if (e.type === 'post') {
+      const key = v => { const a = ACCTS.find(q => q.name === v || q.k === String(v || '').toLowerCase() || q.handle === v); return a ? a.k : String(v || '').toLowerCase(); };
+      if (!e.acct) return 'done';
+      if (x.acct) return key(x.acct) === key(e.acct) ? 'done' : null;   // 投稿予定のアカウントと合うものだけ
+      return samePostAcct(raw, e.acct) ? 'done' : null;
+    }
+  }
+  if (x.kind !== 'rt') return null;
+  if (/朝刊/.test(raw) && e.type === 'newspaper') return 'done';
+  if (/巡回/.test(raw) && e.type === 'patrol') return e.res === 'stopped' ? 'stopped' : 'done';
+  const kind = { work: 'done', work_done: 'done', done: 'done', work_fail: 'fail' }[e.type]; if (!kind) return null;
+  if (/巡回/.test(raw) && /巡回/.test(e.label || '') && !(acctsIn(e.label).length && acctsIn(raw).length && !acctsIn(e.label).some(k => acctsIn(raw).includes(k)))) return kind;
+  return sameTask(raw, e.label) ? kind : null;
+}
+const PLAN_EARLY = 90; // 「頃」の作業は早めに済むこともあるので、予定の90分前からの記録を見る
+function planWithState(t) {
+  const items = planItems(t), working = museWorkNow(t), cur = t.min;
+  const evs = (state.events || []).map(e => { const ms = Date.parse(e.at); if (isNaN(ms)) return null; const j = jst(ms); return j.ymd === t.ymd && j.min <= cur ? { e, m: j.min } : null; }).filter(Boolean); // これから先の時刻の記録は数えない
+  items.forEach(x => { x.ev = []; });
+  // 1つの記録は、合う予定のうち時刻がいちばん近いものに付ける（予定の90分前より早い記録は付けない）。午前と午後の巡回などを取り違えないため
+  evs.forEach(v => {
+    let best = null, bk = null;
+    items.forEach(x => { if (x.m - PLAN_EARLY > v.m) return; const k = evidenceKind(x, v.e); if (k && (!best || Math.abs(x.m - v.m) < Math.abs(best.m - v.m))) { best = x; bk = k; } });
+    if (best) best.ev.push(bk);
+  });
+  items.forEach(x => {
+    const soon = x.m > cur && x.m - cur <= REMIND_MIN;
+    if (x.kind === 'boss') { x.st = x.m <= cur ? 'passed' : soon ? 'soon' : 'plan'; return; }
+    if (x.kind === 'event') { x.st = x.end <= cur ? 'done' : x.m <= cur ? 'live' : soon ? 'soon' : 'plan'; return; }
+    if (x.kind === 'hourly') { x.st = soon ? 'soon' : 'plan'; return; }
+    const ev = x.ev, grace = Math.max(30, museKind(x.raw || x.text).min || 0) + (/頃/.test(x.when) ? 60 : 0);
+    if (ev.includes('done')) x.st = 'done';
+    else if (ev.includes('fail') || (ev.length && ev.every(k => k === 'stopped'))) x.st = 'fail';
+    else if (cur >= x.m + grace) x.st = 'unknown';
+    else if ((working && x.raw && working.text === x.raw) || x.m <= cur) x.st = 'live';
+    else x.st = soon ? 'soon' : 'plan';
+  });
+  const next = items.find(x => x.st === 'plan' || x.st === 'soon') || null;
+  const mine = items.filter(x => x.kind === 'rt' || x.kind === 'post'); // 今日の作業＝るるたちの作業（毎時・オフィスのイベント・代表の予定は数えない）
+  const cnt = k => mine.filter(x => x.st === k).length;
+  return { items, next, working, prog: { total: mine.length, done: cnt('done'), live: cnt('live'), fail: cnt('fail'), unknown: cnt('unknown') } };
 }
 function remindLine(x) {
   const w = String(x.when || '').replace('頃', '');
   if (x.kind === 'post') return `もう少しで${x.acct || ''}は投稿だ！`;
-  if (x.kind === 'boss') return `代表、${w}から「${short(x.text, 14)}」ですよ`;
+  if (x.kind === 'boss') return x.hidden ? `代表、${w}から予定ですよ` : `代表、${w}から「${short(x.text, 14)}」ですよ`;
   return `もうすぐ${w}、${short(x.text, 16)}だ！`;
 }
-const whoBadge = x => (x.kind === 'boss' ? '代表' : x.kind === 'post' && x.acct ? `📱${x.acct}` : nameOf(x.who));
+const whoBadge = x => (x.kind === 'boss' ? 'たくみん' : x.kind === 'post' && x.acct ? `📱${x.acct}` : nameOf(x.who));
 function renderPlan() {
   const list = $('planList'); if (!list) return;
   const t = jst(nowMs()), now = nowMs(), cur = t.min;
-  const items = planItems(t), working = museWorkNow(t);
-  items.forEach(x => {
-    x.live = x.kind === 'event' ? x.m <= cur && cur < x.end : !!(working && x.raw && working.text === x.raw);
-    x.past = !x.live && (x.kind === 'event' ? x.end <= cur : x.m <= cur);
-  });
-  const next = items.find(x => !x.past && !x.live && x.m > cur) || null;
-  const nR = items.filter(x => x.kind !== 'boss').length, nB = items.length - nR, done = items.filter(x => x.past).length;
-  $('planNote').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）・済 ${done}/${items.length}`;
+  const { items, next, working, prog } = planWithState(t);
+  const nR = items.filter(x => x.kind !== 'boss').length, nB = items.length - nR;
+  $('planNote').textContent = `${t.mo}/${t.d}（${WD[t.wd]}）`;
   // 次の予定（大きく）
   const nx = $('planNext'); nx.textContent = '';
   if (working) nx.appendChild(elP('div', 'pn-now', `いま作業中：${working.kind.icon} ${dispName(working.text)}`));
   if (next) {
     const at = Date.UTC(t.y, t.mo - 1, t.d) - JST + next.m * 60e3;
     const head = el('div', 'pn-head'); head.appendChild(el('span', 'pn-k', '次の予定')); head.appendChild(el('b', 'pn-until', untilText(at - now))); nx.appendChild(head);
-    const main = el('div', 'pn-main'); main.appendChild(el('span', 'pn-time', next.when)); main.appendChild(elP('span', 'pn-what', next.text)); nx.appendChild(main);
-    const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? '代表の予定' : `${nameOf(next.who)}の担当`)); nx.appendChild(who);
+    const main = el('div', 'pn-main'); main.appendChild(el('span', 'pn-time', next.when)); main.appendChild(elP('span', 'pn-what' + (next.hidden ? ' hidden-plan' : ''), next.text)); nx.appendChild(main);
+    const who = el('div', 'pn-who'); who.appendChild(avatar(next.who)); who.appendChild(el('span', null, next.kind === 'boss' ? (next.hidden ? 'たくみんの予定（内容は公開しません）' : 'たくみんの予定') : `${nameOf(next.who)}の担当`)); nx.appendChild(who);
   } else {
-    nx.appendChild(el('div', 'pn-done', items.length ? '今日の予定は、ぜんぶ終わりました ✓' : '今日の予定はありません'));
+    // 「ぜんぶ終わった」と言えるのは、残りが全部「完了」と確かめられたときだけ
+    const open = prog.fail + prog.unknown;
+    nx.appendChild(el('div', 'pn-done' + (open ? ' warn' : ''), !items.length ? '今日の予定はありません' : open ? `今日の予定は時刻を過ぎました（未確認・失敗 ${open}件）` : '今日の予定は、ぜんぶ終わりました ✓'));
+  }
+  // 今日の進み具合（v13）：今日の作業 N件中M件完了。完了・実行中・失敗/未確認を1本の帯に
+  const pg = $('planProg');
+  if (pg) {
+    pg.textContent = '';
+    const head = el('div', 'pg-head');
+    head.appendChild(el('span', 'pg-k', '今日の作業'));
+    const v = el('span', 'pg-v'); v.appendChild(el('b', null, String(prog.done))); v.appendChild(document.createTextNode(` / ${prog.total}件 完了`)); head.appendChild(v);
+    pg.appendChild(head);
+    const bar = el('div', 'pg-bar'); bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `今日の作業 ${prog.total}件中 ${prog.done}件完了・実行中 ${prog.live}件・失敗 ${prog.fail}件・未確認 ${prog.unknown}件`);
+    const w = n => (prog.total ? (n / prog.total * 100).toFixed(2) : 0) + '%';
+    [['done', prog.done], ['live', prog.live], ['fail', prog.fail], ['unknown', prog.unknown]].forEach(([k, n]) => { if (n) { const i = el('i', 'pg-' + k); i.style.width = w(n); bar.appendChild(i); } });
+    pg.appendChild(bar);
+    const sub = el('div', 'pg-sub');
+    [['done', '完了'], ['live', '実行中'], ['fail', '失敗'], ['unknown', '未確認']].forEach(([k, lb]) => { const n = prog[k]; const sp = el('span', 'pg-s pg-s-' + k + (n ? '' : ' zero')); sp.appendChild(el('i')); sp.appendChild(document.createTextNode(`${lb} ${n}`)); sub.appendChild(sp); });
+    sub.appendChild(el('span', 'pg-s pg-rest', `残り ${prog.total - prog.done - prog.live - prog.fail - prog.unknown}`));
+    pg.appendChild(sub);
   }
   // 1日の線：6時〜24時（もっと早い予定があればそこから）。終わった分は塗り、予定は点、いまは縦線
   const line = $('planLine'); line.textContent = '';
   const st = Math.min(360, ...items.map(x => Math.floor(x.m / 60) * 60)), en = 1440, pos = m => `${Math.max(0, Math.min(100, (m - st) / (en - st) * 100)).toFixed(2)}%`;
   const track = el('div', 'pl-track'); const fill = el('i', 'pl-fill'); fill.style.width = pos(cur); track.appendChild(fill);
-  items.forEach(x => { const d = el('i', `pl-dot k-${x.kind}${x.past ? ' past' : ''}${x === next ? ' next' : ''}${x.live ? ' live' : ''}`); d.style.left = pos(x.m); d.title = `${x.when} ${x.text}`; track.appendChild(d); });
+  items.forEach(x => { const d = el('i', `pl-dot k-${x.kind} st-${x.st}${x === next ? ' next' : ''}`); d.style.left = pos(x.m); d.title = `${x.when} ${x.text}（${ST_LABEL[x.st]}）`; track.appendChild(d); });
   if (cur >= st) { const nw = el('i', 'pl-now'); nw.style.left = pos(cur); track.appendChild(nw); }
   line.appendChild(track);
   const ticks = el('div', 'pl-ticks');
   for (let h = Math.ceil(st / 180) * 3; h <= 24; h += 3) { const k = el('span', null, String(h)); k.style.left = pos(h * 60); ticks.appendChild(k); }
   line.appendChild(ticks);
-  // 一覧
+  // 一覧：印（✓完了・✕失敗・？未確認・●実行中・▶次）→ 名前 → 状態の札（予定のときは出さない）→ 担当の札
   list.textContent = '';
   if (!items.length) list.appendChild(el('li', 'empty', '今日の予定はありません'));
+  const MK = { done: '✓', fail: '✕', unknown: '?', live: '●' };
   items.forEach(x => {
-    const li = el('li', `pr k-${x.kind}${x.past ? ' past' : ''}${x === next ? ' next' : ''}${x.live ? ' now' : ''}`);
+    const li = el('li', `pr k-${x.kind} st-${x.st}${x === next ? ' next' : ''}${x.hidden ? ' hidden-plan' : ''}`);
     li.appendChild(el('span', 'pr-when', x.when));
-    // 細い列でも名前が折れすぎないよう、印と担当は名前と同じ欄に（印→名前→担当の札）
     const what = el('span', 'pr-what');
-    const mk = x.past ? '✓' : x.live ? '●' : x === next ? '▶' : ''; if (mk) what.appendChild(el('span', 'pr-mark', mk));
-    what.appendChild(phraseFrag(x.text)); what.appendChild(el('span', 'pr-who', x.live ? '作業中' : whoBadge(x)));
+    const mk = MK[x.st] || (x === next ? '▶' : ''); if (mk) what.appendChild(el('span', 'pr-mark', mk));
+    what.appendChild(phraseFrag(x.text));
+    if (x.st !== 'plan' && x.st !== 'done') what.appendChild(el('span', 'pr-st', ST_LABEL[x.st]));
+    what.appendChild(el('span', 'pr-who', whoBadge(x)));
+    li.title = `${x.when} ${x.text}：${ST_LABEL[x.st]}`;
     li.appendChild(what);
     list.appendChild(li);
   });
-  const lg = $('planLegend'); if (lg) { lg.textContent = ''; const pn = $('planNote'); if (pn) pn.title = `${nameOf('rascalulu')}の作業 ${nR}件・代表の予定 ${nB}件`; }
+  // 更新時刻（v13）：記録（state.json）が古いときは小さく出す。古い記録で「未確認」に見えることがあるため
+  const lg = $('planLegend');
+  if (lg) {
+    lg.textContent = '';
+    const sync = state.links && state.links.sync, ms = sync ? Date.parse(sync) : NaN;
+    if (!isNaN(ms)) {
+      const ago = Math.max(0, Math.round((now - ms) / 60000)), j = jst(ms), old = ago >= 20;
+      lg.appendChild(el('span', 'pl-upd' + (old ? ' warn' : ''), `記録の更新 ${j.ymd === t.ymd ? '' : `${j.mo}/${j.d} `}${j.h}:${pad2(j.mi)}${old ? `（${ago >= 120 ? Math.floor(ago / 60) + '時間' : ago + '分'}前・古い）` : ''}`));
+    }
+    if (qs.has('local')) lg.appendChild(el('span', 'pl-upd', plansLocal ? 'たくみん予定：内容つき（手元だけ）' : 'たくみん予定：内容の読み込み待ち'));
+    const pn = $('planNote'); if (pn) pn.title = `${nameOf('rascalulu')}たちの作業 ${nR}件・たくみん予定 ${nB}件`;
+  }
 }
 
 // 欄の置き場所（2026-12-15 たくみ「3列配置から」）
@@ -2550,8 +2690,8 @@ let kpiKey = '';
 function renderKpis() {
   const box = $('kpis'); if (!box) return;
   const t = jst(nowMs()), now = nowMs(), cur = t.min;
-  const items = planItems(t), working = museWorkNow(t);
-  const next = items.find(x => x.m > cur && !(working && x.raw && working.text === x.raw)) || null;
+  const { next } = planWithState(t); // 「今日の予定」欄と同じ「次」
+  void cur;
   const m = (state.usage || {}).muse;
   const mOk = m && m.at && m.week != null && now - Date.parse(m.at) <= USAGE_STALE_H.muse * 3600e3 && !(m.reset && Date.parse(m.reset) <= now);
   const pend = (state.status && state.status.moc_pending) || 0;
@@ -2630,7 +2770,7 @@ function renderCalendar(force) {
   const t = jst(nowMs());
   if (!calYM) calYM = { y: t.y, mo: t.mo };
   if (!calSel) calSel = t.ymd;
-  const key = JSON.stringify([t.ymd, calYM, calSel, routinesOverride || state.routines, state.posts]);
+  const key = JSON.stringify([t.ymd, calYM, calSel, routinesOverride || state.routines, state.posts, plansSrc(), planItems(t).length]);
   if (!force && key === calKey) return;
   calKey = key;
   const { y, mo } = calYM;
@@ -2675,14 +2815,16 @@ function renderCalendar(force) {
   const det = $('calDay'); det.textContent = '';
   det.appendChild(el('div', 'cal-day-head', `${calSel === t.ymd ? '今日 ' : calSel === tm ? '明日 ' : ''}${sm}/${sdd}（${WD[it.wd]}）`));
   const rows = [
-    ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post' })),
+    ...it.posts.map(p => ({ m: parseHM(p.time), when: p.time, text: [p.account, p.platform, p.format].filter(Boolean).join(' ') + ' 投稿', cls: 'c-post', post: p })),
     ...it.rt.map(({ kind, r }) => ({ m: r.every === 'hour' ? -1 : parseHM(r.time), when: r.every === 'hour' ? '毎時' : r.time + (r.approx ? '頃' : ''), text: dispName(r.text), cls: 'c-rt' + (kind === 'daily' ? ' daily' : '') })),
     ...(it.sp ? [{ m: it.sp.start, when: hhmm(it.sp.start), text: `${it.sp.icon} ${it.sp.title}`, cls: 'c-ev' }] : []),
-    ...(state.plans || []).filter(p => p.date === calSel).map(p => ({ m: parseHM(p.time), when: p.time + (p.approx ? '頃' : ''), text: `代表：${p.text}`, cls: 'c-boss' })),
-  ].sort((a, b) => a.m - b.m);
+    ...plansSrc().filter(p => p.date === calSel).map(p => ({ m: parseHM(p.time), when: p.time + (p.approx ? '頃' : ''), text: p.text ? `たくみん：${p.text}` : 'たくみん予定', cls: 'c-boss' })),
+  ].filter(r => !(r.cls === 'c-post' && r.post && it.rt.some(({ r: q }) => parseHM(q.time) === r.m && /投稿/.test(q.text || '') && samePostAcct(q.text, r.post.account))))
+    .sort((a, b) => a.m - b.m); // 同じ投稿を二重に数えない（今日の予定欄と同じまとめ方）
   if (calSel === t.ymd && rows.length) {
     // 件数は「今日の予定」欄と同じ（同じ planItems で数える）
-    const go = el('button', 'cal-goto', `今日の予定 ${planItems(t).length}件 ↗`);
+    const pw = planWithState(t); // 件数は「今日の予定」欄の一覧・進み具合バーと同じ数え方
+    const go = el('button', 'cal-goto', `今日の予定 ${pw.items.length}件（うち今日の作業 ${pw.prog.total}件）↗`);
     go.type = 'button';
     go.onclick = () => { revealCard('planCard'); const c = $('planCard'); if (c) { c.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); flashCard('planList'); } };
     det.appendChild(go);

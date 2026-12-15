@@ -931,6 +931,50 @@ html.is-day .pr + .pr{border-top-color:#eef1f6}
 html.is-day .pr.next{background:#fff1de}html.is-day .pr.now{background:#e3f6f3}
 html.is-day .pr-who{background:#dff3f0}html.is-day .pr.k-post .pr-who{background:#fbe3ee}html.is-day .pr.k-boss .pr-who{background:#fdebd5}html.is-day .pr.k-event .pr-who{background:#ebe8ff}
 html.is-day .pn-until{color:#b4610f}
+/* v13：今日の進み具合と予定の状態 */
+.plan-card{--st-done:var(--teal);--st-live:#5fb4e8;--st-warn:#e6b53c}
+.plan-prog{margin:0 0 12px}
+.pg-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.pg-k{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-soft)}
+.pg-v{font-family:var(--num);font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.pg-v b{font-size:17px;color:var(--ink);margin-right:1px}
+.pg-bar{display:flex;height:10px;border-radius:2px;background:rgba(125,200,225,.12);overflow:hidden}
+.pg-bar i{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pg-bar i + i{box-shadow:inset 1px 0 0 var(--card)}
+.pg-done{background:var(--st-done)}
+.pg-live{background:repeating-linear-gradient(135deg,var(--st-live) 0 4px,rgba(95,180,232,.55) 4px 8px)}
+.pg-fail{background:#e5484d}
+.pg-unknown{background:var(--st-warn)}
+.pg-sub{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.pg-s{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pg-s i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.pg-s-done i{background:var(--st-done)}.pg-s-live i{background:var(--st-live)}.pg-s-fail i{background:#e5484d}.pg-s-unknown i{background:var(--st-warn)}
+.pg-s.zero{opacity:.6}
+.pg-rest{margin-left:auto}
+.pn-done.warn{color:#ffd39a}
+.pr-st{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;white-space:nowrap;vertical-align:1px;line-height:1.5;color:var(--ink);background:rgba(95,180,232,.22)}
+.pr.st-soon .pr-st{background:rgba(240,160,64,.25)}
+.pr.st-fail .pr-st{background:rgba(229,72,77,.3)}
+.pr.st-unknown .pr-st{background:rgba(230,181,60,.3)}
+.pr.st-passed .pr-st{background:rgba(255,255,255,.08)}
+.pr.st-done .pr-when,.pr.st-done .pr-what,.pr.st-done .pr-who,.pr.st-passed .pr-when,.pr.st-passed .pr-what{opacity:.55}
+.pr.st-done .pr-mark{color:#8eeee0}
+.pr.st-fail .pr-mark{color:#ff8a8d}.pr.st-unknown .pr-mark{color:#ffd39a}
+.pr.st-fail,.pr.st-unknown{background:rgba(230,181,60,.08)}
+.pr.st-live{background:rgba(44,201,181,.14)}.pr.st-live .pr-mark{color:var(--teal)}
+.pr.hidden-plan .pr-what{font-style:normal;letter-spacing:.02em}
+.pl-dot.st-done,.pl-dot.st-passed{opacity:.35}
+.pl-dot.st-fail{background:#e5484d}.pl-dot.st-unknown{background:var(--st-warn)}
+#planLegend{display:flex;flex-direction:column;gap:2px}
+.pl-upd{font-family:var(--num);font-variant-numeric:tabular-nums}
+.pl-upd.warn{color:#ffd39a}
+html.is-day .pr-st{background:#e3effa}
+html.is-day .pr.st-soon .pr-st{background:#fdebd5}html.is-day .pr.st-fail .pr-st{background:#fde0e1}html.is-day .pr.st-unknown .pr-st{background:#fbefcf}html.is-day .pr.st-passed .pr-st{background:#eef1f6}
+html.is-day .pr.st-done .pr-mark{color:#0b7468}html.is-day .pr.st-fail .pr-mark{color:#b4232a}html.is-day .pr.st-unknown .pr-mark{color:#8a5a00}
+html.is-day .pr.st-fail,html.is-day .pr.st-unknown{background:#fff8e6}html.is-day .pr.st-live{background:#e3f6f3}
+html.is-day .pg-bar{background:#e6ecf3}html.is-day .pg-v b{color:#17233d}
+html.is-day .pn-done.warn,html.is-day .pl-upd.warn{color:#8a4300}
+@media (prefers-reduced-motion:reduce){.pg-bar i{transition:none}}
 /* ---------- v11 使用量：るると Claude を並べて棒で。70・80・90% に目盛り ---------- */
 .usage{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .us{padding:7px 8px 6px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.03)}
