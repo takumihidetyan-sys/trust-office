@@ -2252,7 +2252,7 @@ layoutWins();
 
 /* ---------- 使用量（v11）：るる（Muse）と Claude を並べて、使用率を棒で。70・80・90% に目盛り ----------
    取得していない・古い・リセットを過ぎたときは「未取得」と出し、古い数を新しいように見せない */
-const USAGE_STALE_H = { muse: 3, claude: 6 };
+const USAGE_STALE_H = { muse: 3, claude: 3 }; // Claude はターミナルで Claude Code を使ったときだけ更新される（デスクトップアプリでは止まる）ため、3時間で「古い」
 /* ---------- グラフ（2026-12-15 たくみ「グラフや図とか足していいよ」） ----------
    稼働：直近24時間の動き（1時間ごとの棒）と、依頼書の流れ（未着手・作業中・今日完了の帯）。使用量：週の使用率の7日の線。
    色は2つだけ（青緑＝Claude・動き、橙＝るる）。色覚の点検（dataviz の validate_palette）を昼・夜それぞれで通した色 */
@@ -2474,13 +2474,14 @@ function renderKpis() {
   chip('k-use ' + lv, nameOf('rascalulu'), mOk ? `${m.week}%` : '未取得', '', 'usageCard', mOk ? `${nameOf('rascalulu')}の週の使用量 ${m.week}%` : `${nameOf('rascalulu')}の使用量：未取得`);
   chip('k-moc' + (pend ? ' has' : ''), '依頼書', String(pend), '', 'tasks', `未着手の依頼書 ${pend}件`);
 }
-function usageBar(label, pct, reset, ok) {
-  const row = el('div', 'us-row' + (ok && pct != null ? (pct >= 90 ? ' lv3' : pct >= 80 ? ' lv2' : pct >= 70 ? ' lv1' : '') : ' none'));
+function usageBar(label, pct, reset, ok, oldPct) {
+  // oldPct：古い数字（取得から時間がたったもの）。消さずに灰色で「前の値」として残す
+  const row = el('div', 'us-row' + (ok && pct != null ? (pct >= 90 ? ' lv3' : pct >= 80 ? ' lv2' : pct >= 70 ? ' lv1' : '') : oldPct != null ? ' old' : ' none'));
   row.appendChild(el('span', 'us-k', label));
-  const bar = el('span', 'us-bar'); const f = el('i'); f.style.width = ok && pct != null ? `${pct}%` : '0%'; bar.appendChild(f);
+  const bar = el('span', 'us-bar'); const f = el('i'); f.style.width = ok && pct != null ? `${pct}%` : oldPct != null ? `${oldPct}%` : '0%'; bar.appendChild(f);
   [70, 80, 90].forEach(v => { const k = el('b'); k.style.left = `${v}%`; bar.appendChild(k); });
   row.appendChild(bar);
-  row.appendChild(el('span', 'us-v', ok && pct != null ? `${pct}%` : '未取得'));
+  row.appendChild(el('span', 'us-v', ok && pct != null ? `${pct}%` : oldPct != null ? `前 ${oldPct}%` : '未取得'));
   if (reset) { const j = jst(Date.parse(reset)); row.appendChild(el('span', 'us-reset', `リセット ${j.mo}/${j.d}（${WD[j.wd]}）${hhmm(j.min)}`)); }
   return row;
 }
@@ -2497,7 +2498,11 @@ function renderUsage() {
     head.appendChild(el('span', 'us-at' + (old ? ' warn' : ''), !d || !d.at ? '未取得' : at(d.at) + (old ? '・古い' : '')));
     if (old) warn = true;
     li.appendChild(head);
-    rows.forEach(([label, pct, reset]) => { const ok = !!d && !old && !(reset && Date.parse(reset) <= now); li.appendChild(usageBar(label, pct, ok ? reset : null, ok)); });
+    rows.forEach(([label, pct, reset]) => {
+      const passed = reset && Date.parse(reset) <= now, ok = !!d && !old && !passed;
+      li.appendChild(usageBar(label, pct, ok ? reset : null, ok, !ok && d && d.at && !passed && pct != null ? pct : null));
+    });
+    if (old && k === 'claude' && d && d.at) li.appendChild(el('p', 'us-hint', `${Math.floor((now - Date.parse(d.at)) / 3600e3)}時間前の数字です。ターミナルで Claude Code を使うと新しくなります`));
     li.classList.toggle('stale', old);
     ul.appendChild(li);
   };

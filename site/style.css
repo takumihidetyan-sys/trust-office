@@ -1399,3 +1399,8 @@ html.is-day .otools .demosw{background:rgba(255,255,255,.92);box-shadow:0 2px 8p
 .pt-warn{margin:8px 0 4px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:6px;font-size:12px;line-height:1.6;color:var(--ink)}
 .pt-warn p{margin:0}
 .pt-warn ul{margin:4px 0 0;padding-left:1.2em;color:var(--ink-soft)}
+
+/* 使用量の古い数字（取得から3時間以上）：消さずに灰色で「前 ○%」（2026-12-15） */
+.us-row.old .us-bar i{background:var(--ink-soft);opacity:.35}
+.us-row.old .us-v{color:var(--ink-soft)}
+.us-hint{margin:4px 0 0;font-size:11.5px;line-height:1.6;color:var(--warn)}
